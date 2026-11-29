@@ -9,7 +9,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\start-enterprise.ps1 -Stop
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\start-enterprise.ps1 -Reset   # delete all data
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\start-enterprise.ps1 -Dast    # also run OWASP ZAP for deep DAST
-param([switch]$Stop, [switch]$Reset, [switch]$NoBrowser, [switch]$Dast)
+param([switch]$Stop, [switch]$Reset, [switch]$NoBrowser, [switch]$Dast, [switch]$Build)
 $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $Root
@@ -145,8 +145,17 @@ if (-not (Test-Path $LicTool)) {
 Step "Network certificates"
 Save-NetworkCA $Root
 
-Step "Building and starting (first run downloads ~1.5 GB and takes several minutes)"
-if ((Dc up -d --build) -ne 0) {
+# Use the published, signed platform image when it can be downloaded (a few minutes); build from source only when it
+# cannot (no access to the registry, or -Build to run the code in this folder). A source build takes 30-60 minutes
+# the first time because it assembles the offline vulnerability database; later builds reuse it.
+$mode = "--build"
+if (-not $Build) {
+  Step "Downloading the platform images"
+  if ((Dc pull --quiet myelin-api) -eq 0) { $mode = "--no-build"; Ok "published image downloaded" }
+  else { Warn "the published image could not be downloaded (private registry: run 'docker login ghcr.io'); building from source instead" }
+}
+Step ($(if ($mode -eq "--build") { "Building from source and starting (first build: 30-60 minutes)" } else { "Starting" }))
+if ((Dc up -d $mode) -ne 0) {
   Write-Host "`n--- logs of the services that did not start (paste these when asking for help) ---" -ForegroundColor Yellow
   Dc logs --no-color --tail 60 migrate myelin-api keycloak | Out-Null
   Write-Host "Common causes and fixes: docs\getting-started\first-time-setup.md (e.g. CERTIFICATE_VERIFY_FAILED on corporate networks)" -ForegroundColor Yellow

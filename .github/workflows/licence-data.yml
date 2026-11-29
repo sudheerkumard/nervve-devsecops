@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# Builds the offline licence database (declared licences of the most-used packages of each ecosystem) and publishes
+# it as an artifact. The file is committed as engine/myelin_engine/data/licences.json.gz, so image builds and the CLI
+# need no network for licence data. Runs weekly, on demand, and when the builder changes.
+name: licence-data
+on:
+  schedule: [{cron: "17 3 * * 1"}]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/build_licence_pack.py, .github/workflows/licence-data.yml]
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with: { python-version: "3.12" }
+      - name: Build licence database
+        run: python scripts/build_licence_pack.py out --top 5000
+      - name: Check it
+        run: |
+          python - <<'PY'
+          import gzip, json
+          d = json.load(gzip.open("out/licences.json.gz", "rt"))
+          n = {k: len(v) for k, v in d["ecosystems"].items()}
+          print(n)
+          assert sum(n.values()) > 20000, "licence database is unexpectedly small"
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: { name: licences, path: out/licences.json.gz, retention-days: 30 }

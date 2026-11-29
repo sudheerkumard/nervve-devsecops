@@ -80,14 +80,15 @@ RUN mkdir -p /out && if [ "$ADVISORY_PACK" = "1" ]; then \
    && rm -rf /tmp/work /var/lib/apt/lists/*; fi
 
 # ---------- licence database: declared licences of the most-used packages (see docs/OFFLINE-ADVISORY-PACK.md) ----------
-# Its own stage so that the vulnerability pack above stays cached when the licence builder changes, and the other way round.
+# The engine ships the database (engine/myelin_engine/data/licences.json.gz, refreshed weekly), so builds need no network
+# for it. --build-arg LICENCE_REFRESH=1 downloads a fresher copy into the advisory pack instead (5 to 20 minutes).
 FROM ${PY_BASE} AS licences
-ARG ADVISORY_PACK=1
+ARG LICENCE_REFRESH=0
 ARG LICENCE_TOP=5000
 COPY config/certs/ /tmp/extra-ca/
 COPY scripts/build_licence_pack.py /tmp/pack/
 COPY engine/myelin_engine/license_policy.py engine/myelin_engine/licence_db.py /tmp/engine/myelin_engine/
-RUN mkdir -p /out && if [ "$ADVISORY_PACK" = "1" ]; then \
+RUN mkdir -p /out && if [ "$LICENCE_REFRESH" = "1" ]; then \
       if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi; \
       LICENCE_TOP="$LICENCE_TOP" python /tmp/pack/build_licence_pack.py /out || echo "offline licence database skipped"; fi
 

@@ -4,7 +4,8 @@
 
 Many manifests carry no licence (a .csproj PackageReference, a go.mod line, a Gradle coordinate), so an offline scan
 cannot know it from the repository alone. The advisory pack therefore also ships licences.json.gz, built while the image
-is built (scripts/build_licence_pack.py) from public package metadata:
+is built (scripts/build_licence_pack.py) from public package metadata; a copy ships with the engine itself
+(data/licences.json.gz, refreshed weekly by the licence-data workflow), so no network is needed for it at all:
 
     {"format": 1, "generated_at": "...", "source": "...", "ecosystems": {"nuget": {"newtonsoft.json": "MIT", ...}, ...}}
 
@@ -24,14 +25,23 @@ _LOCK = threading.Lock()
 _CACHE: dict = {"path": None, "mtime": None, "data": None}
 
 
+BUNDLED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", FILE)
+
+
 def path() -> str | None:
+    """MYELIN_LICENCE_DB, else a refreshed copy in the advisory pack, else the database shipped with the engine."""
     p = os.environ.get("MYELIN_LICENCE_DB")
     if p:
         return p if os.path.isfile(p) else None
-    from . import vulndb
-    d = vulndb.export_dir() or vulndb.BUNDLED_EXPORT
-    p = os.path.join(d, FILE) if d else None
-    return p if p and os.path.isfile(p) else None
+    try:
+        from . import vulndb
+        d = vulndb.export_dir() or vulndb.BUNDLED_EXPORT
+        p = os.path.join(d, FILE) if d else None
+        if p and os.path.isfile(p):
+            return p
+    except ImportError:                                  # loaded on its own by the pack builder
+        pass
+    return BUNDLED if os.path.isfile(BUNDLED) else None
 
 
 def key(ecosystem: str, name: str) -> str:
