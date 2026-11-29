@@ -116,6 +116,11 @@ jobs:
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: |
           PRE=""; [ "${{ steps.v.outputs.pre }}" = "true" ] && PRE="--prerelease"
-          gh release create "$GITHUB_REF_NAME" dist/* $PRE --verify-tag \
-            --title "RAT Flea DevSec ${{ steps.v.outputs.version }}" \
-            --notes-file "dist/RELEASE-NOTES-${{ steps.v.outputs.version }}.md"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # A repeat run for the same tag refreshes the assets instead of failing.
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* $PRE --verify-tag \
+              --title "RAT Flea DevSec ${{ steps.v.outputs.version }}" \
+              --notes-file "dist/RELEASE-NOTES-${{ steps.v.outputs.version }}.md"
+          fi
