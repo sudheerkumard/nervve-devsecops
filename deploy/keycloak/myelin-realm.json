@@ -2,6 +2,7 @@
   "realm": "myelin",
   "displayName": "RAT Flea DevSec",
   "loginTheme": "ratflea",
+  "displayNameHtml": "RAT Flea DevSec",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,

@@ -182,6 +182,14 @@ $kcBase = $Issuer -replace "/realms/myelin$", ""
 $r = Sync-KeycloakClient $kcBase "kcadmin" $envMap["KEYCLOAK_ADMIN_PASSWORD"] $envMap["MYELIN_OIDC_CLIENT_SECRET"]
 switch ($r) { "ok" { Ok "client secret in Keycloak matches the platform" } "repaired" { Ok "client secret in Keycloak was different - re-synchronised" } default { Warn $r } }
 
+Step "Sign-in page branding"
+try {
+  Push-Location $Root
+  & "$PSScriptRoot\set-login-theme.ps1" -EnvFile $EnvFile | Out-Null
+  Ok "RAT Flea DevSec logo and name on the Keycloak sign-in page"
+} catch { Warn "sign-in branding not applied ($($_.Exception.Message)); run scripts\windows\set-login-theme.ps1 later" }
+finally { Pop-Location }
+
 Step "Secret vault (test-account credentials for live scans)"
 Initialize-MyelinVault
 Ok "vault unsealed; API holds a fresh read-only token"

@@ -9,6 +9,8 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 ## [1.10.0] - 2026-11-29
 
 ### Added
+- `start-enterprise.ps1` applies the RAT Flea DevSec sign-in theme and name to Keycloak on every start, so existing
+  installations (whose realm was imported before the theme existed) get the branded sign-in page without a manual step.
 - **Licence database shipped with the engine** (`engine/myelin_engine/data/licences.json.gz`, 47,000 packages across
   10 ecosystems), refreshed weekly by the `licence-data` workflow. Offline scans and the CLI know licences with no
   download; image builds no longer fetch licence data (`--build-arg LICENCE_REFRESH=1` fetches a fresher copy).
