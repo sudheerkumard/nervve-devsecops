@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
 # Builds the offline licence database (declared licences of the most-used packages of each ecosystem) and publishes
 # it as an artifact. The file is committed as engine/myelin_engine/data/licences.json.gz, so image builds and the CLI
-# need no network for licence data. Runs weekly, on demand, and when the builder changes.
+# need no network for licence data. Runs on demand and when the builder changes; the weekly run is part of
+# engine-refresh.yml.
 name: licence-data
 on:
-  schedule: [{cron: "17 3 * * 1"}]
   workflow_dispatch:
   push:
     branches: [main]

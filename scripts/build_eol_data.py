@@ -47,7 +47,7 @@ def main(src):
                             "releases": rel}
     doc = {"source": "https://endoflife.date (MIT licence)", "generated": datetime.date.today().isoformat(),
            "products": out}
-    dest = os.path.join(os.path.dirname(__file__), "..", "engine", "myelin_engine", "data", "eol.json.gz")
+    dest = os.environ.get("EOL_OUT") or os.path.join(os.path.dirname(__file__), "..", "engine", "myelin_engine", "data", "eol.json.gz")
     with gzip.open(dest, "wt", encoding="utf-8") as fh:
         json.dump(doc, fh, separators=(",", ":"), sort_keys=True)
     print(f"{len(out)} products -> {os.path.normpath(dest)} ({os.path.getsize(dest) // 1024} KB)")
