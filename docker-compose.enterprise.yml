@@ -73,7 +73,6 @@ services:
     networks: [data]          # no host port: only the API (and `docker compose exec`) can reach it
 
   migrate:
-    build: .
     image: ghcr.io/sudheerkumard/nerve-myelin:1.9.0
     command: ["migrate"]
     environment:
@@ -87,7 +86,6 @@ services:
     networks: [data]
 
   myelin-worker:
-    build: .
     image: ghcr.io/sudheerkumard/nerve-myelin:1.9.0
     command: ["worker"]
     profiles: ["worker"]       # enable after MYELIN_WORKER_TENANT_IDS is populated with provisioned tenant UUIDs

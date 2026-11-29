@@ -13,22 +13,25 @@ set -eu
 DEST="${1:-/opt/myelin/advisories}"
 WORK="${WORK:-$(mktemp -d)}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-clone_sparse() { git clone -q --depth 1 --filter=blob:none --sparse "$1" "$2" && git -C "$2" sparse-checkout set $3; }
+# Large clones over slow or unstable links can drop mid-transfer: retry each one before giving up.
+retry() { n=1; until "$@"; do [ "$n" -ge 4 ] && return 1; echo "retrying ($n): $*" >&2; n=$((n + 1)); sleep $((n * 10)); done; }
+git_clone() { eval "dest=\${$#}"; retry sh -c 'rm -rf "$1"; shift; git clone -q "$@"' _ "$dest" "$@"; }
+clone_sparse() { git_clone --depth 1 --filter=blob:none --sparse "$1" "$2" && git -C "$2" sparse-checkout set $3; }
 clone_sparse https://github.com/github/advisory-database "$WORK/ghsa" advisories/github-reviewed
 clone_sparse https://github.com/ossf/malicious-packages "$WORK/malp" osv/malicious
-git clone -q --depth 1 https://github.com/cisagov/kev-data "$WORK/kev"
+git_clone --depth 1 https://github.com/cisagov/kev-data "$WORK/kev"
 python3 "$HERE/build_advisory_pack.py" "$WORK/ghsa" "$DEST" "$WORK/malp" "$WORK/kev/known_exploited_vulnerabilities.json"
 rm -rf "$WORK/ghsa" "$WORK/malp" "$WORK/kev"
 if [ "${PLATFORM:-1}" = "1" ]; then
-  git clone -q --depth 1 https://github.com/aquasecurity/vuln-list-debian "$WORK/debian"
+  git_clone --depth 1 https://github.com/aquasecurity/vuln-list-debian "$WORK/debian"
   clone_sparse https://github.com/canonical/ubuntu-security-notices "$WORK/usn" osv/cve
   clone_sparse https://github.com/aquasecurity/vuln-list "$WORK/vl" "alpine wolfi chainguard alma rocky amazon"
   python3 "$HERE/build_os_pack.py" "$DEST" --debian "$WORK/debian" --ubuntu "$WORK/usn" --vuln-list "$WORK/vl"
   rm -rf "$WORK/debian" "$WORK/usn" "$WORK/vl"
-  git clone -q --depth 1 https://github.com/aquasecurity/vuln-list-nvd "$WORK/nvd"
+  git_clone --depth 1 https://github.com/aquasecurity/vuln-list-nvd "$WORK/nvd"
   python3 "$HERE/build_cpe_pack.py" "$WORK/nvd" "$DEST"
   rm -rf "$WORK/nvd"
-  git clone -q --depth 1 --filter=blob:none --sparse https://github.com/magicsword-io/LOLDrivers "$WORK/lold"
+  git_clone --depth 1 --filter=blob:none --sparse https://github.com/magicsword-io/LOLDrivers "$WORK/lold"
   git -C "$WORK/lold" sparse-checkout set loldrivers.io/content/api
   python3 "$HERE/build_driver_pack.py" "$WORK/lold/loldrivers.io/content/api/drivers.json" "$DEST"
   rm -rf "$WORK/lold"

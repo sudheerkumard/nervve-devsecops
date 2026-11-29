@@ -6,6 +6,12 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 
 ## [Unreleased]
 
+### Fixed
+- Enterprise Compose builds the platform image once (in `myelin-api`); `migrate` and `myelin-worker` reuse it. Before,
+  `up --build` built it three times in parallel, tripling the offline advisory download.
+- The offline advisory pack retries each repository clone up to four times, so a dropped connection during
+  `docker compose build` no longer fails the build.
+
 ## [1.9.0] - 2026-11-28
 
 ### Highlights
