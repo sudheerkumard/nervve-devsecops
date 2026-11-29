@@ -493,7 +493,7 @@ def policy_gate():
 {chap("10", "Policy, release gate and integrity", "One versioned policy decides what warns and what blocks at every stage: pull request, pipeline, deployment and admission.")}
 {fig(D.gate_flow(), "<b>Figure 6 — Release control.</b> The deployment gate asks about the exact commit being deployed and fails closed.")}
 <div class="cols c2">
-<div><div class="code">{pol}</div><p class="cap">A policy is YAML or OPA/Rego, versioned and identified by a content digest.</p></div>
+<div><div class="code">{pol}</div><p class="cap">A policy is YAML or OPA/Rego, versioned and approved before it is published.</p></div>
 <div>
 <ul class="small">
 <li><b>Fails closed.</b> An unscanned commit is blocked; <span class="mono">--require</span> blocks when a required engine did not run, so a
@@ -502,8 +502,8 @@ green gate always means complete coverage.</li>
 stall unrelated releases.</li>
 <li><b>Governed change.</b> Policies are immutable versions published after four-eyes approval, bound at organisation, project or repository
 level with deterministic inheritance, and run in audit, warn or enforce mode.</li>
-<li><b>Artifact integrity.</b> Signing and provenance bind the gate decision to the built artifact; the bundled Kyverno policy
-verifies them at admission, and its reports are ingested next to build and scan evidence.</li>
+<li><b>Artifact integrity.</b> Release images can be signed and verified with the signing tools you already use, and admission
+policy reports are ingested so allowed and blocked deployments appear next to build and scan evidence.</li>
 </ul></div></div>
 <h3>The closed loop</h3>
 <div class="cols c4">
@@ -610,7 +610,7 @@ def integrations():
 {table(["Category", "Supported"], [
         ["<b>Source platforms</b>", "GitHub, GitLab, Azure DevOps, Bitbucket, AWS CodeCommit, Google Cloud Source; one-click scans and organisation-wide import, or import from an Excel, Word or CSV list"],
         ["<b>CI systems</b>", "GitHub Actions, Azure Pipelines, GitLab CI, Jenkins, Bitbucket Pipelines, AWS CodeBuild, Google Cloud Build; any runner with Python 3.10+ or a container"],
-        ["<b>CD and admission</b>", "Argo CD PreSync gate, protected environments in GitHub, Azure and GitLab, Kyverno admission with signed provenance"],
+        ["<b>CD and admission</b>", "Argo CD PreSync gate, protected environments in GitHub, Azure and GitLab, admission policy reports"],
         ["<b>Ticketing</b>", "Jira Cloud and Data Center, ServiceNow, Azure Boards: one ticket per finding, routed by repository, engine or severity, closed when the fix is verified"],
         ["<b>ChatOps</b>", "Microsoft Teams and Slack webhooks"],
         ["<b>Identity</b>", "Keycloak (bundled), Microsoft Entra ID, Okta; OIDC with MFA and step-up"],
@@ -633,7 +633,7 @@ def platform_security():
         ["<b>Authorisation</b>", "Role-based permissions (viewer, developer, security lead, auditor, tenant admin, integration) checked on every endpoint"],
         ["<b>Tenant isolation</b>", "PostgreSQL forced row-level security on every tenant table; the application role cannot bypass it; API keys and sessions are bound to one tenant and tenant headers are ignored"],
         ["<b>Secrets</b>", "Source, ITSM, cloud, test-identity and model credentials held in the vault by reference; never written to the database, logs or reports. Detected credentials are reported as live only after an opt-in, read-only check with the provider"],
-        ["<b>Audit</b>", "Append-only, hash-chained audit trail; exported evidence signed under four-eyes approval; every AI request, triage decision and policy change recorded"],
+        ["<b>Audit</b>", "Append-only, hash-chained audit trail; every AI request, triage decision and policy change recorded; exportable to any SIEM"],
         ["<b>Network</b>", "Server-side request forgery guard on every outbound call (private addresses refused unless allowed); live testing locked to verified targets; storage on a separate network"],
         ["<b>Containers</b>", "No-new-privileges, all capabilities dropped, read-only filesystems where possible, pinned base images"],
         ["<b>Supply chain</b>", "Pinned dependencies and actions, its own SBOM, signed release images, and the platform scanned by itself before every release"],
@@ -672,7 +672,7 @@ def compliance():
         ["CWE Top 25", "2024", "CWE on every applicable finding"],
         ["PCI DSS", "v4.0", "Requirement 6 secure development evidence; known-vulnerability SLAs"],
         ["ISO/IEC 27001", "2022 Annex A", "Secure development, configuration and vulnerability management controls"],
-        ["NIST SSDF · NIST SP 800-53", "SP 800-218 v1.1 · Rev. 5", "Practice and control mapping; signed provenance"],
+        ["NIST SSDF · NIST SP 800-53", "SP 800-218 v1.1 · Rev. 5", "Practice and control mapping"],
         ["SOC 2 Trust Services Criteria", "2017 (rev. 2022)", "Change management and vulnerability detection evidence"],
         ["CIS Benchmarks", "Docker, Kubernetes, Azure, AWS, Google Cloud", "Cloud and Kubernetes checks grouped by section"],
         ["EU Cyber Resilience Act", "Regulation (EU) 2024/2847", "Article 14 reporting clocks (24 h, 72 h, 14 days); Annex I evidence per product"],

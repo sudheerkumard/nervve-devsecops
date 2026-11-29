@@ -89,7 +89,7 @@ def architecture():
     integ = [("Source platforms", "GitHub · GitLab · Azure\nBitbucket · AWS · GCP"),
              ("ITSM & ChatOps", "Jira · ServiceNow\nAzure Boards · Teams · Slack"),
              ("Cloud & runtime", "Azure · AWS · GCP\nKubernetes · Falco"),
-             ("Release control", "Kyverno · Argo CD\nprovenance"),
+             ("Release control", "Argo CD · environments\nadmission reports"),
              ("Evidence out", "SIEM · SBOM · VEX\nCSAF · reports")]
     b.append(_t(10, 740, "INTEGRATIONS", 13, 800, INK2))
     for i, (t, s) in enumerate(integ):
@@ -141,7 +141,7 @@ def intelligence():
 def gate_flow():
     b = []
     st = [("Commit", "developer or agent"), ("Scan", "CI or console"), ("Upload", "findings + SBOM"), ("Policy", "YAML or Rego"),
-          ("Decision", "pass · warn · block"), ("Deploy gate", "exact commit"), ("Admission", "signed, attested")]
+          ("Decision", "pass · warn · block"), ("Deploy gate", "exact commit"), ("Deploy", "approved release")]
     for i, (t, s) in enumerate(st):
         x = 4 + i * 142
         hl = i in (4, 5)
