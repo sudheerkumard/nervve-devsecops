@@ -9,7 +9,6 @@
 #                         CentOS and Oracle Linux), Amazon Linux
 #   everything by CPE     NVD: native libraries, firmware, kernels, databases, middleware, servers, devices
 #   drivers               LOLDrivers known vulnerable and malicious Windows drivers
-#   licences              declared licence of the most-used packages per ecosystem (ecosyste.ms package index)
 set -eu
 DEST="${1:-/opt/myelin/advisories}"
 WORK="${WORK:-$(mktemp -d)}"
@@ -23,8 +22,6 @@ clone_sparse https://github.com/ossf/malicious-packages "$WORK/malp" osv/malicio
 git_clone --depth 1 https://github.com/cisagov/kev-data "$WORK/kev"
 python3 "$HERE/build_advisory_pack.py" "$WORK/ghsa" "$DEST" "$WORK/malp" "$WORK/kev/known_exploited_vulnerabilities.json"
 rm -rf "$WORK/ghsa" "$WORK/malp" "$WORK/kev"
-# Licences of the most-used packages, for manifests that do not declare them (offline scans). Never fails the build.
-python3 "$HERE/build_licence_pack.py" "$DEST" || echo "offline licence database skipped" >&2
 if [ "${PLATFORM:-1}" = "1" ]; then
   git_clone --depth 1 https://github.com/aquasecurity/vuln-list-debian "$WORK/debian"
   clone_sparse https://github.com/canonical/ubuntu-security-notices "$WORK/usn" osv/cve

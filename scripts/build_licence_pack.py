@@ -25,8 +25,10 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "engine"))
-from myelin_engine import license_policy, licence_db  # noqa: E402
+# Loaded as plain modules (not through the myelin_engine package) so the image build stage only needs these two files.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "engine", "myelin_engine"))
+import license_policy  # noqa: E402
+import licence_db  # noqa: E402
 
 BASE = os.environ.get("ECOSYSTEMS_URL", "https://packages.ecosyste.ms/api/v1").rstrip("/")
 UA = "RAT-Flea-DevSec-licence-pack/1 (+https://github.com/sudheerkumard/nervve-devsecops)"

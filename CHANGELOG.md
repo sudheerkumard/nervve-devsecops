@@ -27,6 +27,8 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
   theme** (`deploy/keycloak/themes/ratflea`; existing installations: `scripts/windows/set-login-theme.ps1`).
 
 ### Fixed
+- Image builds: the licence database is built in its own Docker stage, so changing it (or the engine version) no longer
+  invalidates the cached vulnerability pack and forces its 30–40 minute download again.
 - Compound licences (`MIT OR Apache-2.0`) are written to CycloneDX SBOMs as an expression rather than a licence id.
 - SBOM licence fields such as `Unknown - See URL` were reported as invalid SPDX expressions. Placeholders now count as
   an undeclared licence with its URL; licence URLs and names in words are mapped to SPDX identifiers.

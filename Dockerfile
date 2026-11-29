@@ -71,13 +71,25 @@ FROM ${PY_BASE} AS advisories
 ARG ADVISORY_PACK=1
 ARG PLATFORM_PACK=1
 COPY config/certs/ /tmp/extra-ca/
-COPY scripts/build_offline_pack.sh scripts/build_advisory_pack.py scripts/build_os_pack.py scripts/build_cpe_pack.py scripts/build_driver_pack.py scripts/build_licence_pack.py /tmp/pack/
-COPY engine/myelin_engine/__init__.py engine/myelin_engine/ospkg.py engine/myelin_engine/license_policy.py engine/myelin_engine/licence_db.py /tmp/engine/myelin_engine/
+COPY scripts/build_offline_pack.sh scripts/build_advisory_pack.py scripts/build_os_pack.py scripts/build_cpe_pack.py scripts/build_driver_pack.py /tmp/pack/
+COPY engine/myelin_engine/ospkg.py /tmp/engine/myelin_engine/ospkg.py
 RUN mkdir -p /out && if [ "$ADVISORY_PACK" = "1" ]; then \
       if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi; \
       apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
    && WORK=/tmp/work PLATFORM="$PLATFORM_PACK" sh /tmp/pack/build_offline_pack.sh /out \
    && rm -rf /tmp/work /var/lib/apt/lists/*; fi
+
+# ---------- licence database: declared licences of the most-used packages (see docs/OFFLINE-ADVISORY-PACK.md) ----------
+# Its own stage so that the vulnerability pack above stays cached when the licence builder changes, and the other way round.
+FROM ${PY_BASE} AS licences
+ARG ADVISORY_PACK=1
+ARG LICENCE_TOP=5000
+COPY config/certs/ /tmp/extra-ca/
+COPY scripts/build_licence_pack.py /tmp/pack/
+COPY engine/myelin_engine/license_policy.py engine/myelin_engine/licence_db.py /tmp/engine/myelin_engine/
+RUN mkdir -p /out && if [ "$ADVISORY_PACK" = "1" ]; then \
+      if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi; \
+      LICENCE_TOP="$LICENCE_TOP" python /tmp/pack/build_licence_pack.py /out || echo "offline licence database skipped"; fi
 
 # ---------- build stage: compilers and pip live here only ----------
 FROM ${PY_BASE} AS build
@@ -124,6 +136,7 @@ COPY --chown=root:root console console
 COPY --chown=root:root policies policies
 COPY --chown=root:root config config
 COPY --chown=root:root --from=advisories /out advisories
+COPY --chown=root:root --from=licences /out/ advisories/
 COPY --chown=root:root LICENSE THIRD-PARTY-NOTICES.md /usr/share/doc/nerve-myelin/
 COPY --chown=root:root docs/legal /usr/share/doc/nerve-myelin/legal
 COPY --chown=root:root scripts/build_enterprise_console.py scripts/build_enterprise_console.py
