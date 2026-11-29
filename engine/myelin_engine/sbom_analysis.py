@@ -234,8 +234,9 @@ def merge(components: list[dict]) -> list[dict]:
 
 
 def _resolve_licences(comps: list[dict], budget=300, seconds=45) -> int:
+    from . import licence_db
     if vulndb.offline():
-        return 0
+        return licence_db.fill(comps)
     deadline, n = time.monotonic() + seconds, 0
     for c in comps:
         if c.get("license") or budget <= 0 or time.monotonic() > deadline:
@@ -259,7 +260,7 @@ def _resolve_licences(comps: list[dict], budget=300, seconds=45) -> int:
         if lic:
             c["license"], c["license_source"] = license_policy.normalise(lic)["expression"] or lic, how
             n += 1
-    return n
+    return n + licence_db.fill(comps)
 
 
 def analyse(project: str, files: list[tuple[str, bytes]], policy: dict | None = None, *, vulnerabilities=True) -> dict:

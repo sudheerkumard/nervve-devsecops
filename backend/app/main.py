@@ -986,8 +986,9 @@ def _resolve_unknown_licences(components: list[dict], budget: int = 150) -> None
     """Look up licences the SBOM does not declare (package registry metadata, Maven parent POMs), at most `budget`
     lookups per report and cached per process. Offline deployments skip the lookup."""
     import time as _t
-    from myelin_engine import vulndb
+    from myelin_engine import licence_db, vulndb
     if vulndb.offline():
+        _licences_from_db(components, licence_db)
         return
     deadline = _t.monotonic() + 20
     for comp in components:
@@ -1013,9 +1014,27 @@ def _resolve_unknown_licences(components: list[dict], budget: int = 150) -> None
                 _LIC_CACHE[key] = vulndb.licence({"ecosystem": eco, "name": name, "version": m.group(3)}) or ""
             except Exception:
                 _LIC_CACHE[key] = ""
-        if _LIC_CACHE[key]:
+        if _LIC_CACHE[key] and _LIC_CACHE[key] != "unknown":
             comp["license"] = _LIC_CACHE[key]
             comp["license_source"] = "package registry"
+    _licences_from_db(components, licence_db)
+
+
+def _licences_from_db(components: list[dict], licence_db) -> None:
+    """Fill licences the SBOM and the registry did not give from the offline licence database."""
+    for comp in components:
+        if str(comp.get("license") or "unknown").lower() not in ("unknown", "", "noassertion"):
+            continue
+        m = re.match(r"pkg:([a-z]+)/(.+)@([^?#]+)", str(comp.get("purl") or ""))
+        if not m:
+            continue
+        eco = {"golang": "go", "gem": "rubygems"}.get(m.group(1), m.group(1))
+        name = urllib.parse.unquote(m.group(2))
+        if eco == "maven":
+            name = name.replace("/", ":", 1)
+        lic = licence_db.lookup(eco, name)
+        if lic:
+            comp["license"], comp["license_source"] = lic, "offline licence database (latest release)"
 
 
 @app.get("/api/v1/licenses/report", dependencies=[Depends(feature("license"))])
@@ -1053,7 +1072,9 @@ def licence_policy_report(repo: str | None = None, c: Ctx = Depends(ctx("finding
             expression = (component.get("license") or component.get("licence")
                           or first.get("expression") or license_object.get("id")
                           or license_object.get("name") or "unknown")
-            components.append({**component, "license": expression})
+            props = {p.get("name"): p.get("value") for p in component.get("properties") or [] if isinstance(p, dict)}
+            components.append({**component, "license": expression,
+                               **({"license_source": props["myelin:licence-source"]} if props.get("myelin:licence-source") else {})})
         _resolve_unknown_licences(components)
         effective_policy = _effective_policy(c.store, repo=repository)
         licence_policy = effective_policy.get("licence_policy")

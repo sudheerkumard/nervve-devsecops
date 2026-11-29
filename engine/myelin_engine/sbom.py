@@ -188,6 +188,8 @@ def inventory(root: str, external: bool = True) -> list[dict]:
                 c["license"] = lic
         if any(c["license"] != "unknown" for c in todo):
             vulndb.scan_status()["sources"].add("package registries (licences)")
+    from . import licence_db
+    licence_db.fill(comps)                       # offline, or packages the registry did not answer for
     return comps
 
 
@@ -279,6 +281,16 @@ def match_advisories(comps: list[dict], repo: str = "local", reachable_hint: set
     return out
 
 
+def _cdx_licences(lic) -> list:
+    """CycloneDX licence entry: a single SPDX identifier as license.id, a compound expression as expression."""
+    lic = str(lic or "").strip()
+    if not lic or lic.lower() in ("unknown", "none", "noassertion"):
+        return []
+    if re.search(r"\s(AND|OR|WITH)\s|[()]", lic):
+        return [{"expression": lic}]
+    return [{"license": {"id": lic}}] if re.fullmatch(r"[A-Za-z0-9.+-]+", lic) else [{"license": {"name": lic}}]
+
+
 def cyclonedx(comps: list[dict], name: str = "application") -> dict:
     """Build a CycloneDX BOM with stable component refs and an explicit dependency graph.
 
@@ -295,12 +307,13 @@ def cyclonedx(comps: list[dict], name: str = "application") -> dict:
         components.append({
             "type": "library", "bom-ref": purl, "name": c["name"], "version": c["version"],
             "purl": purl,
-            "licenses": [{"license": {"id": c["license"]}}] if c.get("license") and c["license"] != "unknown" else [],
+            "licenses": _cdx_licences(c.get("license")),
             "scope": "optional" if c.get("scope") in ("optional", "dev") else "required",
             "properties": [
                 {"name": "myelin:dependency", "value": _dep_type(c)},
                 {"name": "myelin:manifest", "value": c.get("file", "")},
             ] + ([{"name": "myelin:introduced-by", "value": c["via"]}] if c.get("via") else [])
+              + ([{"name": "myelin:licence-source", "value": c["license_source"]}] if c.get("license_source") else [])
               + ([{"name": "myelin:detection", "value": c["detection"]}] if c.get("detection") else []),
             **({"evidence": {"identity": {"field": "purl", "confidence": 0.8 if "banner" in c["detection"] or "constant" in c["detection"]
                                                                      else 0.6 if "file name" in c["detection"] else 1.0,

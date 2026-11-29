@@ -48,6 +48,47 @@ a.tl{display:block;color:inherit;text-decoration:none}a.tl .tile2{height:100%}a.
 .ai-card{background:linear-gradient(135deg,color-mix(in srgb,var(--violet) 9%,var(--panel)),var(--panel));border-color:color-mix(in srgb,var(--violet) 40%,var(--line))}
 .ai-h{color:var(--violet);font-weight:700;margin-bottom:8px;display:flex;gap:8px;align-items:center}
 .ask{display:flex;gap:8px;align-items:center;margin-bottom:12px}.ask input{flex:1;min-width:0;font-size:14px;padding:10px 14px;border-radius:10px}
+/* ── command centre: the Executive overview always renders dark, whatever the console theme ── */
+.cc{--bg:#060a12;--bg2:#0b1120;--panel:rgba(16,25,44,.72);--panel2:rgba(22,34,58,.75);--line:rgba(120,160,255,.14);--line2:rgba(120,160,255,.22);
+  --tx:#e9f0fb;--tx2:#a9b6cc;--tx3:#71809b;--acc:#2dd4bf;--acc2:#5eead4;--acctx:#04121a;--blue:#5b8cff;--teal:#2dd4bf;--violet:#a78bfa;
+  --crit:#ff4d6d;--high:#ff8a3d;--med:#f5c542;--low:#4cc9f0;--ok:#34d399;--info:#8b95ad;--shadow:none;
+  position:relative;color:var(--tx);border-radius:18px;padding:18px;margin:-4px 0 0;isolation:isolate;overflow:hidden;
+  background:radial-gradient(900px 420px at 0% 0%,rgba(45,212,191,.16),transparent 60%),radial-gradient(800px 480px at 100% 10%,rgba(91,140,255,.18),transparent 60%),
+             radial-gradient(700px 500px at 50% 100%,rgba(167,139,250,.10),transparent 60%),#060a12}
+.cc:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);background-size:38px 38px;mask-image:linear-gradient(#000,transparent 70%)}
+.cc .card{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.cc .card h3{color:var(--tx2)}
+.cc .tile2{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 10%,rgba(16,25,44,.8)),rgba(16,25,44,.72))}
+.cc .tile2::before{height:2px;box-shadow:0 0 14px var(--tc),0 0 4px var(--tc)}
+.cc .tile2 .t-v{text-shadow:0 0 24px color-mix(in srgb,var(--tc) 45%,transparent)}
+.cc a.tl:hover .tile2{border-color:var(--tc);box-shadow:0 0 0 1px var(--tc),0 12px 34px color-mix(in srgb,var(--tc) 25%,transparent)}
+.cc .dtab{background:rgba(16,25,44,.7);border-color:var(--line);color:var(--tx2)}
+.cc .dtab.on{background:linear-gradient(135deg,#1d4ed8,#0d9488);border-color:transparent;color:#fff;box-shadow:0 6px 22px rgba(13,148,136,.35)}
+.cc .btn{background:rgba(16,25,44,.8);border-color:var(--line2);color:var(--tx)}.cc .btn:hover{border-color:var(--acc)}
+.cc table th{color:var(--tx3);border-color:var(--line)}.cc table td{border-color:var(--line)}
+.cc-hero{display:grid;grid-template-columns:220px minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:center;margin-bottom:16px;padding:18px 20px;
+  border:1px solid var(--line);border-radius:16px;background:linear-gradient(135deg,rgba(13,148,136,.14),rgba(29,78,216,.12) 55%,rgba(16,25,44,.6))}
+.cc-ring{position:relative;width:200px;height:200px;margin:auto}.cc-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.cc-ring .v{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.cc-ring .v b{font-size:52px;line-height:1;font-weight:800;letter-spacing:-.03em;text-shadow:0 0 30px var(--rc)}
+.cc-ring .v small{display:block;font-size:11px;letter-spacing:.18em;color:var(--tx3);margin-top:4px}
+.cc-ring .arc{stroke-dasharray:var(--len) 999;animation:cc-draw 1.4s cubic-bezier(.2,.8,.2,1) both;filter:drop-shadow(0 0 8px var(--rc))}
+@keyframes cc-draw{from{stroke-dasharray:0 999}}
+.cc-eyebrow{font-size:11px;letter-spacing:.18em;color:var(--acc);text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.cc-eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(52,211,153,.7);animation:cc-pulse 2s infinite}
+@keyframes cc-pulse{70%{box-shadow:0 0 0 10px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+.cc-hl h2{margin:8px 0 6px;font-size:26px;line-height:1.2;letter-spacing:-.01em;color:#fff}.cc-hl p{margin:0 0 12px;color:var(--tx2);font-size:13.5px;line-height:1.55}
+.cc-threat{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--tx2)}.cc-threat .segs{display:flex;gap:4px}
+.cc-threat .segs i{width:26px;height:8px;border-radius:3px;background:rgba(255,255,255,.08)}.cc-threat b{letter-spacing:.12em}
+.cc-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cc-k{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:rgba(6,10,18,.45)}
+.cc-k .l{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--tx3)}.cc-k .n{display:flex;align-items:baseline;gap:8px;margin-top:2px}
+.cc-k .n b{font-size:24px;font-weight:800;color:#fff}.cc-k .d{font-size:11.5px}.cc-k .d.up{color:var(--crit)}.cc-k .d.dn{color:var(--ok)}.cc-k svg{display:block;width:100%;height:30px;margin-top:4px}
+.cc-meter{height:8px;border-radius:5px;background:rgba(255,77,109,.35);margin:15px 0 7px;overflow:hidden}.cc-meter i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#0d9488,#2dd4bf);box-shadow:0 0 12px rgba(45,212,191,.6)}
+@media(max-width:1200px){.cc-hero{grid-template-columns:200px 1fr}.cc-kpis{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}}
+@media(max-width:760px){.cc-hero{grid-template-columns:1fr}.cc-kpis{grid-template-columns:1fr 1fr}.cc{padding:12px}}
+@media(prefers-reduced-motion:reduce){.cc-ring .arc,.cc-eyebrow i{animation:none}}
 .dtabs{display:flex;gap:6px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
 .dtab{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--tx2);padding:8px 16px;border-radius:999px;cursor:pointer}
 .dtab.on{background:var(--acc);border-color:var(--acc);color:var(--acctx)}
@@ -601,6 +642,46 @@ const legend = (names, cols) => `<div class="lg">${names.map((n, i) => `<span><i
 const tile = (v, l, sub, c, icon) => `<div class="card tile2" style="--tc:${c || "var(--blue)"}"><div class="t-l">${icon ? `<span class="t-i">${icon}</span>` : ""}${l}</div><div class="t-v">${v}</div><div class="t-s">${sub || ""}</div></div>`;
 const gateChip = d => d ? `<span class="dec ${d}">${d}</span>` : '<span class="muted small">—</span>';
 
+function spark(vals, color, w = 160, h = 30) {
+  const v = vals.filter(x => typeof x === "number"); if (v.length < 2) return "";
+  const mx = Math.max(...v), mn = Math.min(...v), r = mx - mn || 1, st = w / (v.length - 1);
+  const pts = v.map((x, i) => `${(i * st).toFixed(1)},${(h - 3 - (x - mn) / r * (h - 6)).toFixed(1)}`);
+  const id = "sp" + Math.random().toString(36).slice(2, 8);
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".35"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+    <path d="M0,${h} L${pts.join(" L")} L${w},${h} Z" fill="url(#${id})"/><polyline points="${pts.join(" ")}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+function ccHero(s) {
+  const k = s.kpis || {}, sev = s.by_severity || {}, sla = s.sla || {}, t = s.trend || [];
+  const score = Math.max(0, Math.min(100, +k.posture_score || 0));
+  const rc = score >= 75 ? "var(--ok)" : score >= 50 ? "var(--med)" : "var(--crit)";
+  const verdict = score >= 75 ? "Strong" : score >= 50 ? "Needs attention" : "At risk";
+  const C = 2 * Math.PI * 84, len = (score / 100 * C).toFixed(1);
+  const ch = (sev.critical || 0) + (sev.high || 0), kev = s.kev_open || 0;
+  const level = kev > 0 || (k.p0 || 0) > 10 ? 5 : (k.p0 || 0) > 0 ? 4 : ch > 50 ? 3 : ch > 0 ? 2 : 1;
+  const names = ["", "LOW", "GUARDED", "ELEVATED", "HIGH", "SEVERE"], lc = ["", "var(--ok)", "var(--low)", "var(--med)", "var(--high)", "var(--crit)"];
+  const first = t.length ? t[0].open : null, last = t.length ? t[t.length - 1].open : null;
+  const delta = first ? Math.round((last - first) / Math.max(1, first) * 100) : null;
+  const intro = t.slice(-30).reduce((a, d) => a + (d.introduced || 0), 0), fixed = t.slice(-30).reduce((a, d) => a + (d.fixed || 0), 0);
+  const gates = s.gates_30d || [];
+  const kp = (l, v, d, dcls, series, col) => `<div class="cc-k"><div class="l">${l}</div><div class="n"><b>${v}</b><span class="d ${dcls}">${d}</span></div>${spark(series, col)}</div>`;
+  const headline = (k.p0 || 0) ? `${fmt(k.p0)} issue${k.p0 === 1 ? "" : "s"} need action today` : ch ? `${fmt(ch)} critical and high issues to plan` : "No critical or high issues open";
+  return `<section class="cc-hero">
+    <div class="cc-ring" style="--rc:${rc}"><svg viewBox="0 0 200 200"><defs><linearGradient id="ccg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="${score >= 50 ? "#5b8cff" : "#ff4d6d"}"/></linearGradient></defs>
+      <circle cx="100" cy="100" r="84" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="14"/>
+      <circle class="arc" cx="100" cy="100" r="84" fill="none" stroke="url(#ccg)" stroke-width="14" stroke-linecap="round" style="--len:${len}"/></svg>
+      <div class="v"><div><b>${score}</b><small>POSTURE · ${esc(verdict.toUpperCase())}</small></div></div></div>
+    <div class="cc-hl"><div class="cc-eyebrow"><i></i>Live security posture · ${fmt(k.repos || 0)} repositories</div>
+      <h2>${esc(headline)}</h2>
+      <p>${fmt(k.open_findings || 0)} open findings, ${fmt(ch)} critical or high${kev ? `, <b style="color:var(--crit)">${fmt(kev)} known to be exploited</b>` : ""}. ${sla.compliance_pct ?? 100}% are within their remediation target${delta != null ? `; open risk is ${delta <= 0 ? "down" : "up"} ${Math.abs(delta)}% over ${t.length} days` : ""}.</p>
+      <div class="cc-threat">Threat level <span class="segs">${[1, 2, 3, 4, 5].map(i => `<i style="${i <= level ? `background:${lc[level]};box-shadow:0 0 10px ${lc[level]}` : ""}"></i>`).join("")}</span><b style="color:${lc[level]}">${names[level]}</b></div></div>
+    <div class="cc-kpis">
+      ${kp("Open findings", fmt(k.open_findings ?? last ?? 0), delta == null ? "" : `${delta > 0 ? "▲" : "▼"} ${Math.abs(delta)}%`, delta > 0 ? "up" : "dn", t.map(d => d.open), "#5b8cff")}
+      ${kp("Fixed · 30 days", fmt(fixed || k.fixed_30d || 0), intro ? `${fmt(intro)} introduced` : "", fixed >= intro ? "dn" : "up", t.slice(-30).map(d => d.fixed || 0), "#34d399")}
+      <div class="cc-k"><div class="l">Within SLA</div><div class="n"><b>${sla.compliance_pct ?? 100}%</b><span class="d ${sla.breached ? "up" : "dn"}">${sla.breached ? `${fmt(sla.breached)} overdue` : "none overdue"}</span></div>
+        <div class="cc-meter" role="img" aria-label="${sla.compliance_pct ?? 100}% within SLA"><i style="width:${sla.compliance_pct ?? 100}%"></i></div></div>
+      ${kp("Gate pass rate", s.gate_pass_rate == null ? "—" : s.gate_pass_rate + "%", `${fmt(s.runs_30d || 0)} runs`, "dn", gates.map(d => (d.pass || 0) + (d.warn || 0)), "#a78bfa")}
+    </div></section>`;
+}
 VIEWS.overview = async () => {
   const s = await api("/api/summary"), k = s.kpis, f = s.funnel, t = s.trend || [];
   const crit = (s.by_severity.critical || 0), high = (s.by_severity.high || 0);
@@ -698,7 +779,7 @@ VIEWS.overview = async () => {
      ${(s.by_repo || []).length ? `<table><tr><th>Repository</th><th>Last gate</th><th>P0</th><th>P1</th><th style="width:34%">Open by severity</th><th>Open</th><th>Last scan</th></tr>
      ${s.by_repo.map(r => `<tr><td><b>${esc(r.repo)}</b>${r.business_unit ? `<div class="muted small">${esc(r.business_unit)}</div>` : ""}</td><td>${gateChip(r.gate)}</td>
        <td><b style="color:${r.p0 ? "var(--crit)" : "var(--tx3)"}">${r.p0}</b></td><td>${r.p1}</td><td>${sevBar({critical: r.critical, high: r.high, medium: r.medium, low: r.low})}</td><td>${r.open}</td><td class="small muted">${r.last_scan ? ago(r.last_scan) : "—"}</td></tr>`).join("")}</table>` : '<p class="muted small">No repositories scanned yet — add one under Repositories.</p>'}</div>`;
-  $("#view").innerHTML = head + body;
+  $("#view").innerHTML = `<div class="cc">${ccHero(s)}${head}${body}</div>`;
   if ($("#ovSup")) api("/api/v1/supply-chain/defence").then(d => { const c = d.counts;
     $("#ovSup").innerHTML = hstack([{label: "Known malicious releases", v: c.malicious}, {label: "Possible typosquats / hallucinated names", v: c.typosquats + c.hallucinated},
       {label: "Worm / exfiltration indicators", v: c.indicators}, {label: "CI jobs exposing secrets to packages", v: c.secret_exposure_in_ci}, {label: "Unlocked manifests", v: c.unlocked},

@@ -308,7 +308,8 @@ def evaluate_components(components: list[dict], policy: dict | None = None) -> l
         decision.pop("license_url", None)
         results.append({"component": component.get("purl") or component.get("name"),
                         "package": component.get("name"), "version": component.get("version"),
-                        **decision, "policy_reason": decision.get("reason"), **detail})
+                        **decision, "policy_reason": decision.get("reason"), **detail,
+                        **{k: component[k] for k in ("license_source", "license_url") if component.get(k)}})
     return results
 
 

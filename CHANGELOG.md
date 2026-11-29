@@ -7,6 +7,12 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 ## [Unreleased]
 
 ### Added
+- **Offline licence database** in the advisory pack (`licences.json.gz`): the declared licence of the 5,000 most-used
+  packages of NuGet, npm, PyPI, Maven, Go, crates.io, RubyGems, Packagist, Hex and Pub, built from the ecosyste.ms
+  package index when the image is built. Offline scans now know licences that manifests such as `.csproj`, Gradle or
+  `go.mod` do not declare; online scans ask the registry for the exact version first. Reports show each licence's source.
+- **Executive overview as a command centre**: a dark dashboard with a posture-score ring, a plain-language headline,
+  threat level, KPI cards with trend sparklines and glowing severity tiles, on every tab.
 - **Combined SBOM report**: select several SBOM projects and download one HTML, CSV or CycloneDX report; shared
   components are listed once with the projects that use them. **Delete selected** removes several projects at once.
 - **Remove several repositories at once** from the Repositories page, keeping or deleting their findings history
@@ -21,6 +27,7 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
   theme** (`deploy/keycloak/themes/ratflea`; existing installations: `scripts/windows/set-login-theme.ps1`).
 
 ### Fixed
+- Compound licences (`MIT OR Apache-2.0`) are written to CycloneDX SBOMs as an expression rather than a licence id.
 - SBOM licence fields such as `Unknown - See URL` were reported as invalid SPDX expressions. Placeholders now count as
   an undeclared licence with its URL; licence URLs and names in words are mapped to SPDX identifiers.
 - The offline demo's risk graph matched findings from every repository against the one sample SBOM.

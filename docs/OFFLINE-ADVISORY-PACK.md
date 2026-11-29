@@ -11,7 +11,7 @@ and lifecycle data comes from.
 | Operating-system packages | OSV (Debian, Ubuntu, Alpine, AlmaLinux, Rocky, Red Hat, SUSE, Wolfi, Chainguard and more) | Debian, Ubuntu, Alpine, Wolfi, Chainguard, AlmaLinux, Rocky Linux (also RHEL, CentOS, Oracle Linux), Amazon Linux |
 | Native libraries, firmware, kernels, databases, middleware, devices (by CPE) | NVD API | Every NVD CVE with its CPE ranges and CVSS (about 414,000 CVEs, 97,000 products) |
 | Vulnerable and malicious Windows drivers | LOLDrivers (from the pack) | LOLDrivers |
-| Licences missing from manifests | Package registries | Licences in the files themselves (manifest fields, committed licence texts) |
+| Licences missing from manifests | Package registries (licence of the exact version), then the offline licence database | Offline licence database (the declared licence of the most-used packages of each ecosystem), plus licences in the files themselves |
 | End-of-life runtimes, operating systems, databases, managed services | endoflife.date API (refreshed per product) | Bundled lifecycle data (about 490 products) |
 | Components copied into the repository | Same | Same (read from file banners, archive metadata and vendor folders) |
 
@@ -32,6 +32,19 @@ a pack older than a number of days, set `MYELIN_OSV_MAX_AGE_DAYS`.
 
 Image builds include the pack by default (about 190 MB). Build without it with `--build-arg ADVISORY_PACK=0`, or with
 only the application-ecosystem part (about 110 MB) with `--build-arg PLATFORM_PACK=0`.
+
+## Offline licence database
+
+Manifests such as a .NET `PackageReference`, a Gradle coordinate or a `go.mod` line name a package without its
+licence. So that offline scans still know licences, the pack includes `licences.json.gz`: the declared licence of the
+most-used packages of NuGet, npm, PyPI, Maven, Go, crates.io, RubyGems, Packagist, Hex and Pub (5,000 per ecosystem by
+default; set `LICENCE_TOP` when building). It is built from the public ecosyste.ms package index while the image is
+built. Only licences that are valid SPDX expressions are kept; free text ("see LICENSE file") is left for review.
+
+The entry is the licence of the package's latest release. A licence declared in the SBOM or manifest, or found online
+in the package registry for the exact version, always takes precedence, and the report shows where each licence came
+from. To use a database elsewhere, set `MYELIN_LICENCE_DB` to the file. Building it needs internet access; if the index
+cannot be reached, the image is still built and online scans use the registries.
 
 ## Refreshing the pack on an air-gapped network
 
@@ -61,5 +74,5 @@ each product they find (`MYELIN_EOL_URL` points to a mirror).
 ## Data licences
 
 Each source keeps its own terms (GitHub Advisory Database CC BY 4.0, OpenSSF and LOLDrivers Apache-2.0, CISA KEV
-CC0, NVD public domain, Ubuntu notices CC BY-SA 4.0, endoflife.date MIT, and the distributions' own advisory
+CC0, NVD public domain, Ubuntu notices and ecosyste.ms package metadata CC BY-SA 4.0, endoflife.date MIT, and the distributions' own advisory
 data). See THIRD-PARTY-NOTICES.md.
