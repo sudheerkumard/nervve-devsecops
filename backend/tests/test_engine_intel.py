@@ -238,7 +238,9 @@ def test_credentials_in_tests_are_ignored(tmp_path):
 def test_full_scan_reports_intelligence_sources(tmp_path, monkeypatch):
     monkeypatch.setenv("MYELIN_OFFLINE", "1")
     res = orchestrator.scan(os.path.join(ROOT, "demo", "vulnerable-app"), "payments-web", use_external=False)
-    assert res["intelligence"]["offline"] is True and res["intelligence"]["sources"] == ["bundled advisory pack"]
+    assert res["intelligence"]["offline"] is True
+    assert set(res["intelligence"]["sources"]) <= {"bundled advisory pack", "offline licence database"}
+    assert "bundled advisory pack" in res["intelligence"]["sources"]
     engines = {f["engine"] for f in res["findings"]}
     assert {"sca", "sast", "secrets", "iac", "cicd"} <= engines
 

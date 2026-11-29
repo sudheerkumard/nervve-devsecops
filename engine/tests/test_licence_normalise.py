@@ -45,7 +45,7 @@ def test_placeholders_are_not_invalid_expressions(monkeypatch):
     rec = _rec([
         {"type": "library", "name": "System.Threading", "version": "4.3.0", "purl": "pkg:nuget/System.Threading@4.3.0",
          "licenses": lic("Unknown - See URL", "https://github.com/dotnet/corefx/blob/master/LICENSE.TXT")},
-        {"type": "library", "name": "TimeZoneConverter", "version": "2.4.1", "purl": "pkg:nuget/TimeZoneConverter@2.4.1",
+        {"type": "library", "name": "Acme.Internal.TimeZones", "version": "2.4.1", "purl": "pkg:nuget/Acme.Internal.TimeZones@2.4.1",
          "licenses": lic("Unknown - See URL", "https://github.com/x/TimeZoneConverter/blob/master/LICENSE")},
         {"type": "library", "name": "System.Text.Encoding", "version": "4.0.11", "purl": "pkg:nuget/System.Text.Encoding@4.0.11",
          "licenses": lic("Unknown - See URL", "http://go.microsoft.com/fwlink/?LinkId=329770")},
@@ -54,7 +54,7 @@ def test_placeholders_are_not_invalid_expressions(monkeypatch):
     rows = {r["package"]: r for r in rec["licences"]}
     assert not any(r["category"] == "invalid" for r in rows.values())
     assert rows["System.Threading"]["decision"] == "allow" and rows["System.Threading"]["license_source"] == "licence URL"
-    tz = rows["TimeZoneConverter"]
+    tz = rows["Acme.Internal.TimeZones"]
     assert tz["decision"] == "review" and tz["license_url"].endswith("/LICENSE") and "only a licence URL" in tz["reason"]
     assert rows["System.Text.Encoding"]["category"] == "proprietary"
     assert rows["Bar"]["category"] == "unmapped_name"

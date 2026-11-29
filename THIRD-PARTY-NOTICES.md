@@ -104,7 +104,7 @@ redistributed by RAT Flea DevSec.
 | Alpine secdb, Wolfi and Chainguard advisories | offline advisory pack (`os-alpine`, `os-wolfi`, `os-chainguard`) | as published at secdb.alpinelinux.org, packages.wolfi.dev and packages.cgr.dev (mirrored by github.com/aquasecurity/vuln-list) |
 | AlmaLinux and Rocky Linux errata, Amazon Linux security bulletins | offline advisory pack (`os-almalinux`, `os-rocky`, `os-amzn`) | as published by AlmaLinux OS Foundation, Rocky Enterprise Software Foundation and Amazon Web Services (mirrored by github.com/aquasecurity/vuln-list) |
 | LOLDrivers vulnerable and malicious driver list | offline advisory pack (`drivers.json.gz`) | Apache-2.0 — https://github.com/magicsword-io/LOLDrivers |
-| Package licence metadata (ecosyste.ms package index) | offline advisory pack (`licences.json.gz`) | CC BY-SA 4.0 — Ecosyste.ms, https://packages.ecosyste.ms; the extracted licence table is shared under the same licence |
+| Package licence metadata (ecosyste.ms package index) | shipped with the engine (`myelin_engine/data/licences.json.gz`) and optionally refreshed into the advisory pack | CC BY-SA 4.0 — Ecosyste.ms, https://packages.ecosyste.ms; the extracted licence table is shared under the same licence |
 
 The records are reformatted (fields trimmed, one archive per ecosystem); their content is unchanged and each
 finding links to the original record.

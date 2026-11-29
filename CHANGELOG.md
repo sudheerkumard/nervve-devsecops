@@ -6,7 +6,14 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-11-29
+
 ### Added
+- **Licence database shipped with the engine** (`engine/myelin_engine/data/licences.json.gz`, 47,000 packages across
+  10 ecosystems), refreshed weekly by the `licence-data` workflow. Offline scans and the CLI know licences with no
+  download; image builds no longer fetch licence data (`--build-arg LICENCE_REFRESH=1` fetches a fresher copy).
+- **Faster start on Windows**: `start-enterprise.ps1` downloads the published platform image and builds from source
+  only when the image cannot be downloaded or `-Build` is given.
 - **Offline licence database** in the advisory pack (`licences.json.gz`): the declared licence of the 5,000 most-used
   packages of NuGet, npm, PyPI, Maven, Go, crates.io, RubyGems, Packagist, Hex and Pub, built from the ecosyste.ms
   package index when the image is built. Offline scans now know licences that manifests such as `.csproj`, Gradle or

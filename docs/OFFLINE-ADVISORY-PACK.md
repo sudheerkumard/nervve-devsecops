@@ -36,15 +36,17 @@ only the application-ecosystem part (about 110 MB) with `--build-arg PLATFORM_PA
 ## Offline licence database
 
 Manifests such as a .NET `PackageReference`, a Gradle coordinate or a `go.mod` line name a package without its
-licence. So that offline scans still know licences, the pack includes `licences.json.gz`: the declared licence of the
-most-used packages of NuGet, npm, PyPI, Maven, Go, crates.io, RubyGems, Packagist, Hex and Pub (5,000 per ecosystem by
-default; set `LICENCE_TOP` when building). It is built from the public ecosyste.ms package index while the image is
-built. Only licences that are valid SPDX expressions are kept; free text ("see LICENSE file") is left for review.
+licence. So that offline scans still know licences, the engine ships `myelin_engine/data/licences.json.gz`: the declared
+licence of the most-used packages of NuGet, npm, PyPI, Maven, Go, crates.io, RubyGems, Packagist, Hex and Pub (about
+47,000 packages). It is built from the public ecosyste.ms package index by the weekly `licence-data` workflow, so
+neither image builds nor scans download anything for it. Only licences that are valid SPDX expressions are kept; free
+text ("see LICENSE file") is left for review.
 
 The entry is the licence of the package's latest release. A licence declared in the SBOM or manifest, or found online
-in the package registry for the exact version, always takes precedence, and the report shows where each licence came
-from. To use a database elsewhere, set `MYELIN_LICENCE_DB` to the file. Building it needs internet access; if the index
-cannot be reached, the image is still built and online scans use the registries.
+in the package registry for the exact version, always takes precedence, and reports show where each licence came from.
+To use a newer database, build the image with `--build-arg LICENCE_REFRESH=1` (it is written into the advisory pack and
+preferred over the shipped copy), or point `MYELIN_LICENCE_DB` at a file made with
+`python scripts/build_licence_pack.py DIR`.
 
 ## Refreshing the pack on an air-gapped network
 
