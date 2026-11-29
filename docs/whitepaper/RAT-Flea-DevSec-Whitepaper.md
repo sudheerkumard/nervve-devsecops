@@ -2,9 +2,9 @@
 
 ## Securing the whole software delivery chain: code, dependencies, pipelines, cloud, Kubernetes, runtime and AI
 
-**Whitepaper · Version 1.4 · November 2026**
+**Technical white paper · Version 2.0 · November 2026 · describes release 1.10**
 RAT Flea DevSec Product designed and developed by Sudheer Kumar · <https://github.com/sudheerkumard/nervve-devsecops>
-Documentation: <https://sudheerkumard.github.io/nervve-devsecops/> · Designed edition: [open the laid-out whitepaper](designed/index.html)
+Documentation: <https://sudheerkumard.github.io/nervve-devsecops/> · Designed edition: [laid-out HTML](designed/index.html), print-ready (A4)
 
 ---
 
@@ -128,31 +128,33 @@ Point tools see one row of this table each. RAT Flea DevSec sees all of them, ag
 ## 4. RAT Flea DevSec at a glance
 
 
-**280 built-in detection rules across fifteen engines:**
+**347 built-in detection rules across fifteen engines:**
 
 | Engine | Coverage |
 |---|---|
-| **SAST** (40 rules + Bandit) | Python, JavaScript/TypeScript, Java/Kotlin, Go, C#/.NET, PHP and Ruby: injection, command execution, unsafe deserialisation, XXE, file inclusion, disabled TLS verification, weak cryptography, insecure HTML sinks |
-| **SCA** | npm, PyPI, Maven, Go and more, from manifests, lockfiles and SPDX/CycloneDX SBOMs. Transitive resolution, conservative reachability evidence, fix versions. Advisory intelligence from OSV, CISA KEV, EPSS, NVD CVE 2.0 and the GitHub Advisory Database, synchronised by a durable background worker, with an offline pack |
-| **Secrets** (15 rules) | Cloud keys, tokens, private keys, connection strings, OpenAI, Anthropic, Hugging Face and Azure OpenAI keys, default and demo passwords. Tuned to ignore references, placeholders and test fixtures |
+| **SAST** (55 rules + bundled analysers) | Python, JavaScript/TypeScript, Java/Kotlin, Go, C#/.NET, PHP and Ruby: injection, command execution, unsafe deserialisation, XXE, file inclusion, disabled TLS verification, weak cryptography, insecure HTML sinks |
+| **SCA** | npm, PyPI, Maven, Go and more, from manifests, lockfiles and SPDX/CycloneDX SBOMs. Transitive resolution, function-level reachability (is the vulnerable function called?), fix versions. Advisory intelligence from OSV, CISA KEV, EPSS, NVD CVE 2.0 and the GitHub Advisory Database, synchronised by a durable background worker, with an offline pack |
+| **Secrets** (59 rules) | Provider-specific formats for cloud, source control, registries, CI, payment, messaging and AI providers, private keys, connection strings, default and demo passwords. Tuned to ignore references, placeholders and test fixtures |
 | **Infrastructure as Code** (29 rules + Checkov) | Structural checks for Dockerfile, Compose, Kubernetes, Helm, Terraform and Bicep |
 | **CI pipeline posture** (21 rules) | GitHub Actions, Azure Pipelines, GitLab CI. Checks script injection, unpinned actions, token scope, self-hosted runner exposure and artifact integrity, plus the token-theft paths used by the 2026 worms: secret dumps (`toJSON(secrets)`), `secrets: inherit`, install scripts in jobs that hold tokens, cache and artifact poisoning, OIDC on untrusted triggers, token-based publishing without provenance. Mapped to the OWASP Top 10 CI/CD Security Risks |
-| **Supply-chain defence** (10 rules) | Known malicious releases (bundled indicator pack and OSV malicious-package advisories), possible typosquats of popular npm and PyPI packages, dependencies that do not exist on the public registry (AI-hallucinated names), dependency confusion (`--extra-index-url`), missing lockfiles, git/URL dependencies, install-time scripts, missing dependency cooldown, remote code in install scripts, and worm / exfiltration indicators |
+| **Supply-chain defence** (13 rules) | Known malicious releases (bundled indicator pack and OSV malicious-package advisories), possible typosquats of popular npm and PyPI packages, dependencies that do not exist on the public registry (AI-hallucinated names), dependency confusion (`--extra-index-url`), missing lockfiles, git/URL dependencies, install-time scripts, missing dependency cooldown, remote code in install scripts, worm / exfiltration indicators, and pre-advisory detection: releases published hours ago, brand-new packages running install scripts, and install-time malware behaviour |
 | **CD / GitOps posture** (14 rules) | Argo CD, Flux, Helm and Kustomize values, deploy jobs, AWS CodeBuild, Google Cloud Build, Tekton. Checks wildcard projects, moving-branch auto-sync, unpinned charts and images, secrets in values, missing approvals, deploys from pull requests, `terraform apply -auto-approve`, missing signature verification, missing release gate |
-| **Licence governance** | SPDX expression policy (`AND`, `OR`, `WITH`, parentheses) with allow / review / deny decisions, evaluated against SBOM evidence. Unresolved alternatives go to explicit review |
-| **AI application security** (32 rules) | LLM, agent, RAG and MCP code and configuration mapped to the OWASP Top 10 for LLM Applications (2025) and the OWASP Top 10 for Agentic Applications (2026): model output executed or used in shell, SQL or HTML; prompts built from request input; secrets in prompts or sent to the model; agents with code, shell or open HTTP tools; pickled or unpinned models; unauthenticated vector stores; unpinned, over-privileged or shell-capable MCP servers and secrets in MCP configuration. AI coding agents: hidden Unicode or bypass instructions in AGENTS.md / CLAUDE.md / Cursor / Copilot rule files, approvals switched off in committed agent settings, agents in CI acting on untrusted issue or comment text, agents launched with sandboxing disabled |
-| **Live application and API testing** (23 checks) | Transport security, headers, authentication enforcement, and multi-user authorisation testing (object, property and function level) with several test identities. A crawler discovers pages, forms and query parameters. Authorised active checks confirm reflected XSS, SQL injection, open redirect, path traversal and template injection. Read-only by default; active checks run only on targets with verified ownership |
+| **Licence governance** | Offline database of 47,047 packages plus online fallback; SPDX expression policy (`AND`, `OR`, `WITH`, parentheses) with allow / review / deny decisions, evaluated against SBOM evidence. Unresolved alternatives go to explicit review |
+| **AI application security** (22 rules, plus agent checks in the CI and supply-chain engines) | LLM, agent, RAG and MCP code and configuration mapped to the OWASP Top 10 for LLM Applications (2025) and the OWASP Top 10 for Agentic Applications (2026): model output executed or used in shell, SQL or HTML; prompts built from request input; secrets in prompts or sent to the model; agents with code, shell or open HTTP tools; pickled or unpinned models; unauthenticated vector stores; unpinned, over-privileged or shell-capable MCP servers and secrets in MCP configuration. AI coding agents: hidden Unicode or bypass instructions in AGENTS.md / CLAUDE.md / Cursor / Copilot rule files, approvals switched off in committed agent settings, agents in CI acting on untrusted issue or comment text, agents launched with sandboxing disabled |
+| **Live application and API testing** (27 checks) | Transport security, headers, authentication enforcement, and multi-user authorisation testing (object, property and function level) with several test identities. A crawler discovers pages, forms and query parameters. Authorised active checks confirm reflected XSS, SQL injection, open redirect, path traversal and template injection. Read-only by default; active checks run only on targets with verified ownership |
 | **Cloud posture (CSPM)** (67 checks) | Microsoft Azure, Amazon Web Services and Google Cloud configuration: storage, databases, key management, networks, compute, managed Kubernetes, serverless, logging and threat-detection services, grouped by CIS foundations benchmark section |
 | **Kubernetes posture (KSPM)** (25 checks) | Pod Security Standards, RBAC, exposure, network isolation, admission and node versions |
 | **Identities & entitlements (CIEM)** (14 checks) | Effective privilege across Azure role assignments, AWS IAM, Google Cloud IAM and Kubernetes RBAC: admin and escalation rights, MFA, key age, dormant, external and public access |
 | **Runtime protection (CWPP)** | Falco and Tetragon detections, grouped per workload, mapped to MITRE ATT&CK and linked to the image's repository |
 | **Attack paths** | Exposure + exploitable weakness + privileged identity or data store on one workload, across accounts and clusters |
-| **Bring your own scanner** | SARIF 2.1 from any tool, CycloneDX, Trivy, Grype, Semgrep, Gitleaks, Checkov, Bandit, OWASP ZAP |
+| **Bring your own scanner** | SARIF 2.1 from any tool, CycloneDX and SPDX, Trivy, Grype, Gitleaks, Checkov, Bandit, OWASP ZAP |
 
 Every result, from any engine or import, becomes the same finding record, with:
 - severity
 - priority (P0–P3) and SLA
 - risk score and CISA SSVC decision
+- verification confidence and verdict, with the checks behind it
+- reachability (function called, imported, not imported, transitive)
 - CWE, CVE and the framework references
 - the exact location: a link to the file and line at the scanned commit, or the package and version
 
@@ -166,7 +168,7 @@ Everything below ships in the product today and is covered by the documentation 
 **Find**
 - Fifteen engines in one scan: SAST, SCA, secrets, IaC, CI posture, CD/GitOps posture, supply-chain defence, licences, AI application security, live application and API testing, cloud posture, Kubernetes posture, identities and entitlements, runtime detections and attack paths.
 - One-click scanning of repositories on GitHub, GitLab, Azure DevOps, Bitbucket, AWS CodeCommit and Google Cloud, organisation-wide import, and CI uploads from any pipeline.
-- Bring your own scanner: SARIF, CycloneDX, Trivy, Grype, Semgrep, Gitleaks, Checkov, Bandit and OWASP ZAP results become the same findings.
+- Bring your own scanner: SARIF, CycloneDX, Trivy, Grype, Gitleaks, Checkov, Bandit and OWASP ZAP results become the same findings.
 - Container image scanning, with stored SBOMs re-matched when new advisories are published.
 - Multi-user authorisation testing of running APIs, a crawler, and authorised active checks on verified targets.
 
@@ -306,6 +308,28 @@ Noise is controlled before it reaches anyone:
 - test, fixture and vendored code is de-prioritised or excluded
 - suppressions need a recorded reason and are audited
 - accepted risks must expire
+
+---
+
+## 8a. Verification, reachability and triage memory
+
+New in release 1.10, these three features decide how much attention a finding deserves. All three work offline.
+
+**Verification.** Every finding gets a confidence (0–100%) and a verdict: *confirmed*, *likely real*, *needs review* or *likely false positive*. The
+checks behind it are listed on the finding: location (production, test, example or documentation code), a traced data flow, a sanitiser on the
+matched line, agreement between analysers, reachability, a development-only dependency, CISA KEV, or a package's behaviour score. *Confirmed*
+is reserved for proof: a provider accepted a leaked credential, an attack was reproduced against the running application, a malicious-package
+advisory names the exact version, or the vulnerable function is called. An optional model review (Anthropic, OpenAI, Azure OpenAI, or a local
+OpenAI-compatible server inside your network) reads the code around uncertain findings and records a verdict, reasoning and exploit scenario
+beside the built-in verdict; it never changes a finding's status.
+
+**Function-level reachability.** For each vulnerable dependency the engine asks whether first-party code imports the package and whether it
+calls the vulnerable function, using the function names advisories publish. Findings show *function called* (with file and line),
+*imported, not called*, *imported*, *not imported* or *transitive*. "Not called" lowers priority but never closes a finding.
+
+**Triage memory.** When the same kind of finding is marked as a false positive twice, a memory is suggested with the rule, the narrowest
+scope covering those decisions and the reason. Once a policy owner approves it, matching new findings are triaged automatically, before the
+pipeline gate. Proven, known-exploited, critical and live-credential findings are never auto-triaged; they get the memory's advice only.
 
 ---
 
