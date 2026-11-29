@@ -2229,6 +2229,38 @@ def sources_bulk_delete(body: RepoBulkDeleteIn, c: Ctx = Depends(ctx("scans:run"
     return {"deleted": deleted, "skipped": skipped, "purged": body.purge}
 
 
+class RepoPurgeIn(BaseModel):
+    names: list[str] = Field(min_length=1, max_length=500)
+
+
+@app.post("/api/v1/repos/purge")
+def repos_purge(body: RepoPurgeIn, c: Ctx = Depends(ctx("scans:run"))):
+    """Delete repositories by name with their findings, scan history, SBOMs and reports, including repositories whose
+    scan source was already removed or that were scanned from CI. A configured source with the same name is removed
+    too; one with a scan in progress is skipped."""
+    try:
+        sources = {s["name"]: s for s in SOURCES.list(c.p.tenant_id)}
+    except Exception:
+        sources = {}
+    deleted, skipped = [], []
+    for name in dict.fromkeys(n.strip() for n in body.names if n and n.strip()):
+        src = sources.get(name)
+        if src and src.get("status") == "running" and not RS.is_stale(src):
+            skipped.append({"name": name, "reason": "a scan is in progress"})
+            continue
+        if src:
+            try:
+                SOURCES.delete(c.p.tenant_id, src["id"])
+                if ENTERPRISE and src.get("credential_ref"):
+                    sm.forget(src["credential_ref"])
+            except Exception:
+                pass
+        counts = c.store.purge_repo(name)
+        c.store.audit_event("repo.purged", c.p.actor, {"text": f"Repository '{name}' and its findings history deleted", **counts})
+        deleted.append({"name": name, **counts})
+    return {"deleted": deleted, "skipped": skipped}
+
+
 @app.delete("/api/v1/repos/sources/{sid}", status_code=204)
 def sources_delete(sid: str, purge: bool = False, c: Ctx = Depends(ctx("scans:run"))):
     """Remove a repository. purge=true also deletes its findings, scan history, SBOMs and reports."""

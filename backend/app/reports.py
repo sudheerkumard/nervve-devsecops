@@ -20,7 +20,7 @@ AUDIENCES = {
 }
 SEVS = ["critical", "high", "medium", "low"]
 SEVC = {"critical": "#c81e3a", "high": "#d4570c", "medium": "#a87700", "low": "#0a78b5", "info": "#64748b"}
-_CSS = """body{font:13px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#0b1a30;margin:24px auto;max-width:1100px;padding:0 18px}
+_CSS = """*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:13px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#0b1a30;margin:24px auto;max-width:1100px;padding:0 18px}
 h2{font-size:16px;margin:26px 0 8px;padding-bottom:4px;border-bottom:2px solid #e2e8f0}h3{font-size:13.5px;margin:14px 0 6px}
 table{border-collapse:collapse;width:100%;margin:6px 0 10px;table-layout:fixed}th,td{border-bottom:1px solid #e2e8f0;padding:6px 8px;text-align:left;
 vertical-align:top;overflow-wrap:anywhere}th{background:#f2f5fa;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#46566e}
@@ -31,8 +31,14 @@ vertical-align:top;overflow-wrap:anywhere}th{background:#f2f5fa;font-size:11px;t
 .bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#eef2f7}.bar i{display:block;height:100%}
 .row{display:grid;grid-template-columns:200px 1fr 70px;gap:10px;align-items:center;margin:5px 0}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}.toc a{margin-right:14px}
+.charts{display:grid;grid-template-columns:1fr 2fr 1fr;gap:14px;margin:12px 0}
+.chart{border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;break-inside:avoid}.chart h3{margin:0 0 6px}
+.chart svg{display:block;width:100%;height:auto;max-height:190px;margin:0 auto}
+.donut{max-width:230px;margin:0 auto}.donut svg{max-height:180px}
+@media (max-width:760px){.charts{grid-template-columns:1fr}}
+.lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:#46566e;margin-top:6px}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .lead{font-size:14px;background:#f2f5fa;border-left:4px solid #0b2a4a;padding:10px 14px;border-radius:6px}
-@media print{body{margin:8mm}h2{break-after:avoid}tr,.kpi,.row{break-inside:avoid}.noprint{display:none}}"""
+@media print{body{margin:8mm;max-width:none}.charts{grid-template-columns:1fr 2fr 1fr}.chart svg{max-height:150px}h2{break-after:avoid}tr,.kpi,.row{break-inside:avoid}.noprint{display:none}}"""
 
 
 def _e(x) -> str:
@@ -94,6 +100,81 @@ def _page(title, subtitle, org, body):
 {report_footer()}</body></html>"""
 
 
+# ─── charts (inline SVG: prints and saves to PDF exactly as shown) ────────────
+PALETTE = ["#2b5cf0", "#6d4ed8", "#0d9488", "#d4570c", "#c81e3a", "#a87700", "#0a78b5", "#05916a", "#64748b", "#db2777"]
+
+
+def ring(score) -> str:
+    try:
+        v = max(0.0, min(100.0, float(score)))
+    except (TypeError, ValueError):
+        v = 0.0
+    c = "#05916a" if v >= 75 else "#a87700" if v >= 50 else "#c81e3a"
+    import math
+    r, circ = 52, 2 * math.pi * 52
+    return (f'<svg viewBox="0 0 140 140" role="img" aria-label="Posture {v:.0f} of 100"><circle cx="70" cy="70" r="{r}" fill="none" '
+            f'stroke="#eef2f7" stroke-width="14"/><circle cx="70" cy="70" r="{r}" fill="none" stroke="{c}" stroke-width="14" '
+            f'stroke-linecap="round" stroke-dasharray="{v / 100 * circ:.1f} {circ:.1f}" transform="rotate(-90 70 70)"/>'
+            f'<text x="70" y="72" text-anchor="middle" font-size="32" font-weight="800" fill="#0b1a30">{v:.0f}</text>'
+            f'<text x="70" y="92" text-anchor="middle" font-size="10" fill="#64748b">of 100</text></svg>')
+
+
+def donut(items: list[tuple[str, float, str]], centre: str = "", sub: str = "") -> str:
+    import math
+    items = [(n, float(v or 0), c) for n, v, c in items if (v or 0) > 0]
+    tot = sum(v for _, v, _ in items)
+    if not tot:
+        return '<p class="muted small">No data yet.</p>'
+    r, w, a0, segs = 50, 22, -math.pi / 2, []
+    for _, v, c in items:
+        a1 = a0 + v / tot * 2 * math.pi
+        if v >= tot:                                    # a single slice: a full ring
+            segs.append(f'<circle cx="70" cy="70" r="{r}" fill="none" stroke="{c}" stroke-width="{w}"/>')
+        else:
+            x0, y0, x1, y1 = 70 + r * math.cos(a0), 70 + r * math.sin(a0), 70 + r * math.cos(a1), 70 + r * math.sin(a1)
+            large = 1 if a1 - a0 > math.pi else 0
+            segs.append(f'<path d="M {x0:.2f} {y0:.2f} A {r} {r} 0 {large} 1 {x1:.2f} {y1:.2f}" fill="none" stroke="{c}" stroke-width="{w}"/>')
+        a0 = a1
+    lg = "".join(f'<span><i style="background:{c}"></i>{_e(n)} <b>{_n(v)}</b></span>' for n, v, c in items)
+    return (f'<div class="donut"><svg viewBox="0 0 140 140" role="img">{"".join(segs)}<text x="70" y="72" text-anchor="middle" '
+            f'font-size="24" font-weight="800" fill="#0b1a30">{_e(centre)}</text><text x="70" y="90" text-anchor="middle" '
+            f'font-size="10" fill="#64748b">{_e(sub)}</text></svg></div><div class="lg">{lg}</div>')
+
+
+def trend(points: list[dict], key: str = "open", color: str = "#2b5cf0", w: int = 520, h: int = 150) -> str:
+    vals = [p.get(key) for p in points if isinstance(p.get(key), (int, float))]
+    if len(vals) < 2:
+        return '<p class="muted small">Not enough history yet.</p>'
+    mx = max(vals) or 1
+    pl, pr, pt, pb = 34, 8, 8, 20
+    st = (w - pl - pr) / (len(vals) - 1)
+    xy = [(pl + i * st, pt + (h - pt - pb) * (1 - v / mx)) for i, v in enumerate(vals)]
+    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in xy)
+    area = f"M {pl},{h - pb} L " + " L ".join(f"{x:.1f},{y:.1f}" for x, y in xy) + f" L {xy[-1][0]:.1f},{h - pb} Z"
+    days = [p.get("date") or p.get("day") or "" for p in points]
+    labels = "".join(f'<text x="{pl + i * st:.1f}" y="{h - 5}" font-size="9" fill="#64748b" text-anchor="middle">{_e(str(days[i])[5:10])}</text>'
+                     for i in range(0, len(vals), max(1, len(vals) // 6)))
+    grid = "".join(f'<line x1="{pl}" x2="{w - pr}" y1="{pt + (h - pt - pb) * f:.1f}" y2="{pt + (h - pt - pb) * f:.1f}" stroke="#eef2f7"/>'
+                   f'<text x="{pl - 4}" y="{pt + (h - pt - pb) * f + 3:.1f}" font-size="9" fill="#64748b" text-anchor="end">{_n(round(mx * (1 - f)))}</text>'
+                   for f in (0, .5, 1))
+    return (f'<svg viewBox="0 0 {w} {h}" role="img">{grid}<path d="{area}" fill="{color}" fill-opacity=".14"/>'
+            f'<polyline points="{line}" fill="none" stroke="{color}" stroke-width="2"/>{labels}</svg>')
+
+
+def flow(points: list[dict], w: int = 520, h: int = 120) -> str:
+    pts = points[-45:]
+    if not pts:
+        return '<p class="muted small">Not enough history yet.</p>'
+    mx = max([max(p.get("introduced", 0) or 0, p.get("fixed", 0) or 0) for p in pts] + [1])
+    bw = (w - 20) / len(pts)
+    mid = h / 2
+    bars = "".join(f'<rect x="{10 + i * bw:.1f}" y="{mid - (p.get("introduced", 0) or 0) / mx * (mid - 6):.1f}" width="{max(1, bw - 1.5):.1f}" '
+                   f'height="{(p.get("introduced", 0) or 0) / mx * (mid - 6):.1f}" fill="#d4570c"/>'
+                   f'<rect x="{10 + i * bw:.1f}" y="{mid}" width="{max(1, bw - 1.5):.1f}" height="{(p.get("fixed", 0) or 0) / mx * (mid - 6):.1f}" fill="#05916a"/>'
+                   for i, p in enumerate(pts))
+    return f'<svg viewBox="0 0 {w} {h}" role="img"><line x1="10" x2="{w - 10}" y1="{mid}" y2="{mid}" stroke="#cfd7e3"/>{bars}</svg>'
+
+
 # ─── executive overview ──────────────────────────────────────────────────────
 def _leadership(s: dict) -> str:
     k, sev, sla = s.get("kpis") or {}, s.get("by_severity") or {}, s.get("sla") or {}
@@ -108,13 +189,13 @@ def _leadership(s: dict) -> str:
     bu = sorted(((n if n != "—" else "Unassigned", {"P0": v.get("p0", 0), "P1": v.get("p1", 0),
                                                    "Other": max(0, v.get("open", 0) - v.get("p0", 0) - v.get("p1", 0))})
                  for n, v in (s.get("by_bu") or {}).items()), key=lambda r: -(r[1]["P0"] * 100 + r[1]["P1"]))[:10]
-    trend = s.get("trend") or []
-    first, last = (trend[0].get("open") if trend else None), (trend[-1].get("open") if trend else None)
+    trend_pts = s.get("trend") or []
+    first, last = (trend_pts[0].get("open") if trend_pts else None), (trend_pts[-1].get("open") if trend_pts else None)
     change = "" if first is None or last is None else (
-        f"Open findings went from <b>{_n(first)}</b> to <b>{_n(last)}</b> over the last {len(trend)} days "
+        f"Open findings went from <b>{_n(first)}</b> to <b>{_n(last)}</b> over the last {len(trend_pts)} days "
         f"({'+' if last >= first else ''}{_n(last - first)}).")
-    intro = sum(d.get("introduced", 0) or 0 for d in trend)
-    fixed = sum(d.get("fixed", 0) or 0 for d in trend)
+    intro = sum(d.get("introduced", 0) or 0 for d in trend_pts)
+    fixed = sum(d.get("fixed", 0) or 0 for d in trend_pts)
     return f"""<h2 id="leadership">Leadership summary</h2><p class="lead">{lead}</p>
 <div class="kpis">{_kpi(f"{_n(score)}<small>/100</small>", "Security posture", verdict)}
 {_kpi(_n(crit_high), "Critical and high open", f"{_n(k.get('p0'))} P0 to fix today", SEVC['critical'])}
@@ -124,7 +205,11 @@ def _leadership(s: dict) -> str:
 {_kpi(_n(k.get('supply_chain_open', 0)), "Supply-chain threats", f"{_n(k.get('malicious_open', 0))} known malicious releases")}
 {_kpi(_n(k.get('cra_reportable', 0)), "EU CRA reportable", "actively exploited")}
 {_kpi('—' if k.get('pqc_score') is None else f"{k['pqc_score']}%", "Post-quantum readiness")}</div>
+<div class="charts"><div class="chart"><h3>Security posture</h3>{ring(score)}</div>
+<div class="chart"><h3>Open risk — last {len(trend_pts)} days</h3>{trend(trend_pts)}</div>
+<div class="chart"><h3>Open findings by severity</h3>{donut([(x.capitalize(), sev.get(x, 0), SEVC[x]) for x in SEVS], _n(sum(sev.get(x, 0) or 0 for x in SEVS)), "open")}</div></div>
 <h3>Trend</h3><p>{change} {_n(intro)} findings were introduced and {_n(fixed)} were fixed in that period.</p>
+<div class="chart"><h3>Introduced (above the line) and fixed (below) per day</h3>{flow(trend_pts)}{_legend(["Introduced", "Fixed"], ["#d4570c", "#05916a"])}</div>
 <div class="cols"><div><h3>Compliance framework alignment</h3>
 {_bars([(m.get('name'), {"gaps": m.get('gaps', 0), "observations": m.get('observations', 0), "clear": m.get('clear', 0),
                           "not assessed": m.get('not_tested', 0)}) for m in fw],
@@ -168,7 +253,7 @@ def _security(s: dict) -> str:
     ["n"], ["#2b5cf0"])}</div></div>
 <div class="cols"><div><h3>Open findings by age and severity</h3>{_bars(aging, SEVS, [SEVC[x] for x in SEVS])}{_legend(SEVS, [SEVC[x] for x in SEVS])}</div>
 <div><h3>Remediation SLA by priority</h3>{_bars(pri, ["within", "breached"], ["#05916a", SEVC['critical']])}{_legend(["Within target", "Breached"], ["#05916a", SEVC['critical']])}
-<h3>Open by engine</h3>{_bars([(e, {"n": v}) for e, v in eng], ["n"], ["#2b5cf0"])}</div></div>
+<h3>Open by engine</h3>{donut([(e, v, PALETTE[i % len(PALETTE)]) for i, (e, v) in enumerate(eng)], _n(sum(v for _, v in eng)), "open")}</div></div>
 <h3>Most important vulnerabilities</h3>{'<table><colgroup><col style="width:17%"><col style="width:25%"><col style="width:10%"><col style="width:8%"><col style="width:9%"><col style="width:10%"><col></colgroup><tr><th>CVE / advisory</th><th>Package</th><th>Severity</th><th>CVSS</th><th>EPSS</th><th>Exploited</th><th>Repos</th></tr>' + cve_rows + '</table>' if cve_rows else '<p class="muted small">No known vulnerabilities in open findings.</p>'}
 <h3>Top risks right now</h3>{'<table><colgroup><col style="width:7%"><col style="width:10%"><col><col style="width:18%"><col style="width:10%"><col style="width:7%"></colgroup><tr><th>Priority</th><th>Severity</th><th>Finding</th><th>Repository</th><th>Engine</th><th>Risk</th></tr>' + risk_rows + '</table>' if risk_rows else '<p class="muted small">No open findings.</p>'}"""
 

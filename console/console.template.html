@@ -1634,8 +1634,36 @@ VIEWS.repos = async () => {
       <td>${sevs(x.summary)}<div class="muted small">${esc(engs(x.summary))}${x.summary ? ` · ${x.summary.components} components` : ""}</div></td>
       <td style="white-space:nowrap">${x.summary ? `<button class="btn sm pri" data-rrep="${x.id}">Full report</button> <button class="btn sm" data-rsbom="${x.id}" data-n="${esc(x.name)}">SBOM</button> <button class="btn sm" data-rvex="${esc(x.name)}" title="OpenVEX from your triage decisions">VEX</button> ` : ""}${canScan && x.status !== "running" ? `<button class="btn sm" data-rscan="${x.id}">Scan again</button> <button class="btn sm" data-rdel="${x.id}" data-n="${esc(x.name)}">Remove</button>` : ""}</td></tr>`).join("")}</table>`
       : '<p class="muted small" style="margin-top:10px">No repositories yet. Click <b>＋ Add repository</b> to scan your first one — it takes about a minute.</p>'}</div>` : "";
-  $("#view").innerHTML = scanCard + `<div class="card" style="padding:0"><table><tr><th>Repository</th><th>Business unit</th><th>SCM / CI</th><th>Max MRS</th><th>P0</th><th>P1</th><th>Open</th><th>SLSA</th><th>Branch protection</th><th>Last scan</th></tr>
-  ${rs.map(r => `<tr class="click" onclick="location.hash='findings';setTimeout(()=>{$('#fr').value='${r.name}';$('#fr').oninput()},50)"><td><b>${esc(r.name)}</b> ${r.internet_facing ? '<span class="chip">internet</span>' : ""}<div class="muted small">${esc(r.language)} · ${fmt(r.components)} components</div></td><td class="small">${esc(r.business_unit)}</td><td class="small">${esc(r.scm)}<br><span class="muted">${esc(r.ci)}</span></td><td>${mrsCell(r.risk)}</td><td><b style="color:var(--crit)">${r.p0}</b></td><td>${r.p1}</td><td class="muted">${r.open}</td><td>L${r.slsa_level}</td><td>${r.branch_protection ? '<span class="yes">✓</span>' : '<span class="dn">✗</span>'}</td><td class="small muted">${ago(r.last_scan)}</td></tr>`).join("") || '<tr><td colspan="10" class="muted">Repositories appear here after their first scan.</td></tr>'}</table></div>`;
+  const canPurge = live && can("scans:run") && rs.length;
+  $("#view").innerHTML = scanCard + (canPurge ? `<div class="filters" style="margin:0 0 8px"><span class="muted small" id="invSel">Select repositories to delete them with all their findings, scan history, SBOMs and reports</span>
+    <button class="btn sm danger" id="invDel" disabled>Delete selected with history…</button></div>` : "") + `<div class="card" style="padding:0"><table><tr>${canPurge ? '<th style="width:28px"><input type="checkbox" id="invAll" aria-label="Select all repositories"></th>' : ""}<th>Repository</th><th>Business unit</th><th>SCM / CI</th><th>Max MRS</th><th>P0</th><th>P1</th><th>Open</th><th>SLSA</th><th>Branch protection</th><th>Last scan</th></tr>
+  ${rs.map(r => `<tr class="click" onclick="location.hash='findings';setTimeout(()=>{$('#fr').value='${r.name}';$('#fr').oninput()},50)">${canPurge ? `<td onclick="event.stopPropagation()"><input type="checkbox" class="invPick" value="${esc(r.name)}" aria-label="Select ${esc(r.name)}"></td>` : ""}<td><b>${esc(r.name)}</b> ${r.internet_facing ? '<span class="chip">internet</span>' : ""}<div class="muted small">${esc(r.language)} · ${fmt(r.components)} components</div></td><td class="small">${esc(r.business_unit)}</td><td class="small">${esc(r.scm)}<br><span class="muted">${esc(r.ci)}</span></td><td>${mrsCell(r.risk)}</td><td><b style="color:var(--crit)">${r.p0}</b></td><td>${r.p1}</td><td class="muted">${r.open}</td><td>L${r.slsa_level}</td><td>${r.branch_protection ? '<span class="yes">✓</span>' : '<span class="dn">✗</span>'}</td><td class="small muted">${ago(r.last_scan)}</td></tr>`).join("") || '<tr><td colspan="11" class="muted">Repositories appear here after their first scan.</td></tr>'}</table></div>`;
+  const invPicked = () => [...document.querySelectorAll(".invPick:checked")].map(x => x.value);
+  const invSync = () => { const n = invPicked().length; if ($("#invDel")) $("#invDel").disabled = !n;
+    if ($("#invSel")) $("#invSel").textContent = n ? `${n} selected` : "Select repositories to delete them with all their findings, scan history, SBOMs and reports";
+    if ($("#invAll")) $("#invAll").checked = n && n === document.querySelectorAll(".invPick").length; };
+  document.querySelectorAll(".invPick").forEach(x => x.onchange = invSync);
+  if ($("#invAll")) $("#invAll").onchange = e => { document.querySelectorAll(".invPick").forEach(x => x.checked = e.target.checked); invSync(); };
+  if ($("#invDel")) $("#invDel").onclick = () => {
+    const names = invPicked(); if (!names.length) return;
+    const box = document.createElement("div");
+    box.className = "card"; box.style.cssText = "position:fixed;inset:auto 0 0 0;margin:auto;top:22%;max-width:560px;z-index:99;box-shadow:0 10px 40px rgba(0,0,0,.35)";
+    box.innerHTML = `<h3>Delete ${names.length} repositor${names.length === 1 ? "y" : "ies"} and their history</h3>
+      <div class="small mono" style="max-height:140px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:6px 0 10px">${names.map(esc).join("<br>")}</div>
+      <p class="small">This deletes every finding, scan, SBOM and report of these repositories, and their scan configuration if they have one. It cannot be undone; the audit log keeps a record of the deletion.</p>
+      <div style="margin:8px 0"><span class="small">Type <b>DELETE</b> to confirm:</span> <input id="invWord" autocomplete="off" style="width:120px"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" id="invNo">Cancel</button><button class="btn danger" id="invYes">Delete ${names.length}</button></div>`;
+    document.body.appendChild(box); box.querySelector("#invWord").focus();
+    box.querySelector("#invNo").onclick = () => box.remove();
+    box.querySelector("#invYes").onclick = async () => {
+      if (box.querySelector("#invWord").value.trim() !== "DELETE") return toast("Type DELETE to confirm");
+      box.remove();
+      try { const r = await api("/api/v1/repos/purge", {method: "POST", body: JSON.stringify({names})});
+        toast(`Deleted ${r.deleted.length} with their history` + (r.skipped.length ? ` · skipped ${r.skipped.map(x => x.name + " (" + x.reason + ")").join(", ")}` : ""));
+        VIEWS.repos(); }
+      catch (e) { toast(e.message); }
+    };
+  };
   if ($("#rsAdd")) $("#rsAdd").onclick = repoForm;
   if ($("#rsImp")) $("#rsImp").onclick = () => importForm("org");
   const open = async (id, path, dl) => {
@@ -1781,7 +1809,8 @@ async function repoForm() {
     <label>Hosted on</label><select id="rP"><option value="auto">Detect from the address</option>${(window._prov || []).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select>
     <label>Branch</label><input id="rB" placeholder="leave empty for the default branch">
     <label>Access token</label><textarea id="rT" rows="2" class="mono" autocomplete="off" spellcheck="false" placeholder="only for private repositories (a Google service-account key JSON can be pasted here)" style="-webkit-text-security:disc"></textarea>
-    <label>Criticality</label><select id="rC"><option>low</option><option selected>medium</option><option>high</option><option>critical</option></select></div>
+    <label>Criticality</label><div><select id="rC" style="width:100%"><option value="low">low — internal tool, no sensitive data (risk ×0.6)</option><option value="medium" selected>medium — normal business application (risk ×1.0)</option><option value="high">high — customer-facing or personal data (risk ×1.3)</option><option value="critical">critical — payments, identity, regulated systems (risk ×1.5)</option></select>
+      <div class="muted small" style="margin-top:4px">How important this application is to the business. It scales every finding's risk score, so the same issue ranks higher in a critical system than in an internal tool.</div></div></div>
    <p class="muted small" id="rHelp">Private repository? Use a <b>read-only</b> credential. The token is stored in the secret vault and never shown again.</p>
    <div style="display:flex;gap:8px"><button class="btn pri" id="rGo">Add and scan</button><button class="btn" id="rX">Cancel</button></div>`;
   const help = () => {
@@ -1805,7 +1834,8 @@ async function repoForm() {
 }
 
 VIEWS.live = async () => {
-  $("#view").innerHTML = `<div class="hero"><h2>Scan a real repository, live</h2><div class="muted">Target: <span class="mono">demo/vulnerable-app</span> (Python + Node + Java service with Terraform, Kubernetes, Dockerfile, GitHub Actions and an LLM agent). The same command runs in any CI system.</div>
+  $("#view").innerHTML = `<div class="hero"><h2>Live scan demonstration</h2><div class="muted">Watch the engine scan the bundled sample application <span class="mono">demo/vulnerable-app</span> (Python + Node + Java service with Terraform, Kubernetes, Dockerfile, GitHub Actions and an LLM agent). The same command runs in any CI system.</div>
+   <div class="small" style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)"><b>To scan your own code</b>, open <a href="#repos">Repositories → Add repository</a>, paste the repository address (and a read-only token for a private one) and choose <b>Add and scan</b>. Scans run online by default — the latest advisories, EPSS, CISA KEV and package registries — and use the built-in offline databases for anything those cannot answer, or for everything when <span class="mono">MYELIN_OFFLINE=1</span>.</div>
    <div style="margin-top:14px;display:flex;gap:10px"><button class="btn pri" id="runBtn">▶ Start scan</button><span class="pill mono">myelin scan ./demo/vulnerable-app --policy myelin-default --sarif --sbom</span></div>
    <div class="eng-run" id="engs">${["sca", "license", "sast", "secrets", "iac", "cicd", "aibom", "supply"].map(e => `<div data-e="${e}">${ENGN[e]}</div>`).join("")}</div></div>
    <div class="grid g2" style="margin-top:14px"><div class="term" id="term"><span style="color:#7d8aa8">$ waiting to start…</span></div><div id="liveRes"></div></div>`;

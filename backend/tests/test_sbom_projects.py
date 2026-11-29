@@ -156,3 +156,31 @@ def test_bulk_delete_repositories(monkeypatch):
     assert {x["reason"] for x in d["skipped"]} == {"a scan is in progress", "not found"}
     assert set(fake.rows) == {"r3"} and not any(f.get("repo") == "bulk-two" for f in store.db["findings"])
     assert c.post("/api/v1/repos/sources/bulk-delete", headers=H, json={"ids": []}).status_code == 422
+
+
+def test_purge_repositories_without_a_source(monkeypatch):
+    class Sources:
+        rows = [{"id": "s1", "name": "has-source", "status": "done"}, {"id": "s2", "name": "busy", "status": "running"}]
+
+        def list(self, tenant):
+            return list(self.rows)
+
+        def delete(self, tenant, sid):
+            self.rows = [r for r in self.rows if r["id"] != sid]
+    fake = Sources()
+    monkeypatch.setattr(main, "SOURCES", fake)
+    monkeypatch.setattr(main.RS, "is_stale", lambda src: False)
+    store = main.DEMO
+    for repo in ("orphan-history", "has-source", "busy"):
+        store.db.setdefault("repos", []).append({"name": repo})
+        store.db.setdefault("findings", []).append({"id": f"f-{repo}", "fingerprint": f"fp-{repo}", "repo": repo, "engine": "sast",
+                                                     "status": "open", "priority": "P2", "mrs": 10, "severity": "low", "title": "x"})
+    r = c.post("/api/v1/repos/purge", headers=H, json={"names": ["orphan-history", "has-source", "busy"]})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert {x["name"] for x in d["deleted"]} == {"orphan-history", "has-source"} and d["skipped"][0]["name"] == "busy"
+    names = {x["name"] for x in store.db["repos"]}
+    assert "orphan-history" not in names and "has-source" not in names and "busy" in names
+    assert not any(f["repo"] in ("orphan-history", "has-source") for f in store.db["findings"])
+    assert [x["name"] for x in fake.rows] == ["busy"]
+    assert c.post("/api/v1/repos/purge", headers=H, json={"names": []}).status_code == 422

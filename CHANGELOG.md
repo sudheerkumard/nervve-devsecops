@@ -9,6 +9,12 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 ## [1.10.0] - 2026-11-29
 
 ### Added
+- **Delete repositories with their whole history** from the repository table, including repositories whose scan
+  source was already removed or that were scanned from CI (`POST /api/v1/repos/purge`; typing DELETE confirms).
+- **Charts in the executive report**: posture ring, open-risk trend, findings by severity and by engine, and
+  introduced vs fixed per day, as inline SVG that prints and saves to PDF exactly as shown.
+- Repository form explains Criticality (how it scales the risk score); the Live scan page explains that it is a
+  demonstration and how to scan your own repositories online or offline.
 - `start-enterprise.ps1` applies the RAT Flea DevSec sign-in theme and name to Keycloak on every start, so existing
   installations (whose realm was imported before the theme existed) get the branded sign-in page without a manual step.
 - **Licence database shipped with the engine** (`engine/myelin_engine/data/licences.json.gz`, 47,000 packages across
@@ -36,6 +42,7 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
   theme** (`deploy/keycloak/themes/ratflea`; existing installations: `scripts/windows/set-login-theme.ps1`).
 
 ### Fixed
+- Bars and colours in the executive, compliance and SBOM reports disappeared when printed or saved as PDF.
 - Image builds: the licence database is built in its own Docker stage, so changing it (or the engine version) no longer
   invalidates the cached vulnerability pack and forces its 30–40 minute download again.
 - Compound licences (`MIT OR Apache-2.0`) are written to CycloneDX SBOMs as an expression rather than a licence id.

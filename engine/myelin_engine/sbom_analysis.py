@@ -382,6 +382,7 @@ vertical-align:top;word-break:break-word}}th{{background:#f8fafc;font-size:11px;
 .bad-t{{color:#b91c1c}}.kpis{{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}}.kpi{{border:1px solid #e2e8f0;border-radius:8px;
 padding:10px 14px;min-width:150px}}.kpi b{{font-size:22px;display:block}}ol{{margin:0;padding-left:18px}}
 {HEADER_CSS}
+*{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media print{{body{{margin:10mm}}tr{{break-inside:avoid}}}}</style></head><body>
 {report_header('SBOM licence and vulnerability report', rec.get('name') or '')}
 <div class=muted>{_e(organisation)} · generated {gen} · RAT Flea DevSec {__version__} · {rec.get('components', 0)} components ·
