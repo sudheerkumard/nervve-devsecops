@@ -22,3 +22,4 @@ site/
 # Corporate CA certificates added locally for container builds (config/certs/README.md)
 config/certs/*.crt
 config/certs/*.pem
+sales/whitepaper/RF-*/
