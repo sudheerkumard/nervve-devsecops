@@ -34,6 +34,9 @@ _PERMISSIVE = {
 }
 
 
+_VENDOR = {"LicenseRef-MS-NET-Library"}
+
+
 class LicenseExpressionError(ValueError):
     """Raised when an SPDX expression cannot be parsed safely."""
 
@@ -138,6 +141,8 @@ def _classify(identifier: str) -> str:
         return "weak_copyleft"
     if identifier in _PERMISSIVE:
         return "permissive"
+    if identifier in _VENDOR:
+        return "proprietary"
     # SPDX LicenseRef and DocumentRef values are custom and need a local mapping.
     return "unknown"
 
@@ -211,6 +216,8 @@ OBLIGATIONS = {
     "network_copyleft": "Offering the software to users over a network counts as distribution: the source of the "
                         "whole service must be made available under the same licence.",
     "unknown": "No usage rights are established until the licence is identified.",
+    "proprietary": "A vendor licence, not an open-source one. Read its terms to confirm your use and redistribution "
+                   "are covered; newer versions of the same package are often under MIT.",
 }
 _APACHE_NOTE = " Apache-2.0 also requires you to keep any NOTICE file and to state significant changes."
 
@@ -221,6 +228,15 @@ def explain(item: dict, package: str | None = None, version: str | None = None) 
     who = f"{package} {version}".strip() if package else "This component"
     cat = item.get("category") or "unknown"
     decision = item.get("decision")
+    url = item.get("license_url")
+    if expr.lower() in ("unknown", "", "noassertion", "none") and url:
+        from . import vulndb
+        reason = (f"{who} names no licence in the SBOM, only a licence URL ({url})"
+                  + (" that does not identify the licence on its own." if vulndb.offline() else
+                     ", and the text there could not be matched to a known licence."))
+        return {"reason": reason, "obligations": OBLIGATIONS["unknown"],
+                "action": "Open the licence URL, identify the licence and record it (an SPDX identifier) in the policy "
+                          "or the package metadata. Newer versions of most packages declare an SPDX licence."}
     if expr.lower() in ("unknown", "", "noassertion", "none"):
         from . import vulndb
         reason = (f"{who} declares no licence in the SBOM, and the package registry could not be checked (offline scan)."
@@ -230,6 +246,11 @@ def explain(item: dict, package: str | None = None, version: str | None = None) 
                   "If it is your organisation's own package, add it to the policy as proprietary. Without a licence "
                   "you have no right to use or distribute it.")
         return {"reason": reason, "obligations": OBLIGATIONS["unknown"], "action": action}
+    if item.get("category") == "unmapped_name":
+        return {"reason": f"{who} names its licence in words ('{expr}') rather than with an SPDX identifier, and the "
+                          "name is not one RAT Flea DevSec recognises.",
+                "obligations": OBLIGATIONS["unknown"],
+                "action": "Identify the licence and map the name to an SPDX identifier in the policy."}
     if item.get("category") == "invalid":
         return {"reason": f"'{expr}' is not a valid SPDX licence expression ({item.get('reason')}).",
                 "obligations": OBLIGATIONS["unknown"],
@@ -249,7 +270,8 @@ def explain(item: dict, package: str | None = None, version: str | None = None) 
     ident = item.get("identifier") or expr
     label = {"permissive": "a permissive licence", "weak_copyleft": "a weak (file-level) copyleft licence",
              "strong_copyleft": "a strong copyleft licence", "network_copyleft": "a network copyleft licence",
-             "unknown": "a licence identifier the policy does not recognise"}.get(cat, "a licence")
+             "unknown": "a licence identifier the policy does not recognise",
+             "proprietary": "a vendor (proprietary) licence"}.get(cat, "a licence")
     if decision == "deny":
         verdict = "Your policy denies it."
         action = "Replace the component, or obtain a commercial licence and record a policy exception."
@@ -277,11 +299,152 @@ def evaluate_components(components: list[dict], policy: dict | None = None) -> l
         try:
             decision = evaluate_expression(expression, policy)
         except LicenseExpressionError as exc:
+            words = " " in expression.strip() and not re.search(r"\b(AND|OR|WITH)\b|[()]", expression)
             decision = {"expression": expression, "decision": "review", "reason": str(exc),
-                        "category": "invalid", "policy_version": (policy or {}).get("version", "default-1"),
-                        "legal_advice": False}
+                        "category": "unmapped_name" if words else "invalid",
+                        "policy_version": (policy or {}).get("version", "default-1"), "legal_advice": False}
+        decision["license_url"] = component.get("license_url")
         detail = explain(decision, component.get("name"), component.get("version"))
+        decision.pop("license_url", None)
         results.append({"component": component.get("purl") or component.get("name"),
                         "package": component.get("name"), "version": component.get("version"),
                         **decision, "policy_reason": decision.get("reason"), **detail})
     return results
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Normalising what SBOM generators write in the licence field. Many tools emit placeholder text ("Unknown - See URL",
+# "See license", "LICENSE.txt") with a licence URL beside it, or the licence's name in words ("MIT License"). Those
+# are not malformed SPDX expressions: they are an undeclared licence with a pointer, or a name to map.
+_PLACEHOLDER = re.compile(
+    r"^\s*(?:unknown(?:\s*[-–:]\s*see\s+url)?|see\s+url|see\s+licen[cs]e(?:\s+(?:url|file))?|"
+    r"licen[cs]e(?:\.(?:txt|md))?|copying(?:\.txt)?|custom|other|n/?a|none|noassertion|undefined|null|"
+    r"\(none\)|not\s+specified|unspecified|declared\s+in\s+url)\s*$", re.IGNORECASE)
+
+_NAME_TO_SPDX = {
+    "mit license": "MIT", "the mit license": "MIT", "mit licence": "MIT", "expat": "MIT",
+    "apache license, version 2.0": "Apache-2.0", "apache license 2.0": "Apache-2.0", "apache 2.0": "Apache-2.0",
+    "apache 2": "Apache-2.0", "apache license version 2.0": "Apache-2.0", "apache software license": "Apache-2.0",
+    "the apache software license, version 2.0": "Apache-2.0", "apache-2": "Apache-2.0", "asl 2.0": "Apache-2.0",
+    "bsd 3-clause license": "BSD-3-Clause", "new bsd license": "BSD-3-Clause", "bsd 3-clause": "BSD-3-Clause",
+    "modified bsd license": "BSD-3-Clause", "bsd 2-clause license": "BSD-2-Clause", "simplified bsd license": "BSD-2-Clause",
+    "bsd 2-clause": "BSD-2-Clause", "isc license": "ISC", "mozilla public license 2.0": "MPL-2.0",
+    "mozilla public license, version 2.0": "MPL-2.0", "eclipse public license 2.0": "EPL-2.0",
+    "eclipse public license - v 2.0": "EPL-2.0", "eclipse public license - v 1.0": "EPL-1.0",
+    "gnu general public license v3.0": "GPL-3.0-only", "gnu general public license v2.0": "GPL-2.0-only",
+    "gnu lesser general public license v2.1": "LGPL-2.1-only", "gnu lesser general public license v3.0": "LGPL-3.0-only",
+    "gnu affero general public license v3.0": "AGPL-3.0-only", "microsoft public license": "MS-PL",
+    "ms-pl": "MS-PL", "public domain": "LicenseRef-Public-Domain", "the unlicense": "Unlicense", "zlib license": "Zlib",
+    "boost software license 1.0": "BSL-1.0", "creative commons zero v1.0 universal": "CC0-1.0",
+}
+_SPDX_CASE = {k.lower(): k for k in _PERMISSIVE | _WEAK | _STRONG | {"MS-PL", "MS-RL", "AGPL-3.0-only",
+                                                                     "AGPL-3.0-or-later"}}
+
+# Licence URLs that name their licence unambiguously. Anything else stays "URL only" for a person to check.
+_URL_RULES = [
+    (re.compile(r"licenses\.nuget\.org/(?P<expr>[^?#]+)", re.I), None),
+    (re.compile(r"opensource\.org/licen[cs]es/(?P<id>[A-Za-z0-9.+\-]+?)(?:-license)?(?:\.php|\.html)?/?(?:[?#].*)?$", re.I), None),
+    (re.compile(r"(?:www\.)?apache\.org/licenses/LICENSE-2\.0", re.I), "Apache-2.0"),
+    (re.compile(r"gnu\.org/licenses/(?:old-licenses/)?(?P<gnu>a?gpl|lgpl)-(?P<v>[0-9.]+)", re.I), None),
+    (re.compile(r"mozilla\.org/(?:en-US/)?MPL/2\.0", re.I), "MPL-2.0"),
+    (re.compile(r"spdx\.org/licenses/(?P<id>[A-Za-z0-9.+\-]+?)(?:\.html)?/?$", re.I), None),
+    (re.compile(r"choosealicense\.com/licenses/(?P<id>[a-z0-9.\-]+)/?$", re.I), None),
+    # Microsoft's ".NET Library" licence used by early System.* and Microsoft.* packages (a vendor licence).
+    (re.compile(r"go\.microsoft\.com/fwlink/\?LinkId=329770", re.I), "LicenseRef-MS-NET-Library"),
+    (re.compile(r"dotnet\.microsoft\.com/.*/dotnet_library_license", re.I), "LicenseRef-MS-NET-Library"),
+    # Licence files of the .NET Foundation repositories (MIT) and the historical ASP.NET repositories (Apache-2.0).
+    (re.compile(r"github(?:usercontent)?\.com/dotnet/[^/]+/(?:blob/|raw/)?[^/]+/LICENSE(?:\.TXT|\.md)?", re.I), "MIT"),
+    (re.compile(r"github(?:usercontent)?\.com/aspnet/[^/]+/(?:blob/|raw/)?[^/]+/LICENSE(?:\.TXT|\.md)?", re.I), "Apache-2.0"),
+    (re.compile(r"bouncycastle\.org/(?:csharp/)?licen[cs]e\.html", re.I), "MIT"),
+]
+_GNU = {"gpl": "GPL", "lgpl": "LGPL", "agpl": "AGPL"}
+
+
+def _spdx_id(text: str) -> str | None:
+    t = (text or "").strip().strip("/")
+    if not t:
+        return None
+    low = t.lower()
+    if low in _SPDX_CASE:
+        return _SPDX_CASE[low]
+    if low in _NAME_TO_SPDX:
+        return _NAME_TO_SPDX[low]
+    return None
+
+
+def licence_from_url(url: str | None) -> str | None:
+    """SPDX expression a licence URL stands for, when the URL names it unambiguously."""
+    from urllib.parse import unquote
+    u = (url or "").strip()
+    if not u:
+        return None
+    for rx, fixed in _URL_RULES:
+        m = rx.search(u)
+        if not m:
+            continue
+        if fixed:
+            return fixed
+        g = m.groupdict()
+        if g.get("expr"):
+            expr = unquote(g["expr"]).strip()
+            try:
+                _Parser(expr).parse()
+                return expr
+            except LicenseExpressionError:
+                return None
+        if g.get("gnu"):
+            v = g["v"].rstrip(".")
+            v = v if "." in v else v + ".0"
+            return f"{_GNU[g['gnu'].lower()]}-{v}-only"
+        if g.get("id"):
+            return _spdx_id(g["id"]) or _spdx_id(g["id"].replace("-license", ""))
+    return None
+
+
+# Distinctive sentences of common licence texts, for a licence file fetched from its URL.
+_TEXT_RULES = [
+    (re.compile(r"GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3", re.I), "AGPL-3.0-only"),
+    (re.compile(r"GNU LESSER GENERAL PUBLIC LICENSE\s+Version 3", re.I), "LGPL-3.0-only"),
+    (re.compile(r"GNU LESSER GENERAL PUBLIC LICENSE\s+Version 2\.1", re.I), "LGPL-2.1-only"),
+    (re.compile(r"GNU GENERAL PUBLIC LICENSE\s+Version 3", re.I), "GPL-3.0-only"),
+    (re.compile(r"GNU GENERAL PUBLIC LICENSE\s+Version 2", re.I), "GPL-2.0-only"),
+    (re.compile(r"Mozilla Public License,?\s+(?:Version|v\.)\s*2\.0", re.I), "MPL-2.0"),
+    (re.compile(r"Apache License,?\s+Version 2\.0", re.I), "Apache-2.0"),
+    (re.compile(r"Microsoft Public License \(Ms-PL\)", re.I), "MS-PL"),
+    (re.compile(r"This is free and unencumbered software released into the public domain", re.I), "Unlicense"),
+    (re.compile(r"Permission to use, copy, modify, and/or distribute this software for any\s+purpose", re.I), "ISC"),
+    (re.compile(r"Permission is hereby granted, free of charge, to any person obtaining a copy", re.I), "MIT"),
+    (re.compile(r"Redistribution and use in source and binary forms.*?Neither the name", re.I | re.S), "BSD-3-Clause"),
+    (re.compile(r"Redistribution and use in source and binary forms", re.I), "BSD-2-Clause"),
+]
+
+
+def licence_from_text(text: str) -> str | None:
+    head = (text or "")[:20000]
+    for rx, spdx in _TEXT_RULES:
+        if rx.search(head):
+            return spdx
+    return None
+
+
+def normalise(name: str | None, url: str | None = None) -> dict:
+    """{"expression": SPDX or None, "url": licence URL or None, "how": where the expression came from}."""
+    raw = (name or "").strip()
+    url = (url or "").strip() or None
+    if raw.lower().startswith(("http://", "https://")):
+        url, raw = url or raw, ""
+    if raw and not _PLACEHOLDER.match(raw):
+        try:
+            _Parser(raw).parse()
+            if " " not in raw or any(op in raw.upper().split() for op in ("AND", "OR", "WITH")):
+                return {"expression": _spdx_id(raw) or raw, "url": url, "how": "SBOM"}
+        except LicenseExpressionError:
+            pass
+        mapped = _spdx_id(raw)
+        if mapped:
+            return {"expression": mapped, "url": url, "how": "licence name in the SBOM"}
+        return {"expression": raw, "url": url, "how": "SBOM"}      # free text: evaluated (and flagged) as given
+    from_url = licence_from_url(url)
+    if from_url:
+        return {"expression": from_url, "url": url, "how": "licence URL"}
+    return {"expression": None, "url": url, "how": None}

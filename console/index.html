@@ -100,6 +100,7 @@ header.top .sub{color:var(--tx3);font-size:12.5px}
 .btn{background:var(--panel2);border:1px solid var(--line2);color:var(--tx);padding:7px 13px;border-radius:8px;display:inline-flex;gap:7px;align-items:center}
 .btn:hover{border-color:var(--tx3)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acctx);font-weight:600}
+.org-edit{margin-left:6px;padding:2px 7px;line-height:1.2}.rep-menu{display:inline-flex;gap:6px;margin-left:10px}.btn.danger{color:#b42318;border-color:#f3b4ae}.btn.danger:not(:disabled):hover{background:#b42318;border-color:#b42318;color:#fff}.btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.pri:hover{background:var(--acc2)}
 .btn.sm{padding:4px 9px;font-size:12px}
 .wrap{padding:22px 26px 60px;max-width:1500px}
@@ -202,15 +203,34 @@ pre .a{color:#54d38a}pre .r{color:#ff6b81}pre .y{color:#f5c542}pre .c{color:#7d8
 .cobrand{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--tx3);border-left:1px solid var(--line);padding-left:14px}
 .cobrand b{color:var(--tx);font-size:13px}
 .cobrand .lg{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff;background:linear-gradient(135deg,#0d9488,#2b5cf0)}
-#signin{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;
-  background:radial-gradient(900px 500px at 15% 10%,rgba(45,212,191,.18),transparent),radial-gradient(800px 500px at 90% 90%,rgba(43,92,240,.22),transparent),#070b12}
+#signin{position:fixed;inset:0;z-index:200;display:grid;grid-template-columns:minmax(360px,1fr) minmax(0,1.15fr);background:#070b12;color:#e6edf6;overflow:auto}
 body.signed-out .app{display:none}
-.si-card{width:min(420px,100%);background:#0f1622;border:1px solid #1f2a3a;border-radius:16px;padding:32px 30px;color:#e6edf6;box-shadow:0 30px 80px rgba(0,0,0,.5)}
-.si-logo{display:flex;gap:12px;align-items:center;margin-bottom:22px}.si-logo b{display:block;letter-spacing:.2em;font-size:18px}.si-logo span{font-size:11px;letter-spacing:.14em;color:#7fd8cc}
-.si-card h1{margin:0 0 6px;font-size:24px}.si-sub{color:#9fb0c3;font-size:14px;margin:0 0 22px;line-height:1.5}
-.si-btn{display:flex;justify-content:center;width:100%;padding:12px;font-size:15px;text-decoration:none;margin-bottom:10px;box-sizing:border-box}
+.si-left{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:40px 28px;background:linear-gradient(180deg,#0b111c,#070b12)}
+.si-card{width:min(420px,100%);padding:6px 4px}
+.si-logo{display:flex;gap:12px;align-items:center;margin-bottom:34px}.si-logo b{display:block;font-size:17px}.si-logo span{font-size:11px;letter-spacing:.14em;color:#7fd8cc}
+.si-card h1{margin:0 0 8px;font-size:30px;letter-spacing:-.01em}.si-sub{color:#9fb0c3;font-size:14.5px;margin:0 0 26px;line-height:1.55}
+.si-btn{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;padding:13px;font-size:15px;text-decoration:none;margin-bottom:12px;box-sizing:border-box;border-radius:10px}
+#signin .si-btn.pri{background:linear-gradient(135deg,#1d4ed8,#0d9488);border:0;color:#fff;box-shadow:0 10px 30px rgba(13,148,136,.28);transition:transform .15s,box-shadow .15s}
+#signin .si-btn.pri:hover{transform:translateY(-1px);box-shadow:0 14px 36px rgba(13,148,136,.4)}
+#signin .si-btn:not(.pri){background:transparent;border:1px solid #2a3a50;color:#dbe6f3}#signin .si-btn:not(.pri):hover{border-color:#59e3c2;color:#fff}
+.si-or{display:flex;align-items:center;gap:10px;color:#5d6d82;font-size:11.5px;margin:4px 0 14px}.si-or:before,.si-or:after{content:"";flex:1;height:1px;background:#1f2a3a}
+.si-trust{display:flex;gap:14px;flex-wrap:wrap;margin-top:22px;color:#7d8ea4;font-size:12px}.si-trust span:before{content:"✓ ";color:#59e3c2}
 .si-err{background:#3a1414;border:1px solid #7f1d1d;border-radius:8px;padding:10px 12px;font-size:13px}
-.si-foot{color:#64748b;font-size:11.5px;margin:18px 0 0;line-height:1.6}
+.si-foot{color:#64748b;font-size:11.5px;margin:30px 0 0;line-height:1.6}
+.si-right{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:48px 40px;text-align:center;
+  background:radial-gradient(700px 480px at 30% 20%,rgba(45,212,191,.28),transparent 70%),radial-gradient(640px 520px at 80% 85%,rgba(43,92,240,.34),transparent 70%),linear-gradient(160deg,#0b2a4a,#071322 70%)}
+.si-right:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(circle at 50% 45%,#000 30%,transparent 75%)}
+.si-hero{position:relative;max-width:520px}
+.si-orb{position:relative;width:240px;height:240px;margin:0 auto 28px;display:grid;place-items:center;border-radius:50%;
+  background:radial-gradient(circle at 50% 40%,rgba(89,227,194,.22),rgba(11,42,74,.0) 65%);box-shadow:inset 0 0 0 1px rgba(89,227,194,.25),0 0 90px rgba(89,227,194,.18)}
+.si-orb:after{content:"";position:absolute;inset:-14px;border-radius:50%;border:1px dashed rgba(127,216,204,.35);animation:brand-spin 40s linear infinite}
+.si-orb .product-mark{width:170px;height:134px;filter:drop-shadow(0 12px 30px rgba(0,0,0,.45))}
+.si-hero h2{margin:0;font-size:36px;letter-spacing:-.01em;color:#fff}.si-hero .si-co{margin:6px 0 18px;letter-spacing:.22em;font-size:12px;color:#7fd8cc}
+.si-hero p{color:#c4d3e6;font-size:15px;line-height:1.6;margin:0 auto 22px;max-width:440px}
+.si-pills{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.si-pills span{border:1px solid rgba(127,216,204,.35);background:rgba(7,19,34,.45);color:#dff7f1;border-radius:999px;padding:5px 12px;font-size:12px}
+@media(max-width:900px){#signin{grid-template-columns:1fr;grid-auto-rows:min-content}.si-right{order:-1;padding:32px 22px 26px}.si-orb{width:150px;height:150px;margin-bottom:16px}.si-orb .product-mark{width:104px;height:82px}
+  .si-hero h2{font-size:26px}.si-hero p,.si-pills{display:none}.si-left{padding:28px 22px}.si-card .si-logo{display:none}}
+@media(prefers-reduced-motion:reduce){.si-orb:after{animation:none}}
 .userchip{display:flex;align-items:center;gap:9px;margin-left:6px;padding-left:12px;border-left:1px solid var(--line)}
 .userchip .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:linear-gradient(135deg,#0d9488,#2b5cf0)}
 .userchip .ui{display:flex;flex-direction:column;line-height:1.2;font-size:12.5px}.userchip .ui span{color:var(--tx3);font-size:11px;text-transform:capitalize}
@@ -433,7 +453,7 @@ function snapshotSupplyGraph() {
   pipes.slice(0,200).forEach(p=>{if(!rids[p.repo])return;const id=node("pipeline_run",p.repo+"|"+p.id,p.repo+" · "+(p.branch||"branch unknown"),{repository:p.repo,branch:p.branch,commit:p.commit,decision:p.decision});edge(rids[p.repo],id,"has_pipeline_run","Stored pipeline scan record");});
   const selected=[...findings].sort((a,b)=>(b.mrs||0)-(a.mrs||0)).slice(0,500);let linked=0,repositoryOnly=0;
   selected.forEach(f=>{if(!rids[f.repo])return;const id=node("finding",f.repo+"|"+(f.id||f.fingerprint||f.rule_id),f.title||f.cve||f.rule_id,{repository:f.repo,finding_id:f.id,cve:f.cve,package:f.package,version:f.version,severity:f.severity,priority:f.priority,mrs:f.mrs,status:f.status});
-    const key=((f.package||"")+"@"+(f.version||"")).toLowerCase(),cid=comp.get(key);if(cid){edge(cid,id,"affected_by","Scanner finding matched to SBOM component","component_match",{finding_id:f.id});linked++;}else{edge(rids[f.repo],id,"reports_finding","Scanner finding repository attribution","repository_only",{finding_id:f.id});repositoryOnly++;}});
+    const key=((f.package||"")+"@"+(f.version||"")).toLowerCase(),cid=f.repo==="payments-web"?comp.get(key):null;if(cid){edge(cid,id,"affected_by","Scanner finding matched to SBOM component","component_match",{finding_id:f.id});linked++;}else{edge(rids[f.repo],id,"reports_finding","Scanner finding repository attribution","repository_only",{finding_id:f.id});repositoryOnly++;}});
   return {data_source:"demo_seed",generated_at:new Date().toISOString(),summary:{repositories:repos.length,pipeline_runs:nodes.filter(n=>n.type==="pipeline_run").length,sbom_repositories:sbomRepos,components,findings:selected.length,component_linked_findings:linked,repository_only_findings:repositoryOnly,truncated_findings:Math.max(0,findings.length-selected.length)},nodes,edges,
     scope_notes:["Component-to-finding links require a package identity match against a stored SBOM.","Repository-only findings are not presented as dependency reachability.","Runtime workloads, registries, clusters and cloud resources are not inferred without corresponding inventory evidence.","Offline demo uses representative seeded records."]};
 }
@@ -586,7 +606,8 @@ VIEWS.overview = async () => {
   const crit = (s.by_severity.critical || 0), high = (s.by_severity.high || 0);
   const tabs = [["lead", "Leadership"], ["sec", "Security engineering"], ["dev", "DevOps"]];
   const head = `<div class="dtabs">${tabs.map(([id, n]) => `<button class="dtab ${DASH_TAB === id ? "on" : ""}" data-t="${id}">${n}</button>`).join("")}
-    <span class="sp"></span><span class="muted small">${fmt(k.open_findings)} open findings · ${fmt(k.repos)} repositories · computed from stored scans</span></div>`;
+    <span class="sp"></span><span class="muted small">${fmt(k.open_findings)} open findings · ${fmt(k.repos)} repositories · computed from stored scans</span>
+    ${MODE === "live" ? `<span class="rep-menu"><button class="btn sm" id="exRep">⇩ ${esc(tabs.find(t => t[0] === DASH_TAB)[1])} report</button><button class="btn sm" id="exRepAll" title="Leadership, Security engineering and DevOps in one report">⇩ All three</button><button class="btn sm" id="exRepCsv">CSV</button></span>` : ""}</div>`;
   const mttr = k.mttr_days ? k.mttr_days + "d" : "—";
   const fw = s.frameworks || [];
   const bu = Object.entries(s.by_bu || {}).map(([n, v]) => ({label: n === "—" ? "Unassigned" : n, p0: v.p0, p1: v.p1, other: Math.max(0, v.open - v.p0 - v.p1)}))
@@ -687,6 +708,10 @@ VIEWS.overview = async () => {
     try { const r = await api("/api/v1/ai/briefing"); $("#brOut").innerHTML = r.paragraphs.map(p => `<p style="margin:6px 0;color:var(--tx)">${esc(p)}</p>`).join("") + `<div class="muted small">${esc(r.source === "llm" ? "Written by " + r.model + " from stored figures" : "Built-in briefing from stored figures")}</div>`; }
     catch (e) { $("#brOut").innerHTML = `<span class="dn">${esc(e.message)}</span>`; }
   };
+  const AUD = {lead: "leadership", sec: "security", dev: "devops"}, today = new Date().toISOString().slice(0, 10);
+  if ($("#exRep")) $("#exRep").onclick = () => fetchBlob(`/api/v1/reports/executive?audience=${AUD[DASH_TAB]}`);
+  if ($("#exRepAll")) $("#exRepAll").onclick = () => fetchBlob("/api/v1/reports/executive?audience=all");
+  if ($("#exRepCsv")) $("#exRepCsv").onclick = () => fetchBlob("/api/v1/reports/executive?format=csv", `executive-report-${today}.csv`);
   document.querySelectorAll(".dtab").forEach(b => b.onclick = () => { DASH_TAB = b.dataset.t; try { localStorage.setItem("myelin.dash", DASH_TAB); } catch (e) {} VIEWS.overview(); });
   bindRows();
 };
@@ -951,7 +976,7 @@ VIEWS.licenses = async (repoSel) => {
   const draw = () => {
     const dec = $("#licDec").value, q = $("#licQ").value.toLowerCase();
     const list = rows.filter(x => (!dec || x.decision === dec) && (!q || (String(x.package)+" "+String(x.expression)).toLowerCase().includes(q)));
-    $("#licRows").innerHTML = list.slice(0, 1500).map(x => '<tr><td '+cell+' class="small">'+esc(x.repo||"—")+'</td><td '+cell+' class="mono small">'+esc(x.package||"—")+'</td><td '+cell+' class="small">'+esc(x.version||"—")+'</td><td '+cell+' class="mono small">'+esc(x.expression||"—")+(x.license_source==="package registry"?'<div class="muted small">from package registry</div>':'')+'</td><td '+cell+'><span class="chip '+(x.decision==="deny"?"bad":x.decision==="review"?"warn":x.decision==="allow"?"ok":"")+'">'+esc(x.decision||"not evaluated")+'</span></td><td '+cell+' class="small">'+licAnalysis(x)+'</td><td '+cell+' class="small">'+esc(x.reason||"—")+(x.obligations?'<div class="muted" style="margin-top:4px"><b>Obligations:</b> '+esc(x.obligations)+'</div>':'')+(x.action?'<div style="margin-top:4px"><b>Action:</b> '+esc(x.action)+'</div>':'')+'</td></tr>').join("")
+    $("#licRows").innerHTML = list.slice(0, 1500).map(x => '<tr><td '+cell+' class="small">'+esc(x.repo||"—")+'</td><td '+cell+' class="mono small">'+esc(x.package||"—")+'</td><td '+cell+' class="small">'+esc(x.version||"—")+'</td><td '+cell+' class="mono small">'+esc(x.expression||"—")+licSrc(x)+'</td><td '+cell+'><span class="chip '+(x.decision==="deny"?"bad":x.decision==="review"?"warn":x.decision==="allow"?"ok":"")+'">'+esc(x.decision||"not evaluated")+'</span></td><td '+cell+' class="small">'+licAnalysis(x)+'</td><td '+cell+' class="small">'+esc(x.reason||"—")+(x.obligations?'<div class="muted" style="margin-top:4px"><b>Obligations:</b> '+esc(x.obligations)+'</div>':'')+(x.action?'<div style="margin-top:4px"><b>Action:</b> '+esc(x.action)+'</div>':'')+'</td></tr>').join("")
       + (list.length > 1500 ? '<tr><td colspan="7" class="muted small">Showing 1,500 of '+fmt(list.length)+'. Export CSV for the full list.</td></tr>' : "")
       + (!list.length ? '<tr><td colspan="7" class="muted">No components match.</td></tr>' : "");
   };
@@ -989,8 +1014,11 @@ VIEWS.sboms = async (detail) => {
     <input type="file" id="sbFiles" multiple accept=".json,.xml,.zip,.spdx,.cdx,.bom,application/json,application/zip">
     <button class="btn pri" id="sbGo">Analyse</button><span class="muted small" id="sbMsg"></span></div></div>` : ""}
     <div class="card" style="margin-top:12px"><h3>SBOM projects</h3>
-    ${list.length ? `<div style="overflow:auto"><table><tr><th>Project</th><th>Files</th><th>Components</th><th>Licences</th><th>Vulnerabilities</th><th>Uploaded</th><th></th></tr>
-    ${list.map(p => { const d = (p.summary||{}).licence_decisions || {}; return `<tr><td><b>${esc(p.name)}</b><div class="muted small">${esc(((p.summary||{}).ecosystems||[]).join(", "))}</div></td>
+    ${list.length > 1 ? `<div class="filters" id="sbBulk" style="margin-bottom:8px"><span class="muted small" id="sbSel">Select projects to combine them into one report</span>
+      <button class="btn sm pri" id="sbCombHtml" disabled>Combined report</button><button class="btn sm" id="sbCombCsv" disabled>Combined CSV</button>
+      <button class="btn sm" id="sbCombCdx" disabled>Combined CycloneDX</button>${canWrite ? '<button class="btn sm danger" id="sbDelSel" disabled>Delete selected</button>' : ""}</div>` : ""}
+    ${list.length ? `<div style="overflow:auto"><table><tr>${list.length > 1 ? '<th style="width:28px"><input type="checkbox" id="sbAll" aria-label="Select all projects"></th>' : ""}<th>Project</th><th>Files</th><th>Components</th><th>Licences</th><th>Vulnerabilities</th><th>Uploaded</th><th></th></tr>
+    ${list.map(p => { const d = (p.summary||{}).licence_decisions || {}; return `<tr>${list.length > 1 ? `<td><input type="checkbox" class="sbPick" value="${esc(p.name)}" aria-label="Select ${esc(p.name)}"></td>` : ""}<td><b>${esc(p.name)}</b><div class="muted small">${esc(((p.summary||{}).ecosystems||[]).join(", "))}</div></td>
       <td>${(p.files||[]).length}${(p.files||[]).some(f => f.error) ? ' <span class="chip warn" title="Some files could not be read">!</span>' : ""}</td><td>${fmt(p.components||0)}</td>
       <td>${d.deny ? `<span class="chip bad">${d.deny} denied</span> ` : ""}${d.review ? `<span class="chip warn">${d.review} review</span> ` : ""}<span class="chip ok">${d.allow||0} allowed</span></td>
       <td>${sevChips((p.summary||{}).vulnerability_severity)}</td><td class="small muted">${esc(p.uploaded_by||"")}<br>${ago(p.uploaded_at||p.updated_at)}</td>
@@ -1010,6 +1038,24 @@ VIEWS.sboms = async (detail) => {
       toast(`${r.components} components analysed`); await VIEWS.sboms(name);
     } catch (e) { $("#sbMsg").textContent = "Failed: " + e.message; $("#sbGo").disabled = false; }
   };
+  const picked = () => [...document.querySelectorAll(".sbPick:checked")].map(x => x.value);
+  const syncSel = () => { const n = picked().length;
+    ["#sbCombHtml", "#sbCombCsv", "#sbCombCdx"].forEach(id => { if ($(id)) $(id).disabled = n < 1; });
+    if ($("#sbDelSel")) $("#sbDelSel").disabled = n < 1;
+    if ($("#sbSel")) $("#sbSel").textContent = n ? `${n} selected` : "Select projects to combine them into one report";
+    if ($("#sbAll")) $("#sbAll").checked = n && n === document.querySelectorAll(".sbPick").length; };
+  document.querySelectorAll(".sbPick").forEach(x => x.onchange = syncSel);
+  if ($("#sbAll")) $("#sbAll").onchange = e => { document.querySelectorAll(".sbPick").forEach(x => x.checked = e.target.checked); syncSel(); };
+  const combUrl = f => "/api/v1/sbom-report?" + picked().map(n => "projects=" + enc(n)).join("&") + (f ? "&format=" + f : "");
+  const stamp = new Date().toISOString().slice(0, 10);
+  if ($("#sbCombHtml")) $("#sbCombHtml").onclick = () => fetchBlob(combUrl(""));
+  if ($("#sbCombCsv")) $("#sbCombCsv").onclick = () => fetchBlob(combUrl("csv"), `sbom-report-combined-${stamp}.csv`);
+  if ($("#sbCombCdx")) $("#sbCombCdx").onclick = () => fetchBlob(combUrl("cyclonedx"), `sbom-combined-${stamp}.cdx.json`);
+  if ($("#sbDelSel")) $("#sbDelSel").onclick = async () => {
+    const names = picked(); if (!names.length) return;
+    if (!confirm(`Delete ${names.length} SBOM project(s) and their reports?\n\n${names.join("\n")}`)) return;
+    let ok = 0; for (const n of names) { try { await api(`/api/v1/sbom-projects/${enc(n)}`, {method: "DELETE"}); ok++; } catch (e) { toast(`${n}: ${e.message}`); } }
+    toast(`Deleted ${ok} of ${names.length}`); VIEWS.sboms(); };
   document.querySelectorAll("[data-sbv]").forEach(b => b.onclick = () => VIEWS.sboms(b.dataset.sbv));
   document.querySelectorAll("[data-sbr]").forEach(b => b.onclick = () => fetchBlob(`/api/v1/sbom-projects/${enc(b.dataset.sbr)}/report`));
   document.querySelectorAll("[data-sbc]").forEach(b => b.onclick = () => fetchBlob(`/api/v1/sbom-projects/${enc(b.dataset.sbc)}/report?format=csv`, `sbom-report-${b.dataset.sbc}.csv`));
@@ -1027,13 +1073,15 @@ VIEWS.sboms = async (detail) => {
     <h4 style="margin-top:14px">Files</h4><table><tr><th>File</th><th>Format</th><th>Components</th><th>Problem</th></tr>${(p.files||[]).map(f => `<tr><td class="mono small">${esc(f.file)}</td><td class="small">${esc(f.format||"")}</td><td>${f.components ?? ""}</td><td class="small" style="color:var(--crit)">${esc(f.error||"")}</td></tr>`).join("")}</table>
     <h4 style="margin-top:14px">Licences</h4><div style="overflow:auto"><table style="table-layout:fixed;width:100%;min-width:1000px"><colgroup><col style="width:22%"><col style="width:8%"><col style="width:12%"><col style="width:8%"><col style="width:11%"><col></colgroup>
     <tr><th>Package</th><th>Version</th><th>Licence</th><th>Decision</th><th>Category</th><th>Reason and action</th></tr>
-    ${lic.slice(0, 1500).map(x => `<tr><td ${cell} class="mono small">${esc(x.package)}</td><td ${cell} class="small">${esc(x.version)}</td><td ${cell} class="mono small">${esc(x.expression)}${x.license_source === "package registry" ? '<div class="muted small">from registry</div>' : ""}</td><td ${cell}><span class="chip ${x.decision==="deny"?"bad":x.decision==="review"?"warn":"ok"}">${esc(x.decision)}</span></td><td ${cell} class="small">${licAnalysis(x)}</td><td ${cell} class="small">${esc(x.reason)}<div class="muted"><b>Obligations:</b> ${esc(x.obligations||"")}</div><div><b>Action:</b> ${esc(x.action||"")}</div></td></tr>`).join("")}</table></div>
+    ${lic.slice(0, 1500).map(x => `<tr><td ${cell} class="mono small">${esc(x.package)}</td><td ${cell} class="small">${esc(x.version)}</td><td ${cell} class="mono small">${esc(x.expression)}${licSrc(x)}</td><td ${cell}><span class="chip ${x.decision==="deny"?"bad":x.decision==="review"?"warn":"ok"}">${esc(x.decision)}</span></td><td ${cell} class="small">${licAnalysis(x)}</td><td ${cell} class="small">${esc(x.reason)}<div class="muted"><b>Obligations:</b> ${esc(x.obligations||"")}</div><div><b>Action:</b> ${esc(x.action||"")}</div></td></tr>`).join("")}</table></div>
     <h4 style="margin-top:14px">Vulnerabilities</h4>${vul.length ? `<div style="overflow:auto"><table style="table-layout:fixed;width:100%;min-width:1000px"><colgroup><col style="width:8%"><col style="width:20%"><col style="width:14%"><col><col style="width:12%"></colgroup><tr><th>Severity</th><th>Component</th><th>Advisory</th><th>Title</th><th>Fixed in</th></tr>
     ${vul.map(v => `<tr><td ${cell}><span class="chip ${v.severity==="critical"||v.severity==="high"?"bad":v.severity==="medium"?"warn":""}">${esc(v.severity)}</span></td><td ${cell} class="mono small">${esc(v.package)}@${esc(v.version)}</td><td ${cell} class="mono small">${esc(v.cve||v.advisory||"")}${v.kev?' <span class="chip bad">KEV</span>':""}</td><td ${cell} class="small">${esc(v.title)}<div class="muted">${esc(v.remediation||"")}</div></td><td ${cell} class="small">${esc(v.fixed_version||"no fix published")}</td></tr>`).join("")}</table></div>` : '<p class="muted">No known vulnerabilities for these component versions.</p>'}
     <p class="muted small">Full mitigation steps for every vulnerability are in the Report and CSV.</p></div>`;
   $("#sbDetail").scrollIntoView({behavior: "smooth"});
 };
-const LIC_CAT = {permissive: ["Permissive", "ok"], weak_copyleft: ["Weak copyleft", "warn"], strong_copyleft: ["Strong copyleft", "bad"], network_copyleft: ["Network copyleft", "bad"], unknown: ["Unknown / custom", "warn"], invalid: ["Invalid expression", "bad"]};
+const licSrc = x => (x.license_source && x.license_source !== "SBOM" ? `<div class="muted small">from ${esc(x.license_source)}</div>` : "")
+  + (/^https?:\/\//.test(x.license_url || "") ? `<div class="small"><a href="${esc(x.license_url)}" target="_blank" rel="noopener noreferrer">licence URL ↗</a></div>` : "");
+const LIC_CAT = {permissive: ["Permissive", "ok"], weak_copyleft: ["Weak copyleft", "warn"], strong_copyleft: ["Strong copyleft", "bad"], network_copyleft: ["Network copyleft", "bad"], unknown: ["Unknown / custom", "warn"], proprietary: ["Vendor licence", "warn"], unmapped_name: ["Name, not SPDX id", "warn"], invalid: ["Invalid expression", "bad"]};
 function licAnalysis(x) {
   const leaf = b => { const c = LIC_CAT[b.category] || [b.category || "—", ""]; return `<span class="mono">${esc(b.identifier || b.expression || "?")}</span> <span class="chip ${c[1]}">${esc(c[0])}</span> → <b>${esc(b.decision || "")}</b>`; };
   const walk = (b, d) => (b.branches && b.branches.length) ? b.branches.map(y => walk(y, d + 1)).join("") : `<div style="padding-left:${d * 10}px">${leaf(b)}</div>`;
@@ -1109,54 +1157,132 @@ VIEWS.baseline = async () => {
 
 VIEWS.graph = async () => {
   const g = await api("/api/supply-chain/graph");
-  const allRepos = g.nodes.filter(n => n.type === "repository").map(n => n.repository);
-  const render = repo => {
-    const byId = new Map(g.nodes.map(n => [n.id,n]));
-    const edges = g.edges.filter(e => repo === "all" || byId.get(e.source)?.repository === repo || byId.get(e.target)?.repository === repo);
-    const types = [
-      ["repository","Repository",100],
-      ["pipeline_run","Pipeline run",300],
-      ["sbom","SBOM",500],
-      ["component","Component",700],
-      ["finding","Finding",910]
-    ];
-    const visible = [], positions = new Map(), maxPerType = 11, y0 = 62, step = 43;
-    types.forEach(([type,label,x]) => {
-      const group = g.nodes.filter(n => n.type === type && (repo === "all" || n.repository === repo)).slice(0,maxPerType);
-      group.forEach((n,i) => {
-        const pos={x,y:y0+i*step,node:n};
-        positions.set(n.id,pos); visible.push(pos);
-      });
+  const SEV = ["critical", "high", "medium", "low", "info"];
+  const sevRank = s => { const i = SEV.indexOf(String(s || "").toLowerCase()); return i < 0 ? 5 : i; };
+  const SEVC = {critical: "var(--crit)", high: "var(--high)", medium: "var(--med)", low: "var(--low)", info: "var(--tx3)"};
+  const byId = new Map(g.nodes.map(n => [n.id, n]));
+  const out = new Map(), inc = new Map();
+  g.edges.forEach(e => { (out.get(e.source) || out.set(e.source, []).get(e.source)).push(e); (inc.get(e.target) || inc.set(e.target, []).get(e.target)).push(e); });
+  // Risk of every node: the worst severity and the number of findings that sit downstream of it.
+  const risk = new Map();
+  const findingsBelow = id => { const seen = new Set(), stack = [id], fs = new Set();
+    while (stack.length) { const x = stack.pop(); if (seen.has(x)) continue; seen.add(x);
+      const n = byId.get(x); if (n && n.type === "finding" && x !== id) fs.add(x);
+      (out.get(x) || []).forEach(e => stack.push(e.target)); }
+    return [...fs].map(f => byId.get(f)); };
+  g.nodes.forEach(n => {
+    const fs = n.type === "finding" ? [n] : findingsBelow(n.id);
+    const worst = fs.reduce((w, f) => Math.min(w, sevRank(f.severity)), 5);
+    risk.set(n.id, {findings: fs, worst: worst < 5 ? SEV[worst] : null, repos: new Set(fs.map(f => f.repository))});
+  });
+  // Blast radius: the same component version across repositories, and what fixing it clears.
+  const fixFirst = (() => { const m = new Map();
+    g.nodes.filter(n => n.type === "component").forEach(n => { const r = risk.get(n.id); if (!r.findings.length) return;
+      const k = (n.label || "") + "@" + (n.version || ""); const e = m.get(k) || {name: n.label, version: n.version, purl: n.purl, ids: [], repos: new Set(), findings: new Set(), worst: 5};
+      e.ids.push(n.id); e.repos.add(n.repository); r.findings.forEach(f => e.findings.add(f.id)); e.worst = Math.min(e.worst, sevRank(r.worst)); m.set(k, e); });
+    return [...m.values()].sort((a, b) => a.worst - b.worst || b.findings.size - a.findings.size || b.repos.size - a.repos.size); })();
+  const allRepos = g.nodes.filter(n => n.type === "repository").map(n => n.repository).sort();
+  const st = {repo: "all", sevs: new Set(["critical", "high", "medium", "low"]), mode: "risk", q: "", sel: null};
+
+  const draw = () => {
+    const inScope = n => st.repo === "all" || n.repository === st.repo;
+    const matchQ = n => !st.q || [n.label, n.purl, n.cve, n.rule_id, n.repository, n.package].some(v => String(v || "").toLowerCase().includes(st.q));
+    const sevOk = n => { const w = risk.get(n.id).worst; return w ? st.sevs.has(w) : st.mode === "all"; };
+    const cols = st.mode === "risk"
+      ? [["repository", "Repositories at risk"], ["component", "Vulnerable components"], ["finding", "Findings"]]
+      : [["repository", "Repository"], ["pipeline_run", "Pipeline run"], ["sbom", "SBOM"], ["component", "Component"], ["finding", "Finding"]];
+    const per = 12, W = 1080, colW = W / cols.length, boxW = Math.min(190, colW - 30), y0 = 58, step = 40;
+    const positions = new Map(), hidden = {};
+    cols.forEach(([type], ci) => {
+      let group = g.nodes.filter(n => n.type === type && inScope(n) && (type === "finding" ? st.sevs.has(String(n.severity || "").toLowerCase()) || st.mode === "all" : sevOk(n)) && matchQ(n));
+      group.sort((a, b) => sevRank(risk.get(a.id).worst) - sevRank(risk.get(b.id).worst) || risk.get(b.id).findings.length - risk.get(a.id).findings.length || (b.mrs || 0) - (a.mrs || 0));
+      if (st.sel && byId.get(st.sel)?.type !== type) {                      // keep the selected path visible
+        const lit = litSet(st.sel); group = group.filter(n => lit.has(n.id)).concat(group.filter(n => !lit.has(n.id)));
+      }
+      hidden[type] = Math.max(0, group.length - per);
+      group.slice(0, per).forEach((n, i) => positions.set(n.id, {x: ci * colW + (colW - boxW) / 2, y: y0 + i * step, n}));
     });
-    const visibleEdges=edges.filter(e=>positions.has(e.source)&&positions.has(e.target)).slice(0,180);
-    const edgeSvg=visibleEdges.map(e=>{
-      const a=positions.get(e.source),b=positions.get(e.target);
-      const ax=a.x+145, ay=a.y+12, bx=b.x, by=b.y+12;
-      const color=e.linkage==="component_match"?"var(--ok)":"var(--line2)";
-      return '<path d="M '+ax+' '+ay+' C '+(ax+35)+' '+ay+', '+(bx-35)+' '+by+', '+bx+' '+by+'" fill="none" stroke="'+color+'" stroke-width="1.5" opacity=".8"><title>'+esc(e.relationship)+': '+esc(e.evidence)+'</title></path>';
-    }).join("");
-    const nodeSvg=visible.map(p=>{
-      const n=p.node, title=String(n.label||n.type), label=title.length>21?title.slice(0,20)+"…":title;
-      return '<g><rect x="'+p.x+'" y="'+p.y+'" width="145" height="25" rx="6" fill="var(--panel)" stroke="var(--line2)"/><text x="'+(p.x+8)+'" y="'+(p.y+16)+'" fill="var(--tx)" style="font-size:10px">'+esc(label)+'</text><title>'+esc(title)+'</title></g>';
-    }).join("");
-    const headings=types.map(([type,label,x])=>'<text x="'+x+'" y="30" fill="var(--tx2)" style="font-size:12px;font-weight:700">'+label+'</text>').join("");
-    const count=type=>g.nodes.filter(n=>n.type===type&&(repo==="all"||n.repository===repo)).length;
-    const rows=edges.slice(0,250).map(e=>{
-      const a=byId.get(e.source)||{},b=byId.get(e.target)||{},fid=e.finding_id||b.finding_id;
-      return '<tr><td><b>'+esc(a.label||a.type)+'</b><div class="muted small">'+esc(a.type||"")+'</div></td><td class="mono small">'+esc(e.relationship)+'</td><td><b>'+esc(b.label||b.type)+'</b><div class="muted small">'+esc(b.type||"")+'</div></td><td class="small">'+esc(e.evidence)+'</td><td><span class="chip '+(e.linkage==="component_match"?"ok":"warn")+'">'+(e.linkage==="component_match"?"component matched":"repository attribution")+'</span></td><td>'+(fid?'<button class="btn sm" data-graph-finding="'+esc(fid)+'">Finding</button>':"—")+'</td></tr>';
-    }).join("");
-    $("#view").innerHTML='<div class="grid g4">'+kpi(count("repository"),"Repositories","Tenant repository inventory")+kpi(count("pipeline_run"),"Pipeline runs","Stored scan records")+kpi(count("component"),"SBOM components",count("sbom")+" repositories with SBOM")+kpi(count("finding"),"Findings",g.summary.component_linked_findings+" matched to SBOM components")+'</div>'+
-      '<div class="card" style="margin-top:14px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div><h3 style="margin:0">Supply-chain relationship map</h3><div class="muted small">Evidence-backed links only. Each column shows up to 11 records.</div></div><span class="sp"></span><label class="small muted">Repository</label><select id="graphRepo"><option value="all">All repositories</option>'+allRepos.map(r=>'<option value="'+esc(r)+'" '+(r===repo?"selected":"")+'>'+esc(r)+'</option>').join("")+'</select><button class="btn sm" id="graphRefresh">Refresh</button></div>'+
-      '<div class="legend" style="margin:12px 0"><span><i style="background:var(--ok)"></i>SBOM component matched</span><span><i style="background:var(--line2)"></i>Repository attribution / build record</span></div>'+
-      '<div style="overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel2)"><svg viewBox="0 0 1080 560" role="img" aria-label="Evidence-backed software supply-chain relationship graph" style="width:100%;min-width:760px;height:auto;display:block">'+headings+edgeSvg+nodeSvg+'</svg></div>'+
-      '<div class="small muted" style="margin:10px 0">'+visible.length+' nodes and '+visibleEdges.length+' visible links in diagram · '+edges.length+' relationships in selected scope</div></div>'+
-      '<div class="card" style="margin-top:14px"><h3>Relationship evidence</h3><div style="overflow:auto"><table><tr><th>Source</th><th>Relationship</th><th>Target</th><th>Evidence</th><th>Link quality</th><th></th></tr>'+(rows||'<tr><td colspan="6" class="muted">No relationships are available for this selection yet.</td></tr>')+'</table></div></div>'+
-      '<div class="card" style="margin-top:14px"><h3>Evidence boundaries</h3><div class="grid g2"><div><b>'+g.summary.component_linked_findings+'</b><div class="muted small">Findings linked to a component through package identity</div><b style="display:block;margin-top:10px">'+g.summary.repository_only_findings+'</b><div class="muted small">Findings attributed only to a repository, not dependency reachability</div></div><div><b>'+g.summary.sbom_repositories+'</b><div class="muted small">Repositories with a stored SBOM</div><b style="display:block;margin-top:10px">'+g.summary.truncated_findings+'</b><div class="muted small">Additional findings not included in this graph response</div></div></div><ul class="small muted">'+g.scope_notes.map(n=>'<li>'+esc(n)+'</li>').join("")+'</ul><div class="chip '+(g.data_source==="demo_seed"?"warn":"ok")+'">'+(g.data_source==="demo_seed"?"Representative demo data":"Authenticated tenant database")+'</div></div>';
-    $("#graphRepo").addEventListener("change",e=>render(e.target.value));
-    $("#graphRefresh").addEventListener("click",()=>VIEWS.graph());
-    document.querySelectorAll("[data-graph-finding]").forEach(b=>b.addEventListener("click",()=>{location.hash="findings";setTimeout(()=>{const q=$("#fq");if(q){q.value=b.dataset.graphFinding;q.dispatchEvent(new Event("input"));}},350);}));
+    const lit = st.sel ? litSet(st.sel) : null;
+    // In risk mode, findings hang directly off repositories when no component links them (code, secrets, IaC).
+    const vis = g.edges.filter(e => positions.has(e.source) && positions.has(e.target));
+    const H = y0 + per * step + 30;
+    const edgeSvg = vis.map(e => { const a = positions.get(e.source), b = positions.get(e.target);
+      const ax = a.x + boxW, ay = a.y + 13, bx = b.x, by = b.y + 13, on = !lit || (lit.has(e.source) && lit.has(e.target));
+      const tgt = byId.get(e.target), col = tgt?.type === "finding" ? SEVC[String(tgt.severity || "").toLowerCase()] || "var(--line2)" : e.linkage === "component_match" ? "var(--ok)" : "var(--line2)";
+      return `<path d="M ${ax} ${ay} C ${ax + 40} ${ay}, ${bx - 40} ${by}, ${bx} ${by}" fill="none" stroke="${col}" stroke-width="${on && lit ? 2.4 : 1.3}" opacity="${on ? (lit ? .95 : .55) : .07}"><title>${esc(e.relationship)}: ${esc(e.evidence)}</title></path>`; }).join("");
+    const nodeSvg = [...positions.values()].map(p => { const n = p.n, r = risk.get(n.id), c = SEVC[r.worst] || "var(--line2)";
+      const on = !lit || lit.has(n.id), sel = st.sel === n.id;
+      const badge = n.type === "finding" ? String(n.severity || "") : r.findings.length ? `${r.findings.length} finding${r.findings.length === 1 ? "" : "s"}${n.type === "component" && fixMap.get(n.id)?.repos.size > 1 ? " · " + fixMap.get(n.id).repos.size + " repos" : ""}` : "";
+      const label = String(n.label || n.type), short = label.length > 24 ? label.slice(0, 23) + "…" : label;
+      return `<g class="gnode" data-id="${esc(n.id)}" style="cursor:pointer" opacity="${on ? 1 : .18}"><rect x="${p.x}" y="${p.y}" width="${boxW}" height="27" rx="7" fill="var(--panel)" stroke="${sel ? "var(--acc)" : c}" stroke-width="${sel ? 2.5 : 1.2}"/>
+        <rect x="${p.x}" y="${p.y}" width="5" height="27" rx="2" fill="${c}"/><text x="${p.x + 11}" y="${p.y + 12}" fill="var(--tx)" style="font-size:10.5px;font-weight:600">${esc(short)}</text>
+        <text x="${p.x + 11}" y="${p.y + 23}" fill="var(--tx3)" style="font-size:8.5px">${esc(n.type === "component" ? (n.version || "") + (badge ? " · " + badge : "") : badge || (n.type === "pipeline_run" ? n.decision || "" : ""))}</text><title>${esc(label)}${r.findings.length ? " — " + r.findings.length + " finding(s), worst " + r.worst : ""}</title></g>`; }).join("");
+    const heads = cols.map(([type, label], ci) => `<text x="${ci * colW + (colW - boxW) / 2}" y="28" fill="var(--tx2)" style="font-size:12px;font-weight:700">${label}</text>` +
+      (hidden[type] ? `<text x="${ci * colW + (colW - boxW) / 2}" y="${y0 + per * step + 12}" fill="var(--tx3)" style="font-size:10px">+ ${hidden[type]} more (filter or search to narrow)</text>` : "")).join("");
+    const scoped = g.nodes.filter(inScope);
+    const count = t => scoped.filter(n => n.type === t).length;
+    const atRisk = scoped.filter(n => n.type === "repository" && risk.get(n.id).findings.length).length;
+    const vulnComps = scoped.filter(n => n.type === "component" && risk.get(n.id).findings.length).length;
+    const critHigh = scoped.filter(n => n.type === "finding" && ["critical", "high"].includes(String(n.severity).toLowerCase())).length;
+    const shared = fixFirst.filter(f => f.repos.size > 1 && (st.repo === "all" || f.repos.has(st.repo))).length;
+    const fix = fixFirst.filter(f => (st.repo === "all" || f.repos.has(st.repo)) && st.sevs.has(SEV[f.worst])).slice(0, 15);
+    $("#view").innerHTML = '<div class="grid g4">' +
+      kpi(`${atRisk}<span class="muted" style="font-size:15px"> / ${count("repository")}</span>`, "Repositories at risk", "with at least one open finding", "var(--high)") +
+      kpi(vulnComps, "Vulnerable components", `of ${fmt(count("component"))} SBOM components`, "var(--crit)") +
+      kpi(critHigh, "Critical and high findings", `${g.summary.component_linked_findings} matched to an SBOM component`, "var(--crit)") +
+      kpi(shared, "Shared vulnerable components", "one fix clears several repositories", "var(--violet)") + '</div>' +
+      `<div class="card" style="margin-top:14px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div><h3 style="margin:0">Supply-chain risk map</h3><div class="muted small">Click any box to trace its path. Colours show the worst severity reachable from it.</div></div><span class="sp"></span>
+        <div class="seg" role="group" aria-label="View"><button class="btn sm ${st.mode === "risk" ? "pri" : ""}" data-gmode="risk">Risk paths</button><button class="btn sm ${st.mode === "all" ? "pri" : ""}" data-gmode="all">Full evidence</button></div>
+        <select id="graphRepo" aria-label="Repository"><option value="all">All repositories</option>${allRepos.map(r => `<option value="${esc(r)}" ${r === st.repo ? "selected" : ""}>${esc(r)}</option>`).join("")}</select>
+        <input id="graphQ" placeholder="Search component, CVE, rule…" value="${esc(st.q)}" style="min-width:200px">
+        <button class="btn sm" id="graphRefresh">Refresh</button></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">${["critical", "high", "medium", "low"].map(s => `<button class="chip" data-gsev="${s}" style="cursor:pointer;border-color:${SEVC[s]};${st.sevs.has(s) ? `background:${SEVC[s]};color:#fff` : `color:${SEVC[s]}`}">${s}</button>`).join("")}
+          ${st.sel ? '<button class="btn sm" id="graphClear">Clear selection</button>' : ""}<span class="muted small" style="align-self:center">${vis.length} links shown · ${g.edges.length} relationships stored</span></div>
+        <div class="grid" style="grid-template-columns:minmax(0,1fr) ${st.sel ? "320px" : "0px"};gap:12px">
+          <div style="overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel2)"><svg id="graphSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Supply-chain risk map" style="width:100%;min-width:760px;height:auto;display:block">${heads}${edgeSvg}${nodeSvg}</svg></div>
+          <div id="graphPanel">${st.sel ? panel(st.sel) : ""}</div></div></div>` +
+      `<div class="card" style="margin-top:14px"><h3>Fix first: highest-impact component upgrades</h3><div class="muted small" style="margin:-4px 0 8px">Each row is one component version. Upgrading it clears every finding listed across every repository that uses it.</div>
+        ${fix.length ? `<div style="overflow:auto"><table><tr><th>Component</th><th>Worst</th><th>Findings cleared</th><th>Repositories</th><th></th></tr>${fix.map(f => `<tr><td><b>${esc(f.name)}</b> <span class="mono small">${esc(f.version || "")}</span><div class="muted small mono">${esc(f.purl || "")}</div></td>
+          <td><span class="sev ${SEV[f.worst]}">${SEV[f.worst]}</span></td><td><b>${f.findings.size}</b></td><td class="small">${[...f.repos].slice(0, 4).map(esc).join(", ")}${f.repos.size > 4 ? ` +${f.repos.size - 4}` : ""}</td>
+          <td><button class="btn sm" data-gtrace="${esc(f.ids[0])}">Trace</button></td></tr>`).join("")}</table></div>` : '<p class="muted small">No component in scope has a matched finding. Findings from code, secrets and IaC hang off their repository instead.</p>'}</div>` +
+      `<div class="card" style="margin-top:14px"><h3>Evidence boundaries</h3><div class="grid g4 small">
+        <div><b>${g.summary.component_linked_findings}</b><div class="muted">findings linked to a component by package identity</div></div>
+        <div><b>${g.summary.repository_only_findings}</b><div class="muted">findings attributed to a repository only (code, secrets, IaC)</div></div>
+        <div><b>${g.summary.sbom_repositories}</b><div class="muted">repositories with a stored SBOM</div></div>
+        <div><b>${g.summary.truncated_findings}</b><div class="muted">further findings not in this graph (top 500 by risk shown)</div></div></div>
+        <ul class="small muted">${g.scope_notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul><span class="chip ${g.data_source === "demo_seed" ? "warn" : "ok"}">${g.data_source === "demo_seed" ? "Representative demo data" : "Authenticated tenant database"}</span></div>`;
+    $("#graphRepo").onchange = e => { st.repo = e.target.value; st.sel = null; draw(); };
+    let t; $("#graphQ").oninput = e => { clearTimeout(t); t = setTimeout(() => { st.q = e.target.value.trim().toLowerCase(); draw(); $("#graphQ").focus(); $("#graphQ").setSelectionRange(99, 99); }, 250); };
+    $("#graphRefresh").onclick = () => VIEWS.graph();
+    if ($("#graphClear")) $("#graphClear").onclick = () => { st.sel = null; draw(); };
+    document.querySelectorAll("[data-gmode]").forEach(b => b.onclick = () => { st.mode = b.dataset.gmode; draw(); });
+    document.querySelectorAll("[data-gsev]").forEach(b => b.onclick = () => { const s = b.dataset.gsev; st.sevs.has(s) ? st.sevs.delete(s) : st.sevs.add(s); if (!st.sevs.size) st.sevs.add(s); draw(); });
+    document.querySelectorAll("#graphSvg .gnode").forEach(n => n.onclick = () => { st.sel = st.sel === n.dataset.id ? null : n.dataset.id; draw(); });
+    document.querySelectorAll("[data-gtrace]").forEach(b => b.onclick = () => { st.sel = b.dataset.gtrace; draw(); $("#graphSvg").scrollIntoView({behavior: "smooth", block: "center"}); });
+    document.querySelectorAll("[data-graph-finding]").forEach(b => b.onclick = () => { location.hash = "findings"; setTimeout(() => { const q = $("#fq"); if (q) { q.value = b.dataset.graphFinding; q.dispatchEvent(new Event("input")); } }, 350); });
+    document.querySelectorAll("[data-graph-repo]").forEach(b => b.onclick = () => { st.repo = b.dataset.graphRepo; st.sel = null; draw(); });
   };
-  render("all");
+  const fixMap = new Map(); fixFirst.forEach(f => f.ids.forEach(id => fixMap.set(id, f)));
+  // Everything upstream and downstream of a node: its full evidence path.
+  function litSet(id) { const s = new Set([id]);
+    const walk = (x, map, key) => (map.get(x) || []).forEach(e => { const y = e[key]; if (!s.has(y)) { s.add(y); walk(y, map, key); } });
+    walk(id, out, "target"); walk(id, inc, "source"); return s; }
+  function panel(id) {
+    const n = byId.get(id); if (!n) return "";
+    const r = risk.get(id), f = fixMap.get(id);
+    const rows = [["Type", n.type.replace("_", " ")], ["Repository", n.repository], ["Version", n.version], ["Package URL", n.purl], ["Severity", n.severity],
+      ["CVE / rule", n.cve || n.rule_id], ["Risk score", n.mrs], ["Branch", n.branch], ["Gate", n.decision], ["Evidence", n.evidence_source]].filter(x => x[1]);
+    const fl = r.findings.slice().sort((a, b) => sevRank(a.severity) - sevRank(b.severity) || (b.mrs || 0) - (a.mrs || 0));
+    return `<div class="card" style="margin:0;height:100%;overflow:auto;max-height:620px"><div class="muted small">${esc(n.type.replace("_", " "))}</div><h3 style="margin:2px 0 8px;overflow-wrap:anywhere">${esc(n.label)}</h3>
+      ${r.worst ? `<div style="margin-bottom:8px"><span class="sev ${r.worst}">${r.worst}</span> <span class="small">${fl.length} finding${fl.length === 1 ? "" : "s"} on this path · ${r.repos.size} repositor${r.repos.size === 1 ? "y" : "ies"}</span></div>` : '<div class="small muted" style="margin-bottom:8px">No open findings on this path.</div>'}
+      ${f && f.repos.size > 1 ? `<div class="small" style="padding:8px;border-radius:8px;background:var(--panel2);margin-bottom:8px">Shared by <b>${f.repos.size}</b> repositories. Upgrading <b>${esc(f.name)} ${esc(f.version || "")}</b> clears <b>${f.findings.size}</b> findings.</div>` : ""}
+      <table class="small">${rows.map(([k, v]) => `<tr><td class="muted" style="width:90px">${k}</td><td class="mono" style="overflow-wrap:anywhere">${esc(String(v))}</td></tr>`).join("")}</table>
+      ${n.type === "finding" && n.finding_id ? `<button class="btn sm pri" style="margin-top:8px" data-graph-finding="${esc(n.finding_id)}">Open finding</button>` : ""}
+      ${n.type === "repository" && st.repo === "all" ? `<button class="btn sm" style="margin-top:8px" data-graph-repo="${esc(n.repository)}">Focus on this repository</button>` : ""}
+      ${fl.length && n.type !== "finding" ? `<h4 style="margin:12px 0 4px">Findings on this path</h4>${fl.slice(0, 25).map(x => `<div style="display:flex;gap:6px;align-items:flex-start;margin:4px 0"><span class="sev ${esc(String(x.severity || "").toLowerCase())}">${esc(x.severity || "")}</span><div class="small" style="flex:1;overflow-wrap:anywhere">${esc(x.label)}<div class="muted">${esc(x.repository)}${x.cve ? " · " + esc(x.cve) : ""}</div></div>${x.finding_id ? `<button class="btn sm" data-graph-finding="${esc(x.finding_id)}">Open</button>` : ""}</div>`).join("")}${fl.length > 25 ? `<div class="muted small">+ ${fl.length - 25} more</div>` : ""}` : ""}</div>`;
+  }
+  draw();
 };
 VIEWS.supply = async () => {
   const sc = await api("/api/supply-chain"), sb = S.api["/api/sbom/payments-web"];
@@ -1417,7 +1543,10 @@ VIEWS.repos = async () => {
       <div class="muted small">Paste the address of a repository on GitHub, GitLab, Bitbucket, Azure DevOps, AWS CodeCommit, Google Cloud or any Git server. RAT Flea DevSec downloads a read-only snapshot and runs every engine — code (SAST), open-source dependencies (SCA), secrets, Infrastructure as Code, pipeline posture, licences, AI components — and builds the SBOM. One full report per repository.</div></div>
       <div style="display:flex;gap:8px">${MODE === "live" ? '<button class="btn" id="rsExp" title="One ZIP: a CSV of every repository and the latest full report of each">⇩ Export all</button>' : ""}${canScan ? '<button class="btn" id="rsImp">⇪ Import many</button><button class="btn pri" id="rsAdd">＋ Add repository</button>' : ""}</div></div>
     <div id="rsForm"></div>
-    ${srcs.length ? `<table style="margin-top:12px"><tr><th>Repository</th><th>Status</th><th>Gate</th><th>Findings</th><th></th></tr>${srcs.map(x => `<tr>
+    ${srcs.length && canScan ? `<div class="filters" style="margin-top:12px"><span class="muted small" id="rsSel">Select repositories to remove several at once</span>
+      <button class="btn sm danger" id="rsDelSel" disabled>Remove selected…</button></div>` : ""}
+    ${srcs.length ? `<table style="margin-top:12px"><tr>${canScan ? '<th style="width:28px"><input type="checkbox" id="rsAll" aria-label="Select all repositories"></th>' : ""}<th>Repository</th><th>Status</th><th>Gate</th><th>Findings</th><th></th></tr>${srcs.map(x => `<tr>
+      ${canScan ? `<td><input type="checkbox" class="rsPick" value="${x.id}" data-n="${esc(x.name)}" ${x.status === "running" ? 'disabled title="Scan in progress"' : ""} aria-label="Select ${esc(x.name)}"></td>` : ""}
       <td><b>${esc(x.name)}</b> <span class="chip">${esc({github: "GitHub", gitlab: "GitLab", bitbucket: "Bitbucket", azure: "Azure DevOps", codecommit: "AWS CodeCommit", gcp: "Google Cloud", git: "Git"}[x.provider] || x.provider)}</span> ${x.private ? '<span class="chip">private</span>' : ""}<div class="muted small mono">${esc(x.url)}${x.branch ? " · " + esc(x.branch) : ""}${x.last_commit ? " · " + esc(x.last_commit) : ""}</div></td>
       <td><span class="chip">${esc(x.status)}</span>${x.status === "running" ? '<div class="muted small">scanning… refreshes automatically</div>' : x.status === "queued" ? '<div class="muted small">waiting for a scan slot</div>' : ""}${x.last_error ? `<div class="dn small">${esc(x.last_error)}</div>` : ""}${x.last_run_at && x.status !== "running" ? `<div class="muted small">${ago(x.last_run_at)}</div>` : ""}</td>
       <td>${x.summary ? decisionChip(x.summary.decision) : "—"}</td>
@@ -1462,6 +1591,37 @@ VIEWS.repos = async () => {
       try { await api(`/api/v1/repos/sources/${b.dataset.rdel}` + (purge ? "?purge=true" : ""), {method: "DELETE"}); toast(purge ? "Removed and data deleted" : "Removed"); VIEWS.repos(); } catch (e) { toast(e.message); }
     };
   });
+  const rsPicked = () => [...document.querySelectorAll(".rsPick:checked")];
+  const rsSync = () => { const n = rsPicked().length; if ($("#rsDelSel")) $("#rsDelSel").disabled = !n;
+    if ($("#rsSel")) $("#rsSel").textContent = n ? `${n} selected` : "Select repositories to remove several at once";
+    if ($("#rsAll")) $("#rsAll").checked = n && n === document.querySelectorAll(".rsPick:not(:disabled)").length; };
+  document.querySelectorAll(".rsPick").forEach(x => x.onchange = rsSync);
+  if ($("#rsAll")) $("#rsAll").onchange = e => { document.querySelectorAll(".rsPick:not(:disabled)").forEach(x => x.checked = e.target.checked); rsSync(); };
+  if ($("#rsDelSel")) $("#rsDelSel").onclick = () => {
+    const sel = rsPicked(); if (!sel.length) return;
+    const names = sel.map(x => x.dataset.n);
+    const box = document.createElement("div");
+    box.className = "card"; box.style.cssText = "position:fixed;inset:auto 0 0 0;margin:auto;top:22%;max-width:560px;z-index:99;box-shadow:0 10px 40px rgba(0,0,0,.35)";
+    box.innerHTML = `<h3>Remove ${sel.length} repositor${sel.length === 1 ? "y" : "ies"}</h3>
+      <div class="small mono" style="max-height:140px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:6px 8px;margin:6px 0 10px">${names.map(esc).join("<br>")}</div>
+      <label style="display:block;margin:8px 0"><input type="radio" name="rmBulk" value="keep" checked> Remove the repositories only, keep findings history and reports</label>
+      <label style="display:block;margin:8px 0"><input type="radio" name="rmBulk" value="purge"> Remove them <b>and delete all their data</b>: findings, scan history, SBOMs and reports (cannot be undone)</label>
+      <div id="rmBulkConfirm" style="display:none;margin:8px 0"><span class="small">Type <b>DELETE</b> to confirm:</span> <input id="rmBulkWord" autocomplete="off" style="width:120px"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" id="rmBulkNo">Cancel</button><button class="btn danger" id="rmBulkYes">Remove ${sel.length}</button></div>`;
+    document.body.appendChild(box);
+    box.querySelectorAll("input[name=rmBulk]").forEach(r => r.onchange = () => { box.querySelector("#rmBulkConfirm").style.display = r.value === "purge" && r.checked ? "block" : "none"; });
+    box.querySelector("#rmBulkNo").onclick = () => box.remove();
+    box.querySelector("#rmBulkYes").onclick = async () => {
+      const purge = box.querySelector("input[name=rmBulk]:checked").value === "purge";
+      if (purge && box.querySelector("#rmBulkWord").value.trim() !== "DELETE") return toast("Type DELETE to confirm deleting the data");
+      box.remove();
+      try {
+        const r = await api("/api/v1/repos/sources/bulk-delete", {method: "POST", body: JSON.stringify({ids: sel.map(x => x.value), purge})});
+        toast(`Removed ${r.deleted.length}${purge ? " and deleted their data" : ""}` + (r.skipped.length ? ` · skipped ${r.skipped.length}: ${r.skipped.map(x => (x.name || x.id) + " (" + x.reason + ")").join(", ")}` : ""));
+        VIEWS.repos();
+      } catch (e) { toast(e.message); }
+    };
+  };
   if ($("#rsExp")) $("#rsExp").onclick = async () => {
     const r = await fetch(API_BASE + "/api/v1/repos/sources/export", {credentials: "same-origin", headers: authHeaders("GET")});
     if (!r.ok) return toast("Export failed: " + r.status);
@@ -1601,9 +1761,15 @@ async function runLive() {
 VIEWS.compliance = async () => {
   const c = await api("/api/compliance");
   const fws = [...new Set(c.map(x => x.framework))];
-  $("#view").innerHTML = `<div class="grid g6" id="coKpis" style="margin-bottom:14px">${fws.slice(0, 6).map(fw => { const xs = c.filter(x => x.framework === fw), p = xs.filter(x => x.status === "pass").length; return kpi(`${p}/${xs.length}`, fw, `<span class="${p === xs.length ? "up" : "dn"}">${xs.length - p ? xs.length - p + " controls need action" : "audit-ready"}</span>`); }).join("")}</div>
+  const coBar = MODE === "live" ? `<div class="card" style="margin-bottom:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div><b>Compliance report</b><div class="muted small">Every control's status with the open findings behind it, ready for an auditor or a steering committee.</div></div><span class="sp"></span>
+    <select id="coFw" aria-label="Framework"><option value="">All frameworks</option>${fws.map(f => `<option>${esc(f)}</option>`).join("")}</select>
+    <button class="btn sm pri" id="coRep">⇩ Report</button><button class="btn sm" id="coCsv">CSV</button></div>` : "";
+  $("#view").innerHTML = coBar + `<div class="grid g6" id="coKpis" style="margin-bottom:14px">${fws.slice(0, 6).map(fw => { const xs = c.filter(x => x.framework === fw), p = xs.filter(x => x.status === "pass").length; return kpi(`${p}/${xs.length}`, fw, `<span class="${p === xs.length ? "up" : "dn"}">${xs.length - p ? xs.length - p + " controls need action" : "audit-ready"}</span>`); }).join("")}</div>
    <div class="card" style="padding:0"><table><tr><th>Framework</th><th>Control</th><th>Requirement</th><th>Open related</th><th>P0/P1</th><th>Status</th><th>Evidence</th></tr>
    ${c.map(x => `<tr><td>${esc(x.framework)}</td><td class="mono">${esc(x.control)}</td><td>${esc(x.name)}</td><td>${x.open}</td><td>${x.blocking ? `<b class="dn">${x.blocking}</b>` : 0}</td><td><span class="dec ${x.status === "pass" ? "pass" : x.status === "at_risk" ? "warn" : "block"}">${x.status.replace("_", " ")}</span></td><td><button class="btn sm" onclick="toast('Evidence pack for ${esc(x.framework)} ${esc(x.control)} generated (PDF + JSON, signed)')">Export</button></td></tr>`).join("")}</table></div>`;
+  const coQ = f => "/api/v1/reports/compliance?" + new URLSearchParams(Object.assign($("#coFw").value ? {framework: $("#coFw").value} : {}, f ? {format: f} : {})).toString();
+  if ($("#coRep")) $("#coRep").onclick = () => fetchBlob(coQ(""));
+  if ($("#coCsv")) $("#coCsv").onclick = () => fetchBlob(coQ("csv"), `compliance-report-${new Date().toISOString().slice(0, 10)}.csv`);
 };
 
 
@@ -1994,13 +2160,35 @@ const INDUSTRY_FW = {"Banking & Financial Services": "PCI DSS 4.0, RBI/SEBI CSCR
 let CUST = {customer: "Your Organisation", industry: "Technology", devs: 0, presenter: "", ...(CFG.defaultCustomer || {})};
 try { CUST = {...CUST, ...JSON.parse(localStorage.getItem("myelin.customer") || "{}")}; } catch (e) {}
 CUST.frameworks = INDUSTRY_FW[CUST.industry] || "your regulatory frameworks";
+function renameOrg() {
+  const t = S.api["/api/tenant"] || {};
+  const box = document.createElement("div");
+  box.className = "card"; box.style.cssText = "position:fixed;inset:auto 0 0 0;margin:auto;top:25%;max-width:460px;z-index:99;box-shadow:0 10px 40px rgba(0,0,0,.35)";
+  box.innerHTML = `<h3>Rename organisation</h3><p class="muted small">The name appears in the console header and on every report generated for your organisation. The change is recorded in the audit log.</p>
+    <input id="orgNew" maxlength="120" value="${esc(t.name || "")}" style="width:100%" aria-label="Organisation name"><div class="dn small" id="orgErr" style="margin-top:6px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" id="orgNo">Cancel</button><button class="btn pri" id="orgYes">Save</button></div>`;
+  document.body.appendChild(box);
+  const inp = box.querySelector("#orgNew"); inp.focus(); inp.select();
+  box.querySelector("#orgNo").onclick = () => box.remove();
+  const save = async () => {
+    const name = inp.value.trim();
+    if (name.length < 2) { box.querySelector("#orgErr").textContent = "Use at least 2 characters."; return; }
+    try { const r = await api("/api/v1/organisation", {method: "PUT", body: JSON.stringify({name})});
+      S.api["/api/tenant"] = {...t, name: r.name}; box.remove(); applyCustomer(); toast("Organisation renamed"); }
+    catch (e) { box.querySelector("#orgErr").textContent = e.message; }
+  };
+  box.querySelector("#orgYes").onclick = save;
+  inp.onkeydown = e => { if (e.key === "Enter") save(); if (e.key === "Escape") box.remove(); };
+}
 function applyCustomer() {
   CUST.frameworks = INDUSTRY_FW[CUST.industry] || "your regulatory frameworks";
   const ini = String(CUST.customer || "Your Organisation").split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
   const t = S.api["/api/tenant"];
   if (AUTHMODE === "session") {                      // enterprise: show the signed-in organisation, not demo branding
     const org = t.name || "Your organisation", oi = org.split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
-    $("#cobrand").innerHTML = `<span class="lg">${esc(oi)}</span><div>Organisation<br><b>${esc(org)}</b></div>`;
+    $("#cobrand").innerHTML = `<span class="lg">${esc(oi)}</span><div>Organisation<br><b>${esc(org)}</b></div>`
+      + (can("settings:manage") ? '<button class="btn sm org-edit" id="orgEdit" title="Rename organisation" aria-label="Rename organisation">✎</button>' : "");
+    if ($("#orgEdit")) $("#orgEdit").onclick = renameOrg;
     $("#tenantBox").innerHTML = `<b>${esc(org)}</b>${esc(t.plan_detail.name)} plan${t.region ? " · " + esc(t.region) : ""}<br>Single sign-on · MFA enforced`;
     $("#modeBanner").textContent = `RAT Flea DevSec · ${org} · signed in as ${USER.email || USER.subject}`;
   } else {
@@ -2137,21 +2325,28 @@ async function showSignIn(msg) {
   try { provs = await (await fetch(API_BASE + "/auth/providers", {credentials: "same-origin"})).json(); } catch (e) {}
   const back = location.pathname + (location.hash || "");
   const ov = document.getElementById("signin") || document.body.appendChild(Object.assign(document.createElement("div"), {id: "signin"}));
-  ov.innerHTML = `<div class="si-card">
-    <div class="si-logo"><svg class="product-mark" viewBox="0 16 128 100" aria-hidden="true" width="44" height="36"><g>
+  const MARK = `<svg class="product-mark" viewBox="0 16 128 100" aria-hidden="true" width="44" height="36"><g>
   <path d="M56 77 74 98H95" fill="none" stroke="#F3FAF8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
   <path fill="#F3FAF8" fill-rule="evenodd" d="M8 59C23 41 44 29 68 29c22 0 41 10 55 28-15 16-33 28-56 28C44 85 23 76 8 59Z
     M35 43c4-2 7-4 11-5 5 12 3 25-5 38-4-1-7-3-10-5 8-11 9-20 4-28Z
     M51 35c4-1 7-1 11-1 6 14 4 33-5 46-4 0-7-1-10-2 8-14 10-28 4-43Z
     M101 56a16 16 0 1 0-32 0 16 16 0 0 0 32 0Z"/>
   <circle cx="85" cy="56" r="8" fill="#59E3C2"/>
-</g></svg><div><b>RAT Flea DevSec</b><span>RAT Flea Cyber</span></div></div>
-    <h1>Sign in</h1>
-    <p class="si-sub">${esc(msg || "Use your organisation's single sign-on. Multi-factor authentication is required.")}</p>
-    ${provs.length ? provs.map(p => `<a class="btn pri si-btn" href="${API_BASE}/auth/login?idp=${encodeURIComponent(p.name)}&return_to=${encodeURIComponent(back)}">${esc(p.display_name || "Sign in with " + p.name)}</a>`).join("")
+</g></svg>`;
+  ov.innerHTML = `<section class="si-left"><div class="si-card">
+    <div class="si-logo">${MARK}<div><b>RAT Flea DevSec</b><span>RAT Flea Cyber</span></div></div>
+    <h1>Welcome back</h1>
+    <p class="si-sub">${esc(msg || "Sign in with your organisation's single sign-on. Multi-factor authentication is required.")}</p>
+    ${provs.length ? provs.map(p => `<a class="btn pri si-btn" href="${API_BASE}/auth/login?idp=${encodeURIComponent(p.name)}&return_to=${encodeURIComponent(back)}">🔒 ${esc(p.display_name || "Sign in with " + p.name)}</a>`).join("")
                    : '<div class="si-err">No identity provider is configured. Ask your administrator to check identity-providers.yaml.</div>'}
-    <button class="btn si-btn" onclick="openProductDemo()">▶ Product demo</button>
-    <p class="si-foot">Protected system. Access is logged and monitored.<br>© 2026 Sudheer Kumar · RAT Flea DevSec</p></div>`;
+    <div class="si-or">or</div>
+    <button class="btn si-btn" onclick="openProductDemo()">▶ Explore the product demo</button>
+    <div class="si-trust"><span>Single sign-on</span><span>MFA enforced</span><span>Tenant-isolated data</span></div>
+    <p class="si-foot">Protected system. Access is logged and monitored.<br>© 2026 Sudheer Kumar · RAT Flea DevSec</p></div></section>
+    <section class="si-right" aria-hidden="true"><div class="si-hero"><div class="si-orb">${MARK}</div>
+      <h2>RAT Flea DevSec</h2><div class="si-co">RAT FLEA CYBER</div>
+      <p>One pipeline-native platform for code, dependencies, secrets, infrastructure, containers and running applications — online or fully offline.</p>
+      <div class="si-pills"><span>SAST</span><span>SCA &amp; SBOM</span><span>Secrets</span><span>IaC &amp; cloud</span><span>Containers</span><span>DAST</span><span>Compliance</span></div></div></section>`;
   document.body.classList.add("signed-out");
 }
 async function signOut() {

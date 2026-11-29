@@ -83,8 +83,9 @@ def _cdx_components(doc: dict, root_rel: str = "") -> list[dict]:
         eco, name, version = parsed
         props = {p.get("name"): p.get("value") for p in c.get("properties") or []}
         file = props.get("aquasecurity:trivy:FilePath") or root_rel
-        lic = None
+        lic = lic_url = None
         for entry in c.get("licenses") or []:
+            lic_url = lic_url or (entry.get("license") or {}).get("url")
             lic = (entry.get("license") or {}).get("id") or (entry.get("license") or {}).get("name") or entry.get("expression")
             if lic:
                 break
@@ -95,7 +96,8 @@ def _cdx_components(doc: dict, root_rel: str = "") -> list[dict]:
             via = p[1] if p else None
         scope = "optional" if props.get("aquasecurity:trivy:Dev") == "true" else ("required" if ref in direct else "transitive")
         out.append({"ecosystem": eco, "name": name, "version": version, "file": file, "scope": scope, "via": via,
-                    "license": lic or "unknown", "purl": f"pkg:{eco}/{name.replace(':', '/')}@{version}", "source": "trivy"})
+                    "license": lic or "unknown", "license_url": lic_url,
+                    "purl": f"pkg:{eco}/{name.replace(':', '/')}@{version}", "source": "trivy"})
     return out
 
 

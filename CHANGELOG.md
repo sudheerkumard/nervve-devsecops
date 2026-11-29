@@ -6,7 +6,24 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 
 ## [Unreleased]
 
+### Added
+- **Combined SBOM report**: select several SBOM projects and download one HTML, CSV or CycloneDX report; shared
+  components are listed once with the projects that use them. **Delete selected** removes several projects at once.
+- **Remove several repositories at once** from the Repositories page, keeping or deleting their findings history
+  (`POST /api/v1/repos/sources/bulk-delete`). Deleting data needs typing DELETE; running scans are skipped.
+- **Interactive supply-chain risk map**: risk paths by default, severity colours, click to trace a path with a details
+  panel, severity filters and search, and a "Fix first" table of the component upgrades that clear the most findings.
+- **Executive reports** for Leadership, Security engineering and DevOps (or all three), and a **compliance evidence
+  report** with the open findings behind every control, as HTML (print to PDF) or CSV.
+- **Rename your organisation** from the console header (tenant administrators; recorded in the audit log). Database
+  migration 0012 lets the application role update the tenant name only, under row-level security.
+- **New sign-in page** with the sign-in on the left and the product mark on the right, and a matching **Keycloak login
+  theme** (`deploy/keycloak/themes/ratflea`; existing installations: `scripts/windows/set-login-theme.ps1`).
+
 ### Fixed
+- SBOM licence fields such as `Unknown - See URL` were reported as invalid SPDX expressions. Placeholders now count as
+  an undeclared licence with its URL; licence URLs and names in words are mapped to SPDX identifiers.
+- The offline demo's risk graph matched findings from every repository against the one sample SBOM.
 - Enterprise Compose builds the platform image once (in `myelin-api`); `migrate` and `myelin-worker` reuse it. Before,
   `up --build` built it three times in parallel, tripling the offline advisory download.
 - The offline advisory pack retries each repository clone up to four times, so a dropped connection during

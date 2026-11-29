@@ -249,6 +249,23 @@ def tenant(c: Ctx = Depends(ctx("plans:read"))):
             "you": {"roles": sorted(c.p.roles), "permissions": sorted(c.p.permissions), "method": c.p.method, "mfa": c.p.mfa}}
 
 
+class OrganisationIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+
+@app.put("/api/v1/organisation")
+def rename_organisation(body: OrganisationIn, c: Ctx = Depends(ctx("settings:manage"))):
+    """Rename the signed-in organisation. Shown in the console header and on every generated report."""
+    name = re.sub(r"\s+", " ", body.name).strip()
+    if len(name) < 2 or any(ch in name for ch in "<>{}\\") or any(ord(ch) < 32 for ch in name):
+        raise HTTPException(422, "use 2 to 120 characters without < > { } or backslashes")
+    old = c.store.tenant().get("name", "")
+    t = c.store.rename_tenant(name)
+    c.store.audit_event("tenant.renamed", c.p.actor, {"text": f"Organisation renamed from '{old}' to '{name}'",
+                                                      "from": old, "to": name})
+    return {"name": t.get("name", name)}
+
+
 @app.get("/api/plans")
 def get_plans():
     return {"plans": plans.PLANS, "addons": plans.ADDONS, "features": plans.FEATURES}
@@ -1339,6 +1356,47 @@ def compliance(c: Ctx = Depends(ctx("findings:read"))):
     return out
 
 
+# ─── downloadable reports ──────────────────────────────────────────────────────
+@app.get("/api/v1/reports/executive")
+def executive_report(audience: str = Query("all", pattern="^(all|leadership|security|devops)$"),
+                     format: str = Query("html", pattern="^(html|csv)$"), c: Ctx = Depends(ctx("findings:read"))):
+    """Executive overview as a report: leadership, security engineering, DevOps, or all three."""
+    from fastapi.responses import HTMLResponse, Response
+    from . import reports
+    s = summary(c)
+    org = c.store.tenant().get("name", "")
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    c.store.audit_event("report.executive", c.p.actor, {"text": f"Executive report ({audience}, {format}) generated"})
+    if format == "csv":
+        return Response(reports.executive_csv(s), media_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="executive-report-{stamp}.csv"'})
+    return HTMLResponse(reports.executive_html(s, audience, org),
+                        headers={"Content-Disposition": f'inline; filename="executive-report-{audience}-{stamp}.html"',
+                                 "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:"})
+
+
+@app.get("/api/v1/reports/compliance", dependencies=[Depends(feature("compliance"))])
+def compliance_report(framework: str | None = Query(None, max_length=80), format: str = Query("html", pattern="^(html|csv)$"),
+                      c: Ctx = Depends(ctx("findings:read"))):
+    """Compliance evidence: every control's status with the highest-risk open findings behind it."""
+    from fastapi.responses import HTMLResponse, Response
+    from . import reports
+    rows = compliance(c)
+    o = _open(c)
+    evidence = {}
+    for fw, cid, _name, eng in CONTROLS:
+        rel = sorted((f for f in o if f["engine"] in eng), key=lambda f: -float(f.get("mrs") or 0))[:15]
+        evidence[(fw, cid)] = [{k: f.get(k) for k in ("priority", "severity", "title", "repo", "engine")} for f in rel]
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    c.store.audit_event("report.compliance", c.p.actor, {"text": f"Compliance report ({framework or 'all frameworks'}, {format}) generated"})
+    if format == "csv":
+        return Response(reports.compliance_csv(rows, framework), media_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="compliance-report-{stamp}.csv"'})
+    return HTMLResponse(reports.compliance_html(rows, evidence, c.store.tenant().get("name", ""), framework),
+                        headers={"Content-Disposition": f'inline; filename="compliance-report-{stamp}.html"',
+                                 "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:"})
+
+
 # ─── policy & scans ───────────────────────────────────────────────────────────
 @app.get("/api/policies")
 def get_policy(c: Ctx = Depends(ctx("policies:read"))):
@@ -2115,6 +2173,41 @@ def sources_sbom(sid: str, c: Ctx = Depends(ctx("findings:read"))):
     return JSONResponse(_public_sbom(src["last_result"]["sbom"]), headers={"Content-Disposition": f'attachment; filename="{src["name"]}.cdx.json"'})
 
 
+class RepoBulkDeleteIn(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=500)
+    purge: bool = False
+
+
+@app.post("/api/v1/repos/sources/bulk-delete")
+def sources_bulk_delete(body: RepoBulkDeleteIn, c: Ctx = Depends(ctx("scans:run"))):
+    """Remove several repositories in one request. purge=true also deletes each one's findings, scan history, SBOMs
+    and reports. Repositories with a scan in progress are skipped and reported back."""
+    deleted, skipped = [], []
+    for sid in dict.fromkeys(body.ids):
+        try:
+            src = SOURCES.get(c.p.tenant_id, sid)
+        except Exception:
+            src = None
+        if not src:
+            skipped.append({"id": sid, "reason": "not found"})
+            continue
+        if src["status"] == "running" and not RS.is_stale(src):
+            skipped.append({"id": sid, "name": src["name"], "reason": "a scan is in progress"})
+            continue
+        SOURCES.delete(c.p.tenant_id, sid)
+        if ENTERPRISE and src.get("credential_ref"):
+            sm.forget(src["credential_ref"])
+        if body.purge:
+            counts = c.store.purge_repo(src["name"])
+            c.store.audit_event("repo.source.purged", c.p.actor,
+                                {"text": f"Repository '{src['name']}' removed and its data deleted (bulk)", **counts})
+        else:
+            c.store.audit_event("repo.source.removed", c.p.actor,
+                                {"text": f"Repository '{src['name']}' removed (findings history kept, bulk)"})
+        deleted.append({"id": sid, "name": src["name"]})
+    return {"deleted": deleted, "skipped": skipped, "purged": body.purge}
+
+
 @app.delete("/api/v1/repos/sources/{sid}", status_code=204)
 def sources_delete(sid: str, purge: bool = False, c: Ctx = Depends(ctx("scans:run"))):
     """Remove a repository. purge=true also deletes its findings, scan history, SBOMs and reports."""
@@ -2223,6 +2316,29 @@ def sbom_project_list(c: Ctx = Depends(ctx("findings:read"))):
 def sbom_project_get(name: str, c: Ctx = Depends(ctx("findings:read"))):
     rec = _sbom_project_or_404(c, name)
     return {k: v for k, v in rec.items() if k != "sbom"}
+
+
+@app.get("/api/v1/sbom-report")
+def sbom_combined_report(projects: list[str] = Query(..., min_length=1, max_length=100),
+                         format: str = Query("html", pattern="^(html|csv|cyclonedx)$"),
+                         c: Ctx = Depends(ctx("findings:read"))):
+    """One report for several SBOM projects (each component once, with the projects that use it)."""
+    from fastapi.responses import HTMLResponse, Response
+    from myelin_engine import sbom_analysis
+    recs = [_sbom_project_or_404(c, n) for n in dict.fromkeys(projects)]
+    rec = recs[0] if len(recs) == 1 else sbom_analysis.combine(recs)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    safe = re.sub(r"[^A-Za-z0-9._-]+", "_", recs[0]["name"]) if len(recs) == 1 else f"combined-{len(recs)}-projects-{stamp}"
+    c.store.audit_event("sbom.report.combined", c.p.actor, {"text": f"Combined SBOM report ({format}) for "
+                                                                    f"{len(recs)} project(s)", "projects": list(projects)[:100]})
+    if format == "csv":
+        return Response(sbom_analysis.to_csv(rec), media_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="sbom-report-{safe}.csv"'})
+    if format == "cyclonedx":
+        return JSONResponse(rec.get("sbom") or {}, headers={"Content-Disposition": f'attachment; filename="{safe}.cdx.json"'})
+    return HTMLResponse(sbom_analysis.render_html(rec, c.store.tenant().get("name", "")),
+                        headers={"Content-Disposition": f'inline; filename="sbom-report-{safe}.html"',
+                                 "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
 
 
 @app.get("/api/v1/sbom-projects/{name}/report")

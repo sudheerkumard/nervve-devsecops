@@ -92,3 +92,18 @@ IdP roles or groups are mapped to RAT Flea roles in configuration; unknown roles
 | Storage | Server side; only a SHA-256 of the session token is stored; refresh token AES-256-GCM encrypted with the tenant id as associated data |
 | Lifetime | Idle 30 minutes, absolute 12 hours (configurable); logout revokes server side |
 | Open redirect | return_to accepts only same-origin relative paths |
+
+### Sign-in page theme
+
+The enterprise stack ships a RAT Flea DevSec theme for the Keycloak sign-in pages
+(`deploy/keycloak/themes/ratflea`, mounted by `docker-compose.enterprise.yml`). It changes styling only: login, MFA,
+password reset and error pages keep Keycloak's own templates. New installations get it from the realm import. Keycloak
+imports the realm only once, so an existing installation turns it on with one command:
+
+```powershell
+.\scripts\windows\set-login-theme.ps1          # Windows
+sh scripts/ops/set-login-theme.sh             # Linux / macOS
+```
+
+Or in the Keycloak admin console: **Realm settings → Themes → Login theme → ratflea → Save**.
+

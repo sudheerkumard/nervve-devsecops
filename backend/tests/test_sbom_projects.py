@@ -109,3 +109,50 @@ def test_advisory_jobs_drain_inline(monkeypatch):
             self.failed.append((jid, status))
     s = S()
     assert main.drain_advisory_jobs(s, None, "w1") == 1 and ran == ["EPSS"] and s.failed == [("j2", "failed")]
+
+
+def test_combined_report_for_several_sbom_projects():
+    one = base64.b64encode(json.dumps(CDX).encode()).decode()
+    two = base64.b64encode(json.dumps(SPDX).encode()).decode()
+    for name, b in (("Combo A", one), ("Combo B", two)):
+        assert c.post("/api/v1/sbom-projects", headers=H, json={"name": name, "replace": True, "files": [
+            {"filename": f"{name}.json", "content_b64": b}]}).status_code == 201
+    q = [("projects", "Combo A"), ("projects", "Combo B")]
+    html = c.get("/api/v1/sbom-report", headers=H, params=q)
+    assert html.status_code == 200 and "Projects in this report" in html.text
+    assert "Combo A, Combo B" in html.text               # lodash is in both projects and listed once
+    csv = c.get("/api/v1/sbom-report", headers=H, params=q + [("format", "csv")])
+    lines = [x for x in csv.text.splitlines() if x.startswith('"licence","lodash"')]
+    assert len(lines) == 1 and "Combo A; Combo B" in lines[0]
+    cdx = c.get("/api/v1/sbom-report", headers=H, params=q + [("format", "cyclonedx")]).json()
+    assert {x.get("name") for x in cdx["components"]} >= {"lodash", "gplthing", "requests"}
+    assert c.get("/api/v1/sbom-report", headers=H, params=[("projects", "nope")]).status_code == 404
+    for name in ("Combo A", "Combo B"):
+        assert c.delete(f"/api/v1/sbom-projects/{name}", headers=H).status_code == 204
+
+
+def test_bulk_delete_repositories(monkeypatch):
+    class Sources:
+        rows = {"r1": {"id": "r1", "name": "bulk-one", "status": "done"},
+                "r2": {"id": "r2", "name": "bulk-two", "status": "done"},
+                "r3": {"id": "r3", "name": "bulk-busy", "status": "running", "updated_at": "2999-01-01T00:00:00+00:00"}}
+
+        def get(self, tenant, sid):
+            return self.rows.get(sid)
+
+        def delete(self, tenant, sid):
+            self.rows.pop(sid)
+    fake = Sources()
+    monkeypatch.setattr(main, "SOURCES", fake)
+    monkeypatch.setattr(main.RS, "is_stale", lambda src: False)
+    store = main.DEMO
+    store.db.setdefault("findings", []).append({"id": "f-bulk-1", "fingerprint": "fp-bulk-1", "repo": "bulk-two",
+                                                 "engine": "sast", "status": "open", "priority": "P2", "mrs": 10,
+                                                 "severity": "low", "title": "x"})
+    r = c.post("/api/v1/repos/sources/bulk-delete", headers=H, json={"ids": ["r1", "r2", "r3", "nope"], "purge": True})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert {x["name"] for x in d["deleted"]} == {"bulk-one", "bulk-two"}
+    assert {x["reason"] for x in d["skipped"]} == {"a scan is in progress", "not found"}
+    assert set(fake.rows) == {"r3"} and not any(f.get("repo") == "bulk-two" for f in store.db["findings"])
+    assert c.post("/api/v1/repos/sources/bulk-delete", headers=H, json={"ids": []}).status_code == 422

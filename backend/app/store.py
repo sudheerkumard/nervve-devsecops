@@ -12,7 +12,7 @@ import uuid
 from collections import Counter
 from datetime import datetime, timezone
 
-from sqlalchemy import cast, func, literal_column, or_, select, Text
+from sqlalchemy import cast, func, literal_column, or_, select, Text, update
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, insert
 
 from .db.models import Finding, Repo, Scan, Tenant
@@ -32,6 +32,10 @@ class DemoStore:
         self.db = db
 
     def tenant(self):
+        return self.db["tenant"]
+
+    def rename_tenant(self, name):
+        self.db["tenant"]["name"] = name
         return self.db["tenant"]
 
     def findings(self):
@@ -478,6 +482,11 @@ class PgStore:
             t = s.scalars(select(Tenant)).one()
             return {"id": str(t.id), "name": t.name, "plan": t.plan, "devs": t.devs, "region": t.region,
                     "sso": t.settings.get("sso", "OIDC"), "created": t.created_at.date().isoformat()}
+
+    def rename_tenant(self, name):
+        with self._tx() as s:
+            s.execute(update(Tenant).values(name=name))        # RLS (tenant_self) limits this to the caller's tenant
+        return self.tenant()
 
     def findings(self):
         with self._tx() as s:

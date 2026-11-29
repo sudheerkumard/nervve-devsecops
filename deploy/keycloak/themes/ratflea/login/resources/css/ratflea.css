@@ -1,0 +1,51 @@
+/* RAT Flea DevSec — Keycloak login. Sign-in card on the left, product mark on the right (stacked on phones). */
+:root{--rf-ink:#e6edf6;--rf-mute:#9fb0c3;--rf-teal:#59e3c2;--rf-blue:#1d4ed8;--rf-line:#26364c;--rf-card:#0d1522}
+html,body#keycloak-bg{min-height:100%;background:#070b12 !important;color:var(--rf-ink)}
+body#keycloak-bg .pf-v5-c-login{min-height:100vh;padding:0;background:none}
+body#keycloak-bg .pf-v5-c-login__container{max-width:none;width:100%;min-height:100vh;margin:0;padding:0;display:grid;
+  grid-template-columns:minmax(360px,1fr) minmax(0,1.15fr);grid-template-areas:"main header";gap:0}
+/* right: brand panel */
+body#keycloak-bg #kc-header{grid-area:header;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  margin:0;padding:48px 40px;text-align:center;
+  background:radial-gradient(700px 480px at 30% 20%,rgba(45,212,191,.28),transparent 70%),radial-gradient(640px 520px at 80% 85%,rgba(43,92,240,.34),transparent 70%),linear-gradient(160deg,#0b2a4a,#071322 70%)}
+body#keycloak-bg #kc-header:before{content:"";width:240px;height:240px;margin-bottom:26px;border-radius:50%;
+  background:url(../img/logo.svg) center/170px auto no-repeat,radial-gradient(circle at 50% 40%,rgba(89,227,194,.22),transparent 65%);
+  box-shadow:inset 0 0 0 1px rgba(89,227,194,.28),0 0 90px rgba(89,227,194,.18)}
+body#keycloak-bg #kc-header-wrapper{color:#fff;font-size:36px;font-weight:700;letter-spacing:-.01em;text-transform:none;line-height:1.2;padding:0;white-space:normal}
+body#keycloak-bg #kc-header:after{content:"RAT FLEA CYBER";margin-top:8px;font-size:12px;letter-spacing:.22em;color:#7fd8cc}
+/* left: sign-in */
+body#keycloak-bg .pf-v5-c-login__main{grid-area:main;align-self:stretch;display:flex;flex-direction:column;justify-content:center;margin:0;
+  padding:44px max(28px,6vw);background:linear-gradient(180deg,#0b111c,#070b12);color:var(--rf-ink);box-shadow:none;border:0;max-width:none}
+body#keycloak-bg .pf-v5-c-login__main:before{content:"";display:block;width:54px;height:44px;margin-bottom:26px;background:url(../img/logo.svg) left center/contain no-repeat}
+body#keycloak-bg .pf-v5-c-login__main>*{width:100%;max-width:420px}
+body#keycloak-bg .pf-v5-c-login__main-header{padding:0;margin-bottom:18px}
+body#keycloak-bg #kc-page-title,body#keycloak-bg .pf-v5-c-title{color:#fff;font-size:28px;font-weight:700}
+body#keycloak-bg .pf-v5-c-login__main-body,body#keycloak-bg .pf-v5-c-login__main-footer{padding:0;color:var(--rf-mute)}
+body#keycloak-bg .pf-v5-c-form__label-text,body#keycloak-bg label{color:#c9d6e6}
+body#keycloak-bg .pf-v5-c-form-control{--pf-v5-c-form-control--BackgroundColor:#0f1a29;--pf-v5-c-form-control--before--BorderColor:var(--rf-line);
+  --pf-v5-c-form-control--after--BorderColor:var(--rf-line);background:#0f1a29;color:#fff;border-radius:10px}
+body#keycloak-bg .pf-v5-c-form-control>input{color:#fff;padding:11px 12px}
+body#keycloak-bg .pf-v5-c-form-control:focus-within{--pf-v5-c-form-control--after--BorderColor:var(--rf-teal);box-shadow:0 0 0 3px rgba(89,227,194,.18)}
+body#keycloak-bg .pf-v5-c-button.pf-m-primary{background:linear-gradient(135deg,var(--rf-blue),#0d9488);border:0;border-radius:10px;padding:12px;font-weight:600;
+  box-shadow:0 10px 30px rgba(13,148,136,.28)}
+body#keycloak-bg .pf-v5-c-button.pf-m-primary:hover{filter:brightness(1.08)}
+body#keycloak-bg .pf-v5-c-button.pf-m-secondary,body#keycloak-bg .pf-v5-c-button.pf-m-link{color:var(--rf-teal);border-color:var(--rf-line)}
+body#keycloak-bg a{color:var(--rf-teal)}
+body#keycloak-bg .pf-v5-c-check__label,body#keycloak-bg .pf-v5-c-helper-text,body#keycloak-bg .pf-v5-c-login__main-footer-band{color:var(--rf-mute)}
+body#keycloak-bg .pf-v5-c-alert{border-radius:10px}
+body#keycloak-bg .pf-v5-c-login__main-header-utilities .pf-v5-c-menu-toggle{color:var(--rf-mute)}
+@media (max-width:900px){
+  body#keycloak-bg .pf-v5-c-login__container{grid-template-columns:1fr;grid-template-areas:"header" "main"}
+  body#keycloak-bg #kc-header{padding:30px 20px 24px}
+  body#keycloak-bg #kc-header:before{width:140px;height:140px;margin-bottom:14px;background-size:100px auto,auto}
+  body#keycloak-bg #kc-header-wrapper{font-size:24px}
+  body#keycloak-bg .pf-v5-c-login__main{padding:28px 22px}
+  body#keycloak-bg .pf-v5-c-login__main:before{display:none}}
+body#keycloak-bg .pf-v5-c-login__main-header{display:block}
+body#keycloak-bg #kc-header-wrapper{margin:0}
+body#keycloak-bg .pf-v5-c-button.pf-m-control{background:#0f1a29;color:var(--rf-mute);border-radius:0 10px 10px 0;
+  --pf-v5-c-button--after--BorderColor:var(--rf-line);--pf-v5-c-button--m-control--after--BorderBottomColor:var(--rf-line)}
+body#keycloak-bg .pf-v5-c-button.pf-m-control:hover{color:#fff}
+body#keycloak-bg .pf-v5-c-input-group .pf-v5-c-form-control{border-radius:10px 0 0 10px}
+body#keycloak-bg .pf-v5-c-helper-text__item.pf-m-error,body#keycloak-bg .pf-m-error .pf-v5-c-helper-text__item-text,body#keycloak-bg #input-error{color:#ff9b9b}
+body#keycloak-bg .pf-v5-c-form-control.pf-m-error{--pf-v5-c-form-control--after--BorderColor:#ff6b6b}

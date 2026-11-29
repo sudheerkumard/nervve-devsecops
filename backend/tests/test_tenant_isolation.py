@@ -234,3 +234,17 @@ def test_sbom_projects_and_repository_purge_in_postgres(env):
                       severity="low", priority="P3", mrs=1.0, data={"title": "x"}))
     assert b.purge_repo("gone-repo")["findings"] == 0                                 # other tenant: nothing
     assert a.purge_repo("gone-repo")["findings"] == 1 and not [f for f in a.findings() if f["repo"] == "gone-repo"]
+
+
+def test_tenant_rename_is_limited_to_the_own_tenant(env):
+    from app.store import PgStore
+    from app.db.models import Tenant
+    from app.db.session import tenant_tx
+    a = PgStore(env["urls"]["app"], env["a"])
+    b = PgStore(env["urls"]["app"], env["b"])
+    assert a.rename_tenant("Acme Bank Group")["name"] == "Acme Bank Group"
+    assert b.tenant()["name"] == "Globex Insurance"                     # the other tenant is untouched
+    with pytest.raises((DBAPIError, ProgrammingError)):                 # only the name column is writable
+        with tenant_tx(env["urls"]["app"], env["a"]) as s:
+            s.execute(update(Tenant).values(plan="enterprise"))
+    a.rename_tenant("Acme Bank")

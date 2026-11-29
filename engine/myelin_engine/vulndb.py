@@ -513,6 +513,16 @@ SPDX_FROM_CLASSIFIER = {"MIT License": "MIT", "BSD License": "BSD-3-Clause", "Ap
                         "The Unlicense (Unlicense)": "Unlicense"}
 
 
+def licence_text(url: str) -> str:
+    """Text of a licence file at a public URL (GitHub blob links are read from the raw file). Online scans only."""
+    m = re.match(r"https://github\.com/([^/]+)/([^/]+)/blob/(.+)$", url or "")
+    if m:
+        url = f"https://raw.githubusercontent.com/{m.group(1)}/{m.group(2)}/{m.group(3)}"
+    if offline() or not re.match(r"https://(raw\.githubusercontent\.com|gitlab\.com|bitbucket\.org)/", url or ""):
+        return ""
+    return (_safe(_http_text, url) or "")[:40000]
+
+
 def licence(c) -> str:
     if c["ecosystem"] == "pypi":
         info = ((_safe(_pypi_release, c["name"], c["version"]) or {}).get("info") or {})
@@ -556,6 +566,8 @@ def licence(c) -> str:
         ce = _safe(_http_json, ce) if isinstance(ce, str) else ce
         if isinstance(ce, dict) and ce.get("licenseExpression"):
             return ce["licenseExpression"]
+        if isinstance(ce, dict) and str(ce.get("licenseUrl") or "").startswith(("http://", "https://")):
+            return ce["licenseUrl"]                          # older packages: a URL only (mapped by the caller)
     elif c["ecosystem"] == "composer" and "/" in c["name"]:
         data = _safe(_http_json, f"https://repo.packagist.org/p2/{c['name']}.json") or {}
         for rel in (data.get("packages") or {}).get(c["name"], []):

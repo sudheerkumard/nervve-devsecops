@@ -41,6 +41,26 @@ project offers:
 The project also appears in **Licence governance** (choose "SBOM: <project>" in the list), so licence review works the
 same way for scanned repositories and uploaded SBOMs.
 
+## Licences written as URLs or names
+
+Many SBOM generators do not write an SPDX identifier. Older NuGet packages, for example, carry only a licence URL, and
+the SBOM says `Unknown - See URL`. RAT Flea DevSec does not report those as invalid expressions:
+
+| What the SBOM contains | What happens |
+|---|---|
+| A placeholder (`Unknown - See URL`, `See license`, `LICENSE.txt`, `NOASSERTION`) with a licence URL | The URL is checked. URLs that name their licence (`licenses.nuget.org/MIT`, `opensource.org/licenses/…`, `apache.org/licenses/LICENSE-2.0`, `gnu.org/licenses/…`, the .NET and ASP.NET licence files, Microsoft's .NET Library licence) are mapped offline. |
+| A URL that does not name its licence | Online scans ask the package registry and read the licence file (GitHub, GitLab, Bitbucket) to recognise it. Otherwise the component needs review, with the URL linked in the report. |
+| A licence name in words (`MIT License`, `Apache License, Version 2.0`) | Mapped to its SPDX identifier. Unknown names are shown as "Name, not SPDX id" for mapping. |
+| A real malformed expression (`MIT OR (Apache-2.0`) | Reported as an invalid expression. |
+
+The report shows where each licence came from (SBOM, licence URL, package registry or licence text).
+
+## Combined report for several projects
+
+Tick two or more projects in **SBOM projects** and choose **Combined report**, **Combined CSV** or **Combined
+CycloneDX**. A component used by several projects is listed once, with the projects that use it, and the report starts
+with a summary per project. **Delete selected** removes several projects at once.
+
 ## API
 
 ```text
@@ -48,6 +68,7 @@ POST   /api/v1/sbom-projects                 {"name": "...", "files": [{"filenam
 GET    /api/v1/sbom-projects
 GET    /api/v1/sbom-projects/{name}
 GET    /api/v1/sbom-projects/{name}/report?format=html|csv|cyclonedx
+GET    /api/v1/sbom-report?projects=A&projects=B&format=html|csv|cyclonedx      combined report
 DELETE /api/v1/sbom-projects/{name}
 ```
 

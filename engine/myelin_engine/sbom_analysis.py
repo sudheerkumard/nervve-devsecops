@@ -93,16 +93,18 @@ def _xml_components(data: bytes) -> list[dict]:
     comps = []
     for c in root.iter(f"{p}component"):
         purl = (c.findtext(f"{p}purl") or "").strip()
-        lic = None
+        lic = url = None
         for L in c.iter(f"{p}license"):
+            url = url or (L.findtext(f"{p}url") or "").strip() or None
             lic = (L.findtext(f"{p}id") or L.findtext(f"{p}name") or "").strip() or None
             if lic:
                 break
         if not lic:
             lic = (c.findtext(f"{p}licenses/{p}expression") or "").strip() or None
+        entry = {k: v for k, v in (("id", lic), ("url", url)) if v}
         comps.append({"type": c.get("type") or "library", "bom-ref": c.get("bom-ref"), "name": c.findtext(f"{p}name"),
                       "version": c.findtext(f"{p}version"), "purl": purl, "cpe": (c.findtext(f"{p}cpe") or "").strip(),
-                      "licenses": [{"license": {"id": lic}}] if lic else []})
+                      "licenses": [{"license": entry}] if entry else []})
     return comps
 
 
@@ -205,8 +207,10 @@ def parse(name: str, data: bytes) -> tuple[list[dict], str]:
                        and not c.get("cpe") and c.get("type") not in ("application", "operating-system", "file"))
     for c in comps:
         c["source_sbom"] = name
-        if str(c.get("license") or "").lower() in ("unknown", "noassertion", "none", ""):
-            c["license"] = None
+        n = license_policy.normalise(c.get("license"), c.get("license_url"))
+        c["license"], c["license_url"] = n["expression"], n["url"]
+        if n["how"] and n["how"] != "SBOM":
+            c["license_source"] = n["how"]
     if without_purl:
         fmt += f" ({without_purl} components without a package URL were skipped)"
     return comps, fmt
@@ -224,7 +228,8 @@ def merge(components: list[dict]) -> list[dict]:
         if c.get("source_sbom") not in b["sources"]:
             b["sources"].append(c.get("source_sbom"))
         if not b.get("license") and c.get("license"):
-            b["license"] = c["license"]
+            b["license"], b["license_source"] = c["license"], c.get("license_source")
+        b["license_url"] = b.get("license_url") or c.get("license_url")
     return list(by.values())
 
 
@@ -240,8 +245,19 @@ def _resolve_licences(comps: list[dict], budget=300, seconds=45) -> int:
             lic = vulndb.licence(c)
         except Exception:
             lic = None
+        how = "package registry"
+        if lic and lic.startswith(("http://", "https://")):          # the registry only has a licence URL
+            c["license_url"] = c.get("license_url") or lic
+            lic = license_policy.licence_from_url(lic)
+            how = "licence URL (package registry)"
+        if not lic and c.get("license_url"):
+            try:
+                lic = license_policy.licence_from_text(vulndb.licence_text(c["license_url"]))
+            except Exception:
+                lic = None
+            how = "licence text at the licence URL"
         if lic:
-            c["license"], c["license_source"] = lic, "package registry"
+            c["license"], c["license_source"] = license_policy.normalise(lic)["expression"] or lic, how
             n += 1
     return n
 
@@ -275,11 +291,11 @@ def analyse(project: str, files: list[tuple[str, bytes]], policy: dict | None = 
         status = vulndb.scan_status()
         intel = {"sources": sorted(status["sources"]), "errors": sorted(status["errors"])[:10], "offline": vulndb.offline()}
     lic_rows = license_policy.evaluate_components(
-        [{"name": c["name"], "version": c["version"], "purl": c.get("purl"), "license": c.get("license") or "unknown"}
-         for c in comps_lang], policy)
+        [{"name": c["name"], "version": c["version"], "purl": c.get("purl"), "license": c.get("license") or "unknown",
+          "license_url": c.get("license_url")} for c in comps_lang], policy)
     for row, c in zip(lic_rows, comps_lang):
         row.update(ecosystem=c["ecosystem"], sources=c.get("sources"), license_source=c.get("license_source") or "SBOM"
-                   if c.get("license") else None, scope=c.get("scope"))
+                   if c.get("license") else None, scope=c.get("scope"), license_url=c.get("license_url"))
     sev = {}
     for v in vulns:
         sev[v.get("severity", "medium")] = sev.get(v.get("severity", "medium"), 0) + 1
@@ -308,6 +324,13 @@ def _eol_section(rec) -> str:
             f"<th>Component</th><th>End of support</th><th>Move to</th></tr>{body}</table>")
 
 
+def _url_link(u) -> str:
+    u = str(u or "")
+    if not u.startswith(("http://", "https://")):
+        return ""
+    return f'<div class=muted><a href="{_e(u)}" rel="noopener noreferrer">licence URL</a></div>'
+
+
 def _e(x) -> str:
     import html
     return html.escape("" if x is None else str(x), quote=True)
@@ -331,8 +354,9 @@ def render_html(rec: dict, organisation: str = "") -> str:
                     f"<td>{_e(f.get('components', ''))}</td><td class=bad-t>{_e(f.get('error') or '')}</td></tr>"
                     for f in rec.get("files") or [])
     lic_rows = "".join(
-        f"<tr><td class=mono>{_e(r.get('package'))}</td><td>{_e(r.get('version'))}</td><td class=mono>{_e(r.get('expression'))}"
-        f"{'<div class=muted>from ' + _e(r['license_source']) + '</div>' if r.get('license_source') == 'package registry' else ''}</td>"
+        f"<tr><td class=mono>{_e(r.get('package'))}{_in_projects(r)}</td><td>{_e(r.get('version'))}</td><td class=mono>{_e(r.get('expression'))}"
+        f"{'<div class=muted>from ' + _e(r['license_source']) + '</div>' if r.get('license_source') not in (None, 'SBOM') else ''}"
+        f"{_url_link(r.get('license_url'))}</td>"
         f"<td>{chip(r.get('decision'), dc.get(r.get('decision'), ''))}</td><td>{_e((r.get('category') or '').replace('_', ' '))}</td>"
         f"<td>{_e(r.get('reason'))}<div class=muted><b>Obligations:</b> {_e(r.get('obligations'))}</div>"
         f"<div><b>Action:</b> {_e(r.get('action'))}</div></td></tr>" for r in lic)
@@ -342,7 +366,7 @@ def render_html(rec: dict, organisation: str = "") -> str:
         steps = "".join(f"<li>{_e(x)}</li>" for x in g["steps"])
         vul_rows.append(
             f"<tr><td>{chip(v.get('severity'), {'critical': 'bad', 'high': 'bad', 'medium': 'warn'}.get(v.get('severity'), ''))}</td>"
-            f"<td class=mono>{_e(v.get('package'))}@{_e(v.get('version'))}</td><td class=mono>{_e(v.get('cve') or v.get('advisory'))}"
+            f"<td class=mono>{_e(v.get('package'))}@{_e(v.get('version'))}{_in_projects(v)}</td><td class=mono>{_e(v.get('cve') or v.get('advisory'))}"
             f"{' · KEV' if v.get('kev') else ''}</td><td>{_e(v.get('title'))}</td><td>{_e(v.get('fixed_version') or 'no fix published')}</td>"
             f"<td><ol>{steps}</ol><div class=muted>Verify: {_e(g['verify'])}</div></td></tr>")
     gen = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
@@ -364,6 +388,7 @@ ecosystems {_e(', '.join(s.get('ecosystems') or []))}</div>
 <div class=kpis><div class=kpi><b>{d.get('deny', 0)}</b>licences denied</div><div class=kpi><b>{d.get('review', 0)}</b>licences to review</div>
 <div class=kpi><b>{d.get('allow', 0)}</b>licences allowed</div><div class=kpi><b>{sev.get('critical', 0) + sev.get('high', 0)}</b>critical/high vulnerabilities</div>
 <div class=kpi><b>{s.get('vulnerabilities', 0)}</b>vulnerabilities in total</div></div>
+{_projects_section(rec)}
 <h2>SBOM files analysed</h2><table><colgroup><col style="width:45%"><col style="width:20%"><col style="width:10%"><col></colgroup>
 <tr><th>File</th><th>Format</th><th>Components</th><th>Problem</th></tr>{files}</table>
 <h2>Licence findings</h2><p class=muted>Each component's licence is checked against the SPDX licence policy. Licences missing from the
@@ -382,18 +407,95 @@ SBOM were looked up in the package registry where possible. This is triage guida
 def to_csv(rec: dict) -> str:
     q = lambda v: '"' + str("" if v is None else v).replace('"', '""') + '"'  # noqa: E731
     lines = [",".join(["type", "package", "version", "licence", "decision", "category", "severity", "advisory",
-                       "fixed_version", "reason", "obligations", "action", "sbom_files"])]
+                       "fixed_version", "reason", "obligations", "action", "sbom_files", "projects"])]
     for r in rec.get("licences") or []:
         lines.append(",".join(q(x) for x in ["licence", r.get("package"), r.get("version"), r.get("expression"),
                                              r.get("decision"), r.get("category"), "", "", "", r.get("reason"),
-                                             r.get("obligations"), r.get("action"), "; ".join(r.get("sources") or [])]))
+                                             r.get("obligations"), r.get("action"), "; ".join(r.get("sources") or []),
+                                             "; ".join(r.get("projects") or [])]))
     from . import mitigation
     for v in rec.get("vulnerabilities") or []:
         lines.append(",".join(q(x) for x in ["vulnerability", v.get("package"), v.get("version"), "", "", "",
                                              v.get("severity"), v.get("cve") or v.get("advisory"), v.get("fixed_version"),
-                                             v.get("title"), "", mitigation.as_text(v), ""]))
+                                             v.get("title"), "", mitigation.as_text(v), "",
+                                             "; ".join(v.get("projects") or [])]))
     for v in rec.get("end_of_life") or []:
         lines.append(",".join(q(x) for x in ["end-of-life", v.get("package"), v.get("version"), "", "", "",
                                              v.get("severity"), v.get("rule_id"), v.get("fixed_version"),
-                                             v.get("title"), "", mitigation.as_text(v), ""]))
+                                             v.get("title"), "", mitigation.as_text(v), "",
+                                             "; ".join(v.get("projects") or [])]))
     return "\r\n".join(lines)
+
+
+def combine(records: list[dict], title: str = "") -> dict:
+    """One record for several SBOM projects: each component, licence decision, vulnerability and end-of-life entry
+    once, with the projects it appears in, plus a per-project summary. Renders with render_html / to_csv."""
+    names = [r.get("name") or "?" for r in records]
+    lic, vul, life, files, comps = {}, {}, {}, [], {}
+    for r in records:
+        pn = r.get("name") or "?"
+        files += [{**f, "file": f"{pn} / {f.get('file')}"} for f in r.get("files") or []]
+        for x in r.get("licences") or []:
+            k = (x.get("component") or x.get("package"), x.get("version"))
+            e = lic.setdefault(k, {**x, "projects": []})
+            if pn not in e["projects"]:
+                e["projects"].append(pn)
+        for x in r.get("vulnerabilities") or []:
+            k = (x.get("package"), x.get("version"), x.get("cve") or x.get("advisory") or x.get("title"))
+            e = vul.setdefault(k, {**x, "projects": []})
+            if pn not in e["projects"]:
+                e["projects"].append(pn)
+        for x in r.get("end_of_life") or []:
+            k = (x.get("package"), x.get("version"), x.get("rule_id"))
+            e = life.setdefault(k, {**x, "projects": []})
+            if pn not in e["projects"]:
+                e["projects"].append(pn)
+        for c in (r.get("sbom") or {}).get("components") or []:
+            comps.setdefault(c.get("purl") or (c.get("name"), c.get("version")), c)
+    lic_rows, vulns, eol_rows = list(lic.values()), list(vul.values()), list(life.values())
+    sev, counts, by_cat = {}, {k: 0 for k in ("allow", "review", "deny")}, {}
+    for v in vulns:
+        sev[v.get("severity", "medium")] = sev.get(v.get("severity", "medium"), 0) + 1
+    for x in lic_rows:
+        counts[x.get("decision")] = counts.get(x.get("decision"), 0) + 1
+        by_cat[x.get("category") or "unknown"] = by_cat.get(x.get("category") or "unknown", 0) + 1
+    per_project = []
+    for r in records:
+        s = r.get("summary") or {}
+        per_project.append({"name": r.get("name"), "files": len(r.get("files") or []), "components": r.get("components", 0),
+                            "licence_decisions": s.get("licence_decisions") or {},
+                            "vulnerability_severity": s.get("vulnerability_severity") or {},
+                            "end_of_life": s.get("end_of_life", 0), "uploaded_at": r.get("uploaded_at")})
+    intel_sources = sorted({x for r in records for x in (r.get("intelligence") or {}).get("sources") or []})
+    eco = sorted({e for r in records for e in (r.get("summary") or {}).get("ecosystems") or []})
+    name = title or f"{len(records)} projects: " + ", ".join(names)[:160]
+    base = records[0].get("sbom") or {} if records else {}
+    return {
+        "name": name, "combined": True, "projects": per_project, "files": files, "components": len(lic_rows),
+        "summary": {"licence_decisions": counts, "licence_categories": by_cat, "vulnerabilities": len(vulns),
+                    "vulnerability_severity": sev, "end_of_life": len(eol_rows), "ecosystems": eco},
+        "licences": lic_rows, "vulnerabilities": vulns, "end_of_life": eol_rows,
+        "intelligence": {"sources": intel_sources, "errors": []},
+        "sbom": {**{k: v for k, v in base.items() if k != "components"}, "components": list(comps.values()),
+                 "metadata": {**(base.get("metadata") or {}), "component": {"type": "application", "name": name}}},
+    }
+
+
+def _projects_section(rec) -> str:
+    if not rec.get("combined"):
+        return ""
+    rows = "".join(
+        f"<tr><td>{_e(p['name'])}</td><td>{p['files']}</td><td>{p['components']}</td>"
+        f"<td>{(p['licence_decisions'] or {}).get('deny', 0)} / {(p['licence_decisions'] or {}).get('review', 0)} / "
+        f"{(p['licence_decisions'] or {}).get('allow', 0)}</td>"
+        f"<td>{(p['vulnerability_severity'] or {}).get('critical', 0)} / {(p['vulnerability_severity'] or {}).get('high', 0)} / "
+        f"{(p['vulnerability_severity'] or {}).get('medium', 0)} / {(p['vulnerability_severity'] or {}).get('low', 0)}</td>"
+        f"<td>{p['end_of_life']}</td></tr>" for p in rec.get("projects") or [])
+    return ("<h2>Projects in this report</h2><p class=muted>Components that appear in several projects are listed once "
+            "below, with the projects that use them.</p><table><tr><th>Project</th><th>Files</th><th>Components</th>"
+            "<th>Licences deny / review / allow</th><th>Vulnerabilities critical / high / medium / low</th>"
+            f"<th>End of life</th></tr>{rows}</table>")
+
+
+def _in_projects(r) -> str:
+    return f"<div class=muted>in {_e(', '.join(r['projects']))}</div>" if r.get("projects") else ""
