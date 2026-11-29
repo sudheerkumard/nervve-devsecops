@@ -30,5 +30,9 @@ jobs:
           print(n)
           assert sum(n.values()) > 20000, "licence database is unexpectedly small"
           PY
+      - name: Print the file (base64, for environments that cannot download artifacts)
+        run: |
+          sha256sum out/licences.json.gz
+          echo "-----BEGIN LICENCES-----"; base64 -w 120 out/licences.json.gz; echo "-----END LICENCES-----"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with: { name: licences, path: out/licences.json.gz, retention-days: 30 }
