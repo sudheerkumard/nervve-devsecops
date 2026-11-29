@@ -9,6 +9,7 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 ## [1.10.0] - 2026-11-29
 
 ### Added
+- The organisation details and the product credit moved from the bottom of the sidebar to a page footer.
 - **Delete repositories with their whole history** from the repository table, including repositories whose scan
   source was already removed or that were scanned from CI (`POST /api/v1/repos/purge`; typing DELETE confirms).
 - **Charts in the executive report**: posture ring, open-risk trend, findings by severity and by engine, and

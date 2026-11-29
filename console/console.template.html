@@ -144,7 +144,13 @@ header.top .sub{color:var(--tx3);font-size:12.5px}
 .org-edit{margin-left:6px;padding:2px 7px;line-height:1.2}.rep-menu{display:inline-flex;gap:6px;margin-left:10px}.btn.danger{color:#b42318;border-color:#f3b4ae}.btn.danger:not(:disabled):hover{background:#b42318;border-color:#b42318;color:#fff}.btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.pri:hover{background:var(--acc2)}
 .btn.sm{padding:4px 9px;font-size:12px}
-.wrap{padding:22px 26px 60px;max-width:1500px}
+.wrap{padding:22px 26px 28px;max-width:1500px}
+.app-foot{display:flex;justify-content:space-between;align-items:center;gap:10px 24px;flex-wrap:wrap;margin:0 26px 18px;padding:14px 0 0;
+  border-top:1px solid var(--line);font-size:12px;color:var(--tx3);line-height:1.6;max-width:1448px}
+.app-foot b{color:var(--tx2);font-weight:600}.app-foot a{color:var(--tx2)}.app-foot a:hover{color:var(--acc)}
+.af-credit{text-align:right}
+@media(max-width:760px){.app-foot{margin:0 12px 70px;flex-direction:column;align-items:flex-start}.af-credit{text-align:left}}
+
 .grid{display:grid;gap:14px}
 .g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:1fr 1fr}.g6{grid-template-columns:repeat(6,1fr)}
 .g21{grid-template-columns:2fr 1fr}.g12{grid-template-columns:1fr 2fr}
@@ -343,8 +349,6 @@ svg text{fill:var(--tx3);font-size:10.5px;font-family:inherit}
 </g></svg><div><b>RAT Flea DevSec</b><small>RAT Flea Cyber</small></div>
   </div>
   <nav id="nav"></nav>
-  <div class="tenant" id="tenantBox"></div>
-  <div id="sideFoot" style="padding:0 18px 16px;font-size:11px;color:var(--side-tx3);line-height:1.5"></div>
 </aside>
 <main id="main">
   <div class="banner" id="modeBanner"></div>
@@ -359,6 +363,7 @@ svg text{fill:var(--tx3);font-size:10.5px;font-family:inherit}
     <button class="btn pri" onclick="openProductDemo()">▶ Product demo</button>
   </header>
   <div class="wrap" id="view"></div>
+  <footer class="app-foot"><div class="af-org" id="tenantBox"></div><div class="af-credit" id="sideFoot"></div></footer>
 </main>
 </div>
 <div class="scrim" id="scrim" onclick="closeAll()"></div>
@@ -2300,11 +2305,11 @@ function applyCustomer() {
     $("#cobrand").innerHTML = `<span class="lg">${esc(oi)}</span><div>Organisation<br><b>${esc(org)}</b></div>`
       + (can("settings:manage") ? '<button class="btn sm org-edit" id="orgEdit" title="Rename organisation" aria-label="Rename organisation">✎</button>' : "");
     if ($("#orgEdit")) $("#orgEdit").onclick = renameOrg;
-    $("#tenantBox").innerHTML = `<b>${esc(org)}</b>${esc(t.plan_detail.name)} plan${t.region ? " · " + esc(t.region) : ""}<br>Single sign-on · MFA enforced`;
+    $("#tenantBox").innerHTML = `<b>${esc(org)}</b> · ${esc(t.plan_detail.name)} plan${t.region ? " · " + esc(t.region) : ""} · Single sign-on · MFA enforced`;
     $("#modeBanner").textContent = `RAT Flea DevSec · ${org} · signed in as ${USER.email || USER.subject}`;
   } else {
     $("#cobrand").innerHTML = `<span class="lg">${esc(ini)}</span><div>Prepared for<br><b>${esc(CUST.customer)}</b></div>`;
-    $("#tenantBox").innerHTML = `<b>${esc(CUST.customer)}</b>${esc(t.plan_detail.name)} plan · demo tenant<br>${esc(CUST.industry)}<br>${esc(t.region)} · SSO ${esc(t.sso)}`;
+    $("#tenantBox").innerHTML = `<b>${esc(CUST.customer)}</b> · ${esc(t.plan_detail.name)} plan · demo tenant · ${esc(CUST.industry)} · ${esc(t.region)} · SSO ${esc(t.sso)}`;
     $("#modeBanner").textContent = (MODE === "live" ? "Connected to RAT Flea DevSec API — all actions are live." : "Interactive demo environment with representative sample data.") + ` Prepared for ${CUST.customer}. ${CFG.confidentialityNotice}`;
   }
   const lic = (t && t.license) || {state: "demo"};
@@ -2316,7 +2321,7 @@ function applyCustomer() {
     $("#modeBanner").after(el);
   }
   const repo = (CFG.contact && CFG.contact.web) || "https://github.com/sudheerkumard/nervve-devsecops";
-  $("#sideFoot").innerHTML = `<b>RAT Flea DevSec</b><br>Product designed and developed by ${esc(CFG.author || "Sudheer Kumar")}<br>`
+  $("#sideFoot").innerHTML = `<b>RAT Flea DevSec</b> · Product designed and developed by ${esc(CFG.author || "Sudheer Kumar")} · `
     + `<a href="${esc(repo)}" target="_blank" rel="noopener">${esc(repo.replace(/^https?:\/\//, ""))}</a><br>© ${new Date().getFullYear()} ${esc(CFG.author || "Sudheer Kumar")} · Open source (AGPL-3.0) · <a href="#" id="legalLnk">Licence</a>`;
   $("#legalLnk").onclick = e => { e.preventDefault(); modal("Licence and copyright", `<p><b>RAT Flea DevSec Product designed and developed by ${esc(CFG.author || "Sudheer Kumar")}.</b><br>Copyright © 2026 ${esc(CFG.author || "Sudheer Kumar")}.</p>
     <p class="small">The RAT Flea DevSec Community edition is free and open-source software, licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). You may use, study, modify and share it under that licence.</p>
