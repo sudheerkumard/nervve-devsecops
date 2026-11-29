@@ -281,6 +281,8 @@ class DemoStore:
         return n
 
     def add_scan(self, repo, branch, commit, findings, sbom, decision, actor, scanned_engines=None, stats=None, refresh=(), reconcile_engines=None):
+        from . import triage_memory
+        triage_memory.prepare(self, findings)
         known = {f["fingerprint"]: f for f in self.db["findings"]}
         new = [f for f in findings if f["fingerprint"] not in known]
         for f in findings:      # refresh live fields (evidence, event counts, attack-path steps) of findings already stored
@@ -336,6 +338,24 @@ class DemoStore:
             item["project"] = project
         self.audit_event("policy.repository_project.mapped", actor, {"repository": repo, "project": project})
         return {"repo": repo, "project": project}
+
+    def triage_memories(self):
+        return [dict(m) for m in self.db.setdefault("triage_memories", [])]
+
+    def save_triage_memory(self, item, actor, event):
+        ms = self.db.setdefault("triage_memories", [])
+        ms[:] = [m for m in ms if m["id"] != item["id"]]
+        ms.insert(0, dict(item))
+        self.audit_event(event, actor, f"triage memory {item['id']} ({item.get('status')}): {item.get('summary', '')}"[:500])
+        return item
+
+    def delete_triage_memory(self, mid, actor):
+        ms = self.db.setdefault("triage_memories", [])
+        n = len(ms)
+        ms[:] = [m for m in ms if m["id"] != mid]
+        if len(ms) < n:
+            self.audit_event("triage.memory.deleted", actor, mid)
+        return len(ms) < n
 
     def policy_exceptions(self):
         return list(self.db.setdefault("policy_exceptions", []))
@@ -857,6 +877,8 @@ class PgStore:
         """Store a scan. Within this repository and the engines that ran, open findings that are no longer reported
         become `fixed`. A fixed finding that is observed again is reopened even with partial coverage. Suppressed / risk-accepted /
         false-positive decisions stay attached to the fingerprint across scans."""
+        from . import triage_memory
+        triage_memory.prepare(self, findings)
         sid = "scan-" + uuid.uuid4().hex[:10]
         seen = {f["fingerprint"] for f in findings}
         engines = set(scanned_engines) if scanned_engines is not None else {f["engine"] for f in findings}
@@ -923,6 +945,36 @@ class PgStore:
             audit_log.append(s, self.tid, actor, "policy.repository_project.mapped",
                 {"repository": repo, "project": project})
         return {"repo": repo, "project": project}
+
+    def triage_memories(self):
+        from .db.models import TriageMemory
+        with self._tx() as s:
+            return [{**(r.data or {}), "id": r.id, "status": r.status, "created_at": r.created_at.isoformat(),
+                     "updated_at": r.updated_at.isoformat()}
+                    for r in s.scalars(select(TriageMemory).order_by(TriageMemory.created_at.desc()))]
+
+    def save_triage_memory(self, item, actor, event):
+        from .db.models import TriageMemory
+        data = {k: v for k, v in item.items() if k not in ("id", "status", "created_at", "updated_at")}
+        with self._tx() as s:
+            r = s.get(TriageMemory, item["id"])
+            if r is None:
+                s.add(TriageMemory(id=item["id"], tenant_id=self.tid, status=item.get("status", "suggested"),
+                                   data=json.loads(json.dumps(data, default=str))))
+            else:
+                r.status, r.data, r.updated_at = item.get("status", r.status), json.loads(json.dumps(data, default=str)), datetime.now(timezone.utc)
+            audit_log.append(s, self.tid, actor, event, {"memory": item["id"], "status": item.get("status"),
+                                                         "text": str(item.get("summary", ""))[:500]})
+        return item
+
+    def delete_triage_memory(self, mid, actor):
+        from sqlalchemy import delete
+        from .db.models import TriageMemory
+        with self._tx() as s:
+            n = s.execute(delete(TriageMemory).where(TriageMemory.id == mid)).rowcount
+            if n:
+                audit_log.append(s, self.tid, actor, "triage.memory.deleted", {"memory": mid})
+            return n > 0
 
     def policy_exceptions(self):
         from .db.models import PolicyException

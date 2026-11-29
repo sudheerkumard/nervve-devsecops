@@ -105,6 +105,12 @@ def print_report(res, decision):
     for eng, sev in sorted(by.items()):
         parts = "  ".join(f"{C[s]}{s[:4]}:{n}{C['end']}" for s, n in sorted(sev.items(), key=lambda x: -"info low medium high critical".split().index(x[0])))
         print(f"  {eng:<10} {parts}")
+    ver = res.get("verification") or {}
+    if any(ver.values()):
+        print("  Verification: " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in ver.items() if v))
+    reach = res.get("reachability") or {}
+    if reach:
+        print("  Reachability: " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in sorted(reach.items())))
     print("─" * 78)
     for f in fs[:12]:
         loc = f"{f.get('file', '')}:{f.get('line') or ''}".rstrip(":")
@@ -147,6 +153,11 @@ def cmd_scan(a):
         return 2
     res = orchestrator.scan(a.path, repo=a.repo or os.path.basename(os.path.abspath(a.path)), engines=engines,
                             use_external=not a.builtin_only)
+    if a.ai_verify:
+        from . import ai_verify
+        r = ai_verify.run(res["findings"], a.path, limit=a.ai_verify)
+        res["ai_review"] = r
+        print(f"  AI review: {r['reviewed']} uncertain finding(s) reviewed" + (f" with {r['provider']} · {r.get('model')}" if r["reviewed"] else f" — {r.get('skipped', 'no answer from the model')}"))
     pol = policy.load(a.policy)
     decision = policy.evaluate(res["findings"], pol)
     print_report(res, decision)
@@ -494,6 +505,8 @@ def main():
     s.add_argument("--report", help="write a self-contained HTML assessment report for a repository")
     s.add_argument("--fail-on", choices=["block", "warn", "never"], default="block")
     s.add_argument("--builtin-only", action="store_true", help="skip third-party scanners even if installed")
+    s.add_argument("--ai-verify", type=int, nargs="?", const=25, default=0, metavar="N",
+                   help="have the configured model (MYELIN_AI_PROVIDER) review up to N uncertain findings with their code")
     d = sub.add_parser("dast", help="test a running web API (read-only by default)")
     d.add_argument("--target", required=True, help="base URL of the API, e.g. https://api.example.com")
     d.add_argument("--openapi", help="OpenAPI/Swagger spec (file or URL) — enables per-operation authentication checks")

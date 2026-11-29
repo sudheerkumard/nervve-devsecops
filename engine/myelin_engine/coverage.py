@@ -181,7 +181,7 @@ def build(inv: dict, engines: list[str], tools_used: list[str], findings: list[d
                                                and (t != "trivy" or "sca" in run_info.get(t, {}).get("domains", ["sca"]))]
     cov["sca"] = {"applicable": has_deps, "assessed": "sca" in engines and has_deps,
                   "examined": f"{components} components inventoried from {len(inv.get('manifests') or [])} manifest/lock files" if has_deps else "",
-                  "depth": "Known vulnerabilities (CVE/GHSA/OSV) with available CVSS, EPSS, CISA KEV and import reachability",
+                  "depth": "Known vulnerabilities (CVE/GHSA/OSV) with available CVSS, EPSS, CISA KEV and function-level reachability",
                   "tools": tools_for(sca_tools), "errors": intel.get("errors") or [],
                   "limitations": ["Coverage is limited to discovered dependencies and available advisory sources."]}
     cov["license"] = {"applicable": components > 0, "assessed": "license" in engines and components > 0,

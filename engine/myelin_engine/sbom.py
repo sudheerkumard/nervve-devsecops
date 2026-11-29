@@ -200,6 +200,11 @@ def _reach(pkg, hint):
     return None if pkg in unknown else (pkg in hit)
 
 
+def _vf(sym):
+    """Vulnerable functions published for an advisory (None when the advisory names none)."""
+    return sym if sym and (sym.get("structured") or sym.get("advisory")) else None
+
+
 def _dep_type(c):
     return {"required": "direct", "optional": "dev", "dev": "dev", "transitive": "transitive", "embedded": "embedded"}.get(c.get("scope"), "direct")
 
@@ -222,6 +227,10 @@ def match_advisories(comps: list[dict], repo: str = "local", reachable_hint: set
                 prior[field] = sorted({*(prior.get(field) or []), *(v.get(field) or [])})
             if not prior.get("fixed") and v.get("fixed"):
                 prior["fixed"] = v["fixed"]
+            if v.get("symbols"):
+                ps = prior.setdefault("symbols", {"structured": [], "advisory": []})
+                for k in ("structured", "advisory"):
+                    ps[k] = sorted({*(ps.get(k) or []), *(v["symbols"].get(k) or [])})
             if prior.get("cvss") is None and v.get("cvss") is not None:
                 prior.update(cvss=v["cvss"], severity=v["severity"], severity_known=True)
             continue
@@ -245,7 +254,7 @@ def match_advisories(comps: list[dict], repo: str = "local", reachable_hint: set
             "fixed_version": v["fixed"], "file": c["file"], "repo": repo, "ecosystem": c["ecosystem"], "purl": c["purl"],
             "reachable": _reach(c.get("via") or c["name"], reachable_hint), "exposure": "internet",
             "dependency_type": _dep_type(c), "introduced_by": c.get("via"), "autofix": bool(v["fixed"]) and not c.get("detection"),
-            "detection": c.get("detection"), "scope": c.get("scope"),
+            "detection": c.get("detection"), "scope": c.get("scope"), "vulnerable_functions": _vf(v.get("symbols")),
             "evidence": f"{c['name']} {c['version']}{via} · advisory {v['id']}" + ("" if v["severity_known"] else " · severity not published; severity unknown"),
             "remediation": (f"Upgrade {c['name']} to {v['fixed']} or later" + (f" (it comes in through {c['via']}: upgrade {c['via']} to a release that allows it)" if c.get("via") else "") + ".")
             if v["fixed"] else f"No fixed release published for {c['name']}; assess exposure, apply the advisory's workaround or replace the component.",

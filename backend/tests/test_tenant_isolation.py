@@ -248,3 +248,22 @@ def test_tenant_rename_is_limited_to_the_own_tenant(env):
         with tenant_tx(env["urls"]["app"], env["a"]) as s:
             s.execute(update(Tenant).values(plan="enterprise"))
     a.rename_tenant("Acme Bank")
+
+
+def test_triage_memories_in_postgres_are_tenant_isolated(env):
+    from app.store import PgStore
+    from app import triage_memory as TM
+    a = PgStore(env["urls"]["app"], env["a"])
+    b = PgStore(env["urls"]["app"], env["b"])
+    item = {"id": "MEM-pgtest01", "status": "suggested", "match": {"rule_id": "NM-X", "engine": "sast", "path_prefix": "t/"},
+            "reason": "fixtures", "summary": "NM-X under t/", "learned_from": ["NM-a1"], "decisions": 2, "mode": "auto"}
+    a.save_triage_memory(item, "t", "triage.memory.suggested")
+    assert [m["id"] for m in a.triage_memories()] == ["MEM-pgtest01"] and b.triage_memories() == []
+    a.save_triage_memory({**item, "status": "active"}, "t", "triage.memory.approved")
+    m = a.triage_memories()[0]
+    assert m["status"] == "active" and m["match"]["path_prefix"] == "t/"
+    fs = [{"engine": "sast", "rule_id": "NM-X", "file": "t/a.py", "severity": "high"},
+          {"engine": "sast", "rule_id": "NM-X", "file": "src/a.py", "severity": "high"}]
+    assert TM.prepare(a, fs) == 1 and fs[0]["status"] == "suppressed" and "status" not in fs[1]
+    assert a.triage_memories()[0]["applied"] == 1
+    assert b.delete_triage_memory("MEM-pgtest01", "t") is False and a.delete_triage_memory("MEM-pgtest01", "t") is True

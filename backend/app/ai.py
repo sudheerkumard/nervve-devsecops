@@ -11,7 +11,7 @@ large-language-model provider that the tenant configures:
   briefing(summary)      executive narrative of the security posture
 
 Provider (environment):
-  MYELIN_AI_PROVIDER     none (default) | anthropic | openai | azure_openai
+  MYELIN_AI_PROVIDER     none (default) | anthropic | openai | azure_openai | local (OpenAI-compatible server in your network)
   MYELIN_AI_MODEL        model / deployment name
   MYELIN_AI_ENDPOINT     base URL for azure_openai or an OpenAI-compatible gateway (e.g. a private model server)
   MYELIN_AI_KEY_REF      secret reference for the API key (env://NAME, vault://…), resolved by app.secrets
@@ -37,14 +37,15 @@ _TOKEN = re.compile(r"(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9
 
 def provider() -> dict:
     p = (os.environ.get("MYELIN_AI_PROVIDER") or "none").lower()
-    return {"provider": p if p in ("anthropic", "openai", "azure_openai") else "none",
+    return {"provider": p if p in ("anthropic", "openai", "azure_openai", "local") else "none",
             "model": os.environ.get("MYELIN_AI_MODEL") or {"anthropic": "claude-sonnet-5-5", "openai": "gpt-4.1"}.get(p, ""),
             "endpoint": os.environ.get("MYELIN_AI_ENDPOINT") or "", "send_code": os.environ.get("MYELIN_AI_SEND_CODE", "false").lower() == "true"}
 
 
 def status() -> dict:
     p = provider()
-    return {**p, "configured": p["provider"] != "none" and bool(os.environ.get("MYELIN_AI_KEY_REF")),
+    return {**p, "configured": p["provider"] != "none" and (bool(os.environ.get("MYELIN_AI_KEY_REF")) or (p["provider"] == "local" and bool(p["endpoint"]))),
+            "auto_verify": auto_verify_limit(),
             "built_in": True,
             "data_handling": ["Secret values are never sent to a model.", "Tokens and long random strings are redacted from every field.",
                               "Code evidence is sent only when MYELIN_AI_SEND_CODE=true, and only the matched line.",
@@ -74,10 +75,10 @@ def _llm(system: str, user: str, max_tokens: int = 900) -> str | None:
     """One model call. Returns None when no provider is configured or the call fails (callers fall back)."""
     p = provider()
     ref = os.environ.get("MYELIN_AI_KEY_REF")
-    if p["provider"] == "none" or not ref:
+    if p["provider"] == "none" or (not ref and p["provider"] != "local") or (p["provider"] == "local" and not p["endpoint"]):
         return None
     try:
-        key = sm.resolve(ref)
+        key = sm.resolve(ref) if ref else ""
     except Exception:  # noqa: BLE001
         return None
     try:
@@ -93,8 +94,9 @@ def _llm(system: str, user: str, max_tokens: int = 900) -> str | None:
                 url = f"{p['endpoint'].rstrip('/')}/openai/deployments/{p['model']}/chat/completions?api-version=2024-10-21"
                 hdr = {"api-key": key}
             else:
-                url = (p["endpoint"] or "https://api.openai.com").rstrip("/") + "/v1/chat/completions"
-                hdr = {"Authorization": f"Bearer {key}"}
+                base = (p["endpoint"] or "https://api.openai.com").rstrip("/")
+                url = base + ("/chat/completions" if base.endswith("/v1") else "/v1/chat/completions")
+                hdr = {"Authorization": f"Bearer {key}"} if key else {}
             r = h.post(url, headers=hdr, json={"model": p["model"], "max_tokens": max_tokens,
                                                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]})
             r.raise_for_status()
@@ -274,6 +276,31 @@ def triage(f: dict) -> dict:
     if llm and llm.get("verdict") in ("likely_true_positive", "likely_false_positive", "needs_review"):
         out.update(model_verdict=llm["verdict"], model_reason=str(llm.get("reason") or "")[:500], source="built-in + llm",
                    model=f"{provider()['provider']} · {provider()['model']}")
+    return out
+
+
+def auto_verify_limit() -> int:
+    """MYELIN_AI_AUTOVERIFY: how many uncertain findings of each scan the model reviews automatically (0 = off)."""
+    try:
+        return max(0, min(200, int(os.environ.get("MYELIN_AI_AUTOVERIFY", "0"))))
+    except ValueError:
+        return 0
+
+
+def verify(f: dict) -> dict:
+    """Model review of one finding: verdict, confidence, reasoning and an exploit scenario, beside the built-in
+    verification. Returns the built-in result alone when no model is configured. Never changes the finding's status."""
+    from myelin_engine import ai_verify, verify as builtin
+    v = f.get("verification") or builtin.assess(f)
+    out = {"finding": f.get("id"), "built_in": v, "source": "built-in", "review": None,
+           "note": "A suggestion only: nothing is changed until a person records the decision."}
+    g = dict(f, verification=v)
+    if not provider()["send_code"]:
+        g.pop("evidence", None)
+    text = _llm(ai_verify.SYSTEM, ai_verify.prompt(redact(g)), max_tokens=700)
+    rv = ai_verify.parse(text)
+    if rv:
+        out.update(review={**rv, "model": f"{provider()['provider']} · {provider()['model']}"}, source="built-in + model")
     return out
 
 

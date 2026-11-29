@@ -19,6 +19,21 @@ RAT Flea DevSec Product designed and developed by Sudheer Kumar · <https://gith
 | NM-SUP-008 | No dependency cooldown: npm `min-release-age`, pnpm `minimumReleaseAge`, Yarn `npmMinimalAgeGate` | low |
 | NM-SUP-009 | The project's own lifecycle script downloads or runs remote code | high |
 | NM-SUP-010 | Worm / exfiltration indicator: known workflow names and endpoints, discussion-triggered backdoors on self-hosted runners, secret dumps sent over the network | critical |
+| NM-SUP-011 | The resolved version was published less than 72 hours ago (`MYELIN_MIN_RELEASE_AGE_HOURS`), inside the window when most malicious releases are still live. Online | medium / high with install scripts |
+| NM-SUP-012 | Install-time behaviour typical of malware, scored 0–10. Indicators: network calls, downloading and running code, obfuscated or encoded payloads, reading every environment variable or credential files, self-deletion after running, per-platform payloads, paste / webhook / raw-IP hosts, persistence. Read from installed copies in the scanned tree (offline) and, online, from the published archive of new releases | medium (4–5) / high (6–7) / critical (8+) |
+| NM-SUP-013 | A brand-new package (created less than 30 days ago, `MYELIN_NEW_PACKAGE_DAYS`) that runs install scripts, often pulled in transitively. This is the pre-staged dropper pattern | high / critical with malicious behaviour |
+
+### Before an advisory exists
+
+Advisory feeds describe a malicious release hours or days after it is published, but the damage is done by installs inside that window. NM-SUP-011, 012 and 013 look at the release itself and need no advisory:
+
+- **release age**: how long ago the resolved version was published;
+- **package age**: how long ago the package itself was created;
+- **behaviour**: what the package code does when it is installed.
+
+In the 2026 axios compromise, for example, a dependency created about 18 hours earlier ran a `postinstall` dropper. That dropper fetched a per-platform payload and then replaced its own `package.json`. Those signals raise NM-SUP-013 and NM-SUP-012 (critical) as soon as the release is resolved, with no advisory. The bundled indicator pack now also names those releases (NM-SUP-001).
+
+Archives are read in memory and are never extracted to disk or executed. Native-build packages that download binaries by design (for example `sharp`, `esbuild`, `puppeteer`) need a higher score before they are reported.
 
 ## CI hardening against token theft (`cicd`, NM-CICD-013…021)
 

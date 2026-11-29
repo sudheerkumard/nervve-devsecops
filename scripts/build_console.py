@@ -35,7 +35,7 @@ for _r in snap["api"]["/api/v1/pqc"]["repos"][:12]:
 keep = ("id","engine","rule_id","cve","title","severity","priority","mrs","sla_days","cvss","epss","kev","reachable","exposure","validated",
         "package","version","fixed_version","dependency_type","file","line","repo","business_unit","status","age_days","first_seen","assignee",
         "cwe","owasp_cicd","owasp_llm","owasp_agentic","remediation","evidence","autofix","license","ssvc","malicious","lookalike_of","code_url","validation","high_confidence",
-        "category","cis","resource","source","path","linked_repos","provider","account","namespace","workload","image","tactics","techniques","event_count","last_event","principal")
+        "category","cis","resource","source","path","linked_repos","verification","confidence","reachability","vulnerable_functions","memory","suspicion_score","indicators","provider","account","namespace","workload","image","tactics","techniques","event_count","last_event","principal")
 from myelin_engine import frameworks as _FW
 slim = lambda f: {**{k: f[k] for k in keep if f.get(k) is not None}, "frameworks": _FW.short(f)}
 items, off = [], 0

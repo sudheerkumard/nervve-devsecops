@@ -587,6 +587,16 @@ def set_status(fid: str, body: StatusIn, c: Ctx = Depends(ctx("findings:triage")
     f = c.store.set_status(fid, body.status, c.p.actor, body.reason, expires)
     if not f:
         raise HTTPException(404, "finding not found")
+    if body.status == "suppressed":
+        from . import triage_memory
+        try:
+            mem = triage_memory.learn(c.store, c.store.get_finding(fid) or f, body.reason or "", c.p.actor)
+        except Exception:  # noqa: BLE001 - learning never blocks a triage decision
+            logging.getLogger("myelin.triage").exception("triage memory learning failed")
+            mem = None
+        if mem:
+            return {**f, "memory_suggestion": {"id": mem["id"], "status": mem["status"], "summary": mem.get("summary"),
+                                               "decisions": mem.get("decisions")}}
     return f
 
 
@@ -692,6 +702,107 @@ def ai_triage(fid: str, c: Ctx = Depends(ctx("findings:read"))):
     r = ai.triage(_get(c, fid))
     c.store.audit_event("ai.triage", c.p.actor, {"finding": fid, "verdict": r["verdict"], "source": r["source"]})
     return r
+
+
+class VerifyBatchIn(BaseModel):
+    ids: list[str] | None = Field(default=None, max_length=200)
+    repo: str | None = Field(default=None, max_length=300)
+    limit: int = Field(default=25, ge=1, le=200)
+
+
+def _store_review(c: Ctx, fid: str, r: dict) -> None:
+    if r.get("review"):
+        c.store.set_assessment(fid, {"ai_review": r["review"]}, c.p.actor)
+
+
+@app.post("/api/v1/ai/verify/{fid}", dependencies=[Depends(feature("ai_remediation"))])
+def ai_verify_one(fid: str, c: Ctx = Depends(ctx("findings:triage"))):
+    """Model review of one finding beside its built-in verification. Records the review; never changes the status."""
+    from . import ai
+    r = ai.verify(_get(c, fid))
+    _store_review(c, fid, r)
+    c.store.audit_event("ai.verify", c.p.actor, {"finding": fid, "source": r["source"],
+                                                  "verdict": (r.get("review") or {}).get("verdict")})
+    return r
+
+
+@app.post("/api/v1/ai/verify", dependencies=[Depends(feature("ai_remediation"))])
+def ai_verify_batch(body: VerifyBatchIn, c: Ctx = Depends(ctx("findings:triage"))):
+    """Review the most uncertain open findings (or the ones listed) with the configured model."""
+    from myelin_engine import ai_verify as AV
+    from . import ai
+    if ai.provider()["provider"] == "none":
+        raise HTTPException(409, "No model is configured. Set MYELIN_AI_PROVIDER (anthropic, openai, azure_openai or local) "
+                                 "and MYELIN_AI_KEY_REF / MYELIN_AI_ENDPOINT.")
+    fs = [f for f in c.store.findings() if f.get("status") == "open" and (not body.repo or f.get("repo") == body.repo)]
+    pool = [f for f in fs if f["id"] in set(body.ids)] if body.ids else AV.candidates(fs, body.limit)
+    done = []
+    for f in pool[:body.limit]:
+        r = ai.verify(f)
+        _store_review(c, f["id"], r)
+        done.append({"id": f["id"], "title": f.get("title"), "built_in": r["built_in"]["verdict"],
+                     "model": (r.get("review") or {}).get("verdict"), "confidence": (r.get("review") or {}).get("confidence")})
+    c.store.audit_event("ai.verify.batch", c.p.actor, {"text": f"{len(done)} finding(s) reviewed by the model"})
+    return {"reviewed": sum(1 for d in done if d["model"]), "results": done}
+
+
+class MemoryIn(BaseModel):
+    finding_id: str = Field(min_length=1, max_length=80)
+    scope: Literal["rule", "rule_repo", "rule_path", "rule_package"] = "rule_path"
+    reason: str = Field(min_length=5, max_length=500)
+
+
+class MemoryReviewIn(BaseModel):
+    mode: Literal["auto", "suggest"] = "auto"
+    apply_existing: bool = True
+
+
+@app.get("/api/v1/triage/memories")
+def triage_memories(c: Ctx = Depends(ctx("findings:read"))):
+    from . import triage_memory as TM
+    ms = c.store.triage_memories()
+    return {"memories": [{**m, "preview": TM.preview(c.store, m.get("match") or {})} for m in ms],
+            "counts": {k: sum(m["status"] == k for m in ms) for k in ("suggested", "active", "disabled")}}
+
+
+@app.post("/api/v1/triage/memories")
+def create_triage_memory(body: MemoryIn, c: Ctx = Depends(ctx("findings:triage"))):
+    """Turn one triage decision into a memory (suggested until approved)."""
+    from . import triage_memory as TM
+    return TM.create(c.store, _get(c, body.finding_id), body.scope, body.reason, c.p.actor)
+
+
+def _memory(c: Ctx, mid: str) -> dict:
+    m = next((x for x in c.store.triage_memories() if x["id"] == mid), None)
+    if not m:
+        raise HTTPException(404, "memory not found")
+    return m
+
+
+@app.post("/api/v1/triage/memories/{mid}/approve")
+def approve_triage_memory(mid: str, body: MemoryReviewIn, c: Ctx = Depends(ctx("policies:write"))):
+    """Activate a memory. mode=auto suppresses matching new findings (never proven, KEV or critical ones); suggest only
+    shows its advice."""
+    from . import triage_memory as TM
+    m = _memory(c, mid)
+    m.update(status="active", mode=body.mode, approved_by=c.p.actor, approved_at=datetime.now(timezone.utc).isoformat())
+    c.store.save_triage_memory(m, c.p.actor, "triage.memory.approved")
+    n = TM.apply_existing(c.store, m, c.p.actor) if body.apply_existing and body.mode == "auto" else 0
+    return {**m, "applied_now": n}
+
+
+@app.post("/api/v1/triage/memories/{mid}/disable")
+def disable_triage_memory(mid: str, c: Ctx = Depends(ctx("policies:write"))):
+    m = _memory(c, mid)
+    m.update(status="disabled", disabled_by=c.p.actor, disabled_at=datetime.now(timezone.utc).isoformat())
+    return c.store.save_triage_memory(m, c.p.actor, "triage.memory.disabled")
+
+
+@app.delete("/api/v1/triage/memories/{mid}")
+def delete_triage_memory(mid: str, c: Ctx = Depends(ctx("policies:write"))):
+    if not c.store.delete_triage_memory(mid, c.p.actor):
+        raise HTTPException(404, "memory not found")
+    return {"deleted": mid}
 
 
 @app.post("/api/v1/ai/ask", dependencies=[Depends(feature("ai_remediation"))])
@@ -1692,6 +1803,8 @@ def upload_scan(body: ScanUpload, c: Ctx = Depends(ctx("scans:write"))):
         f["repo"] = body.repo
     errors = [enrich(dict(f)) for f in body.findings
               if f.get("engine") == "meta" and f.get("scanner_status") == "required_error"]
+    from . import triage_memory
+    triage_memory.prepare(c.store, fs)                  # verification + approved triage memories before the gate
     decision = pol.evaluate(fs + errors, _effective_policy(c.store, repo=body.repo))
     sid, new = c.store.add_scan(body.repo, body.branch, body.commit, fs, body.sbom, decision, c.p.actor, scanned_engines=body.engines,
                                   reconcile_engines=body.reconcile_engines,
@@ -2464,8 +2577,31 @@ def _console_url():
     return os.environ.get("MYELIN_PUBLIC_URL", "")
 
 
+def _auto_verify(store, delta):
+    """MYELIN_AI_AUTOVERIFY=N: the configured model reviews up to N new uncertain findings of the scan, in the background."""
+    from . import ai
+    n = ai.auto_verify_limit()
+    if not n or not delta or not delta.get("new") or ai.provider()["provider"] == "none":
+        return
+
+    def run():
+        from myelin_engine import ai_verify as AV
+        for f in AV.candidates([x for x in delta["new"] if x.get("status", "open") == "open"], n):
+            try:
+                stored = next((x for x in store.findings() if x.get("fingerprint") == f.get("fingerprint")), None)
+                if stored:
+                    r = ai.verify(stored)
+                    if r.get("review"):
+                        store.set_assessment(stored["id"], {"ai_review": r["review"]}, "ai-verify")
+            except Exception:  # noqa: BLE001 - a model outage never affects scanning
+                logging.getLogger("myelin.ai").exception("automatic AI verification failed")
+    threading.Thread(target=run, name="ai-autoverify", daemon=True).start()
+
+
 def after_scan(store, delta, tenant, actor="nerve-myelin"):
-    """Hook run after every stored scan: raise and update tickets. Never fails the scan."""
+    """Hook run after every stored scan: model review of new uncertain findings (when enabled), then tickets.
+    Never fails the scan."""
+    _auto_verify(store, delta)
     try:
         integrations = TICKETING.list(tenant)
         if not integrations or not delta:
@@ -3411,6 +3547,8 @@ def import_scanner_report(body: ScannerImportIn, c: Ctx = Depends(ctx("scans:wri
         f.setdefault("first_seen", now)
         f.setdefault("age_days", 0)
         f["repo"] = body.repo
+    from . import triage_memory
+    triage_memory.prepare(c.store, fs)
     decision = pol.evaluate(fs, _effective_policy(c.store, repo=body.repo))
     # an external report never closes findings from RAT Flea DevSec's own engines (or other tools) that it did not cover
     sid, new = c.store.add_scan(body.repo, body.branch, body.commit, fs, sbom, decision,

@@ -324,6 +324,8 @@ def build():
                               "stats": {"raw": (n_repo := sum(1 for f in findings if f["repo"] == name)) * R.randint(4, 8),
                                         "after_dedup": n_repo, "reported": n_repo}})
     findings.sort(key=lambda f: -f["mrs"])
+    from myelin_engine import verify
+    verify.annotate([f for f in findings if "verification" not in f])
     _demo_cra_records(findings)
     pipelines.sort(key=lambda p: p["started"], reverse=True)
     return {"tenant": {"id": "orion-fg", "name": "Orion Financial Group", "plan": "enterprise", "devs": 640, "region": "Azure Central India",

@@ -11,7 +11,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from . import config_checks, coverage, domains, eol, iac_cloud, licence_scan, platform_scan, precision, vulndb, remediation
+from . import config_checks, coverage, domains, eol, iac_cloud, licence_scan, platform_scan, precision, reachability, verify, vulndb, remediation
 from . import (ai_security, builtin_rules, cd_posture, cicd_posture, crypto_inventory, iac_checks, normalize, repo_posture, sbom,
                secrets, suppress, supply_chain)
 from .scoring import enrich
@@ -239,6 +239,9 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
         # reachability hint: packages imported in first-party code
         findings += sbom.match_advisories(comps, repo, reachable_hint=_imported_packages(path, comps),
                                            advisory_lookup=advisory_lookup if "sca" in engines else None)
+        reach_counts = reachability.apply(path, findings)            # function-level: is the vulnerable function called?
+    else:
+        reach_counts = {}
     licensing = None
     platform_notes = []
     if "sca" in engines:
@@ -271,6 +274,7 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
             seen.add(f["fingerprint"])
             uniq.append(f)
     uniq.sort(key=lambda f: -f["mrs"])
+    verify.annotate(uniq)                                    # confidence and verdict, with the checks behind them
     crypto = crypto_inventory.scan(path)
     posture = repo_posture.assess(path, uniq)
     bom = sbom.cyclonedx(comps, repo)
@@ -293,7 +297,7 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
             "components": len(comps), "ignored_by_path": ignored,
             "stats": {"raw": raw_count, "after_dedup": merged_count, "reported": sum(1 for f in uniq if f.get("engine") != "meta")},
             "sbom": attach_extensions(bom, posture, crypto), "findings": uniq, "posture": posture, "crypto": crypto, "licensing": licensing,
-            "intelligence": intel}
+            "intelligence": intel, "reachability": reach_counts, "verification": verify.summary(uniq)}
 
 
 def attach_extensions(bom: dict, posture: dict | None, crypto: list | None) -> dict:

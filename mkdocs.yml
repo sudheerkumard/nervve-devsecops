@@ -118,6 +118,7 @@ nav:
           - Ticketing: TICKETING.md
           - Scanner import & VEX: SCANNER-IMPORT-AND-VEX.md
           - VEX lifecycle: VEX-LIFECYCLE.md
+          - Verification, reachability & triage memory: VERIFICATION.md
           - AI features: AI-FEATURES.md
       - Governance & reporting:
           - Policy governance: POLICY-GOVERNANCE.md

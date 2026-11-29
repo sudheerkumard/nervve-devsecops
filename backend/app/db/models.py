@@ -142,6 +142,17 @@ class IntelligenceDocument(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     __table_args__ = (UniqueConstraint("tenant_id", "sha256"),)
 
+class TriageMemory(Base):
+    """A learned triage decision (rule + scope + reason), suggested from repeated decisions and applied once approved."""
+    __tablename__ = "triage_memories"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="suggested")
+    data: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 class AdvisoryRecord(Base):
     """Normalized advisory evidence keyed by tenant, source and advisory identifier."""
     __tablename__ = "advisory_records"
@@ -409,4 +420,4 @@ class RuntimeEvent(Base):
 
 
 TENANT_TABLES = ["users", "api_keys", "web_sessions", "repos", "scans", "findings", "connectors", "dast_targets", "evidence",
-                 "evidence_reviews", "provenance_manifests", "intelligence_documents", "advisory_records", "import_jobs", "policy_versions", "policy_approval_requests", "policy_exceptions", "policy_bindings", "cloud_accounts", "cloud_inventories", "runtime_events", "audit_log"]
+                 "evidence_reviews", "provenance_manifests", "intelligence_documents", "advisory_records", "import_jobs", "policy_versions", "policy_approval_requests", "policy_exceptions", "policy_bindings", "cloud_accounts", "cloud_inventories", "runtime_events", "triage_memories", "audit_log"]

@@ -16,6 +16,10 @@ questions:
   NM-SUP-008  no dependency cooldown (minimum release age) configured
   NM-SUP-009  the project's own install script downloads or runs remote code
   NM-SUP-010  worm or secret-exfiltration indicator in the repository
+  NM-SUP-011  the resolved version was published hours ago (inside the window when most malicious releases are live)
+  NM-SUP-012  install-time behaviour typical of malware (network, remote code, obfuscation, credential reads,
+              self-deletion), read from installed copies and, online, from the published archive
+  NM-SUP-013  a brand-new package that runs install scripts (the pre-staged dropper pattern)
 
 Every rule needs a concrete artefact (a manifest entry, a lockfile flag, a workflow line). Similarity to a popular
 name is reported as "possible", for a person to confirm; nothing here claims a package is malicious unless an
@@ -25,7 +29,7 @@ import json
 import os
 import re
 
-from . import vulndb
+from . import package_behaviour, vulndb
 
 SKIP = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", "vendor", ".tox"}
 
@@ -40,6 +44,9 @@ RULES = {
     "NM-SUP-008": ("No dependency cooldown (minimum release age) configured", "low", "CWE-1357"),
     "NM-SUP-009": ("Install script downloads or executes remote code", "high", "CWE-494"),
     "NM-SUP-010": ("Worm or secret-exfiltration indicator in repository", "critical", "CWE-506"),
+    "NM-SUP-011": ("Dependency version was published very recently", "medium", "CWE-1357"),
+    "NM-SUP-012": ("Package code behaves like malware at install time", "high", "CWE-506"),
+    "NM-SUP-013": ("Brand-new package runs install-time scripts", "high", "CWE-506"),
 }
 
 REMEDIATION = {
@@ -67,6 +74,15 @@ REMEDIATION = {
     "NM-SUP-010": "Treat the repository and every runner that executed this workflow as compromised. Remove the file, rotate all "
                   "repository, organisation and cloud secrets, review the Actions run history and audit log for new workflows, "
                   "repositories or publishes, and re-image self-hosted runners.",
+    "NM-SUP-011": "Hold the upgrade until the release is a few days old: pin the previous version in the lockfile and set a "
+                  "minimum release age (npm `min-release-age=3`, pnpm `minimumReleaseAge: 4320`, uv `exclude-newer`). Check "
+                  "the release against the project's source repository and changelog before taking it.",
+    "NM-SUP-012": "Do not install this version. Remove it from the lockfile, pin a release from before the change, and review "
+                  "the indicators listed. If it has already been installed, treat the machine and pipeline as compromised: "
+                  "rotate every token and key the install could read and rebuild runners from a clean image.",
+    "NM-SUP-013": "Find out why a package created days ago is in the dependency tree (which dependency added it, and in which "
+                  "release). Pin the parent to its previous version, install with --ignore-scripts, and wait for the package "
+                  "to be reviewed before allowing it.",
 }
 
 # --------------------------------------------------------------------------- indicator pack (bundled, offline)
@@ -90,6 +106,9 @@ MALICIOUS_VERSIONS = {
     ("npm", "color-convert", "3.1.1"): "Release published from a phished maintainer account with a crypto-wallet hijacker (September 2025).",
     ("npm", "supports-color", "10.2.1"): "Release published from a phished maintainer account with a crypto-wallet hijacker (September 2025).",
     ("npm", "wrap-ansi", "9.0.1"): "Release published from a phished maintainer account with a crypto-wallet hijacker (September 2025).",
+    ("npm", "axios", "1.14.1"): "Release published with a hijacked maintainer account that pulled a remote-access dropper (March 2026).",
+    ("npm", "axios", "0.30.4"): "Release published with a hijacked maintainer account that pulled a remote-access dropper (March 2026).",
+    ("npm", "plain-crypto-js", "4.2.1"): "Pre-staged dropper pulled in by the hijacked axios releases; postinstall installs a remote-access trojan (March 2026).",
     ("pypi", "torchtriton", "*"): "torchtriton on PyPI shadowed the PyTorch nightly dependency and exfiltrated host data (December 2022).",
 }
 # Workflow / file indicators of the Shai-Hulud family of npm/PyPI worms and similar secret-exfiltration campaigns.
@@ -308,6 +327,8 @@ def scan(root: str, repo: str = "local", comps: list[dict] | None = None, online
                               f"{c['name']} returned 'not found' from the public {'npm' if c['ecosystem'] == 'npm' else 'PyPI'} registry",
                               package=c["name"], version=c.get("version"), ecosystem=c["ecosystem"],
                               title=f"'{c['name']}' is not published on the public registry", owasp_llm="LLM09"))
+    # ---- NM-SUP-011/012/013 release age and behaviour: does not wait for an advisory
+    out += _behaviour(root, repo, comps, online, {(f.get("package"), f.get("version")) for f in out if f["rule_id"] == "NM-SUP-001"})
     # ---- file-based rules
     manifests_npm, manifests_py, locks, cooldown, uses_npm = [], [], set(), False, False
     for p, rel, fn in _walk(root):
@@ -407,6 +428,72 @@ def scan(root: str, repo: str = "local", comps: list[dict] | None = None, online
     if uses_npm and not cooldown:
         out.append(_f("NM-SUP-008", manifests_npm[0][1], None, repo,
                       "no min-release-age (.npmrc), minimumReleaseAge (pnpm) or npmMinimalAgeGate (Yarn) setting found"))
+    return out
+
+
+def _hooks(files: dict) -> dict:
+    try:
+        meta = json.loads(files.get("package.json") or "{}")
+    except ValueError:
+        return {}
+    return {h: str(c) for h, c in (meta.get("scripts") or {}).items() if h in package_behaviour.HOOKS}
+
+
+def _behaviour_finding(name, version, eco, file, repo, s, source, comp=None):
+    sev = "critical" if s["score"] >= 8 else "high" if s["score"] >= 6 else "medium"
+    ind = "; ".join(f"{i['indicator']} ({i['where']})" for i in s["indicators"][:6])
+    return _f("NM-SUP-012", file, None, repo, f"{name}@{version}: score {s['score']}/10 from {source} — {ind}", severity=sev,
+              package=name, version=version, ecosystem=eco, purl=(comp or {}).get("purl"), suspicion_score=s["score"],
+              indicators=s["indicators"], behaviour_source=source, exposure="internet", reachable=True,
+              title=f"{name}@{version} behaves like malware at install time" if s["score"] >= 6 else
+              f"{name}@{version} has suspicious install-time behaviour", dependency_type=(comp or {}).get("scope"))
+
+
+def _behaviour(root, repo, comps, online, known_bad):
+    out, done = [], set()
+    by_key = {(c.get("ecosystem"), c.get("name"), str(c.get("version") or "")): c for c in comps}
+    for p in package_behaviour.installed(root):                      # copies present in the tree (offline too)
+        s = package_behaviour.score(p["files"], p["hooks"])
+        bar = 8 if p["name"] in INSTALL_SCRIPT_OK else 6         # known native-build packages download binaries by design
+        if s["score"] >= bar and (p["name"], p["version"]) not in known_bad:
+            done.add((p["name"], p["version"]))
+            out.append(_behaviour_finding(p["name"], p["version"], p["ecosystem"], p["path"], repo, s, "the installed copy",
+                                          by_key.get((p["ecosystem"], p["name"], p["version"]))))
+    if not online or not comps:
+        return out
+    info = package_behaviour.release_info(comps)
+    fetched = 0
+    for (eco, name, ver), r in info.items():
+        c = by_key.get((eco, name, ver)) or {}
+        if (name, ver) in known_bad:
+            continue
+        fresh = r.get("release_age_h") is not None and r["release_age_h"] <= package_behaviour.FRESH_HOURS
+        new_pkg = r.get("package_age_d") is not None and r["package_age_d"] <= package_behaviour.NEW_PACKAGE_DAYS
+        s = None
+        if (fresh or new_pkg) and r.get("tarball") and (name, ver) not in done and fetched < 40:
+            fetched += 1
+            files = package_behaviour.fetch_archive(r["tarball"])
+            if files:
+                s = package_behaviour.score(files, _hooks(files) if eco == "npm" else None)
+                if s["score"] >= (8 if name in INSTALL_SCRIPT_OK else 4):
+                    done.add((name, ver))
+                    out.append(_behaviour_finding(name, ver, eco, c.get("file"), repo, s, "the published archive", c))
+        scripted = r.get("has_install_script") or bool(s and s["install_time"])
+        if new_pkg and scripted:
+            out.append(_f("NM-SUP-013", c.get("file"), None, repo,
+                          f"{name}@{ver}: package created {r['package_age_d']:.1f} days ago, runs install scripts"
+                          + (f", pulled in by {c['via']}" if c.get("via") else ""),
+                          package=name, version=ver, ecosystem=eco, purl=c.get("purl"), introduced_by=c.get("via"),
+                          title=f"Brand-new package {name} runs install scripts", exposure="internet", reachable=True,
+                          severity="critical" if s and s["score"] >= 6 else "high", dependency_type=c.get("scope")))
+        elif fresh:
+            hours = r["release_age_h"]
+            out.append(_f("NM-SUP-011", c.get("file"), None, repo,
+                          f"{name}@{ver} was published {hours:.0f} hour(s) ago" + (" and runs install scripts" if scripted else "")
+                          + (f"; pulled in by {c['via']}" if c.get("via") else ""),
+                          package=name, version=ver, ecosystem=eco, purl=c.get("purl"), release_age_hours=round(hours, 1),
+                          severity="high" if scripted or (s and s["score"] >= 2) else "medium", introduced_by=c.get("via"),
+                          title=f"{name}@{ver} was published {hours:.0f} hour(s) ago", dependency_type=c.get("scope")))
     return out
 
 

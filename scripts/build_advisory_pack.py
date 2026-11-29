@@ -27,13 +27,27 @@ ECOS = {"npm", "PyPI", "Maven", "NuGet", "Go", "Packagist", "RubyGems", "crates.
 KEEP_REF = ("ADVISORY", "FIX", "PACKAGE", "WEB")
 
 
+def _symbols(a):
+    """Vulnerable function names (Go imports[].symbols, RustSec affects.functions) for function-level reachability."""
+    es = a.get("ecosystem_specific") or {}
+    keep = {}
+    if es.get("imports"):
+        keep["imports"] = [{"path": i.get("path"), "symbols": (i.get("symbols") or [])[:40]} for i in es["imports"][:10]]
+    if (es.get("affects") or {}).get("functions"):
+        keep["affects"] = {"functions": es["affects"]["functions"][:40]}
+    for k in ("affected_functions", "vulnerable_functions"):
+        if es.get(k):
+            keep[k] = es[k][:40]
+    return {"ecosystem_specific": keep} if keep else {}
+
+
 def slim(doc):
     refs = [r for r in doc.get("references") or [] if r.get("type") in KEEP_REF][:6]
     ds = doc.get("database_specific") or {}
     return {"id": doc["id"], "modified": doc.get("modified"), "published": doc.get("published"),
             "aliases": doc.get("aliases") or [], "summary": (doc.get("summary") or "")[:300],
             "details": (doc.get("details") or "")[:600], "severity": doc.get("severity") or [],
-            "affected": [{k: a[k] for k in ("package", "ranges", "versions") if k in a} for a in doc.get("affected") or []],
+            "affected": [{**{k: a[k] for k in ("package", "ranges", "versions") if k in a}, **_symbols(a)} for a in doc.get("affected") or []],
             "references": refs, "database_specific": {k: ds[k] for k in ("cwe_ids", "severity") if k in ds}}
 
 

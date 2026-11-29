@@ -56,6 +56,7 @@ Reports and dashboards include **OWASP Top 10 for LLM Applications (2025)** as a
 | Feature | Where | What it does |
 |---|---|---|
 | **Explain & fix** | Finding drawer | Explains what the finding is, its impact here, why it matters (KEV, EPSS, reachability, exposure), step-by-step fix, how to verify, and links to CVE and CWE. |
+| **Verify with AI** | Finding drawer, `myelin scan --ai-verify`, `MYELIN_AI_AUTOVERIFY` | A model reads the code around an uncertain finding and records a verdict, confidence, reasoning and exploit scenario beside the built-in verification. See [Verification](VERIFICATION.md). |
 | **Triage suggestion** | Finding drawer | Suggests a verdict: likely real, likely false positive, or needs review. It shows the evidence on both sides and can prefill the false-positive reason. It never changes the finding by itself. |
 | **Ask RAT Flea DevSec** | Findings page | Answers questions in plain language, for example "critical secrets in payments-api older than 7 days", "known exploited dependency CVEs" or "AI findings in support-bot". It shows how it understood the question, then the matching findings. |
 | **AI executive briefing** | Executive overview → Leadership | A short narrative for leadership, written only from the figures on the page. |
@@ -67,9 +68,9 @@ Every feature works with **no model configured**: a built-in security knowledge 
 To use a model, set the following:
 
 ```
-MYELIN_AI_PROVIDER = anthropic | openai | azure_openai
+MYELIN_AI_PROVIDER = anthropic | openai | azure_openai | local
 MYELIN_AI_MODEL    = model or deployment name
-MYELIN_AI_ENDPOINT = (Azure OpenAI or an OpenAI-compatible private gateway)
+MYELIN_AI_ENDPOINT = (Azure OpenAI, an OpenAI-compatible gateway, or a local model server such as vLLM / Ollama)
 MYELIN_AI_KEY_REF  = env://MYELIN_AI_KEY   or   vault://secret/data/myelin/ai#key
 MYELIN_AI_SEND_CODE = false                (default)
 ```
@@ -84,4 +85,5 @@ When a model is configured but does not answer, the built-in answer is shown ins
 - Tokens and long random strings are redacted from every field before a call.
 - Code evidence is sent only when `MYELIN_AI_SEND_CODE=true`, and then only the matched line.
 - Model answers are suggestions. Triage decisions are always made and recorded by a person.
-- Every AI request is written to the audit trail (`ai.explain`, `ai.triage`, `ai.ask`, `ai.briefing`) without its content.
+- Every AI request is written to the audit trail (`ai.explain`, `ai.triage`, `ai.verify`, `ai.ask`, `ai.briefing`) without its content.
+- With `MYELIN_AI_PROVIDER=local` the model runs inside your network and no data leaves it; no API key is needed.

@@ -619,6 +619,34 @@ def _http_text(url, ttl=CACHE_TTL):
     return out
 
 
+def _http_bytes(url, limit=8 << 20, ttl=CACHE_TTL):
+    """A registry archive (npm tarball, PyPI sdist) as bytes, size-capped; None offline or when unavailable."""
+    key = hashlib.sha256(url.encode()).hexdigest()
+    path = os.path.join(_cache_dir(), key + ".bin")
+    try:
+        if time.time() - os.path.getmtime(path) < ttl:
+            with open(path, "rb") as fh:
+                return fh.read()
+    except OSError:
+        pass
+    if offline() or not str(url).startswith("https://"):
+        return None
+    req = urllib.request.Request(url, headers={"User-Agent": "RAT-Flea-DevSec"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:  # myelin:ignore[NM-SAST-010] -- archive URL published by the registry metadata
+            data = r.read(limit + 1)
+    except (urllib.error.URLError, OSError):
+        return None
+    if len(data) > limit:
+        return None
+    try:
+        with open(path, "wb") as fh:
+            fh.write(data)
+    except OSError:
+        pass
+    return data
+
+
 # ------------------------------------------------------------------ vulnerabilities
 def _cvss3(vector: str):
     """CVSS v3.x base score from a vector string."""
@@ -1177,8 +1205,17 @@ def _normalise(pairs):
         out.append((c, {"id": v["id"], "cve": cve, "aliases": aliases, "cvss": cvss, "severity": sev,
                         "severity_known": cvss is not None,
                         "summary": _summary(v),
-                        "fixed": _lowest_above(fixed, c["version"]), "cwe": cwe}))
+                        "fixed": _lowest_above(fixed, c["version"]), "cwe": cwe,
+                        "symbols": _symbols(v, c)}))
     return out
+
+
+def _symbols(v, c):
+    try:
+        from . import reachability
+        return reachability.symbols(v, c["ecosystem"], c["name"])
+    except Exception:  # noqa: BLE001 - malformed advisory: no function-level data
+        return {"structured": [], "advisory": []}
 
 
 def _summary(v):
