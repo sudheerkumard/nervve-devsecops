@@ -50,6 +50,10 @@
       {
         "name": "myelin-viewer",
         "description": "Read-only viewer"
+      },
+      {
+        "name": "myelin-policy-approver",
+        "description": "Approves policy versions, exceptions and release promotions"
       }
     ]
   },

@@ -31,6 +31,7 @@ identityProviders:
       role_mapping:
         myelin-tenant-admin: tenant_admin
         myelin-security-lead: security_lead
+        myelin-policy-approver: policy_approver
         myelin-developer: developer
         myelin-auditor: auditor
         myelin-viewer: viewer
