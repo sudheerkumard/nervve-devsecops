@@ -405,7 +405,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const fmt = n => n == null ? "—" : Number(n).toLocaleString("en-US");
 const money = n => n == null ? "Custom" : "$" + Number(n).toLocaleString("en-US");
 const SEVC = {critical:"var(--crit)",high:"var(--high)",medium:"var(--med)",low:"var(--low)",info:"var(--info)"};
-const ENGN = {cspm:"Cloud posture",kspm:"Kubernetes posture",ciem:"Identities",runtime:"Runtime",paths:"Attack paths",sca:"Open Source (SCA)",sast:"Code (SAST)",secrets:"Secrets",iac:"Infrastructure as Code",container:"Containers",cicd:"Pipeline Posture",license:"Licences",dast:"DAST / API",aibom:"AI-BOM / LLM",supply:"Supply-chain defence",provenance:"Provenance"};
+const ENGN = {cspm:"Cloud posture",kspm:"Kubernetes posture",ciem:"Identities",runtime:"Runtime",paths:"Attack paths",sca:"Open Source (SCA)",sast:"Code (SAST)",secrets:"Secrets",iac:"Infrastructure as Code",container:"Containers",cicd:"Pipeline Posture",license:"Licences",dast:"DAST / API",aibom:"AI-BOM / LLM",supply:"Supply-chain defence",mobile:"Mobile apps",privacy:"Privacy & PII",provenance:"Provenance"};
 const vulnUrl = id => /^CVE-/.test(id) ? `https://nvd.nist.gov/vuln/detail/${id}` : /^GHSA-/.test(id) ? `https://github.com/advisories/${id}` : `https://osv.dev/vulnerability/${id}`;
 const vulnLink = id => id && /^(CVE|GHSA|PYSEC|GO|RUSTSEC|OSV|SNYK|GSD)-/i.test(id) ? `<a class="mono" href="${esc(vulnUrl(id))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(id)}</a>` : esc(id || "");
 const DEMO_NOW = Date.parse("2026-11-09T09:00:00Z");   /* the seeded sample data is dated relative to this moment */
@@ -1874,7 +1874,7 @@ VIEWS.live = async () => {
   $("#view").innerHTML = `<div class="hero"><h2>Live scan demonstration</h2><div class="muted">Watch the engine scan the bundled sample application <span class="mono">demo/vulnerable-app</span> (Python + Node + Java service with Terraform, Kubernetes, Dockerfile, GitHub Actions and an LLM agent). The same command runs in any CI system.</div>
    <div class="small" style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)"><b>To scan your own code</b>, open <a href="#repos">Repositories → Add repository</a>, paste the repository address (and a read-only token for a private one) and choose <b>Add and scan</b>. Scans run online by default — the latest advisories, EPSS, CISA KEV and package registries — and use the built-in offline databases for anything those cannot answer, or for everything when <span class="mono">MYELIN_OFFLINE=1</span>.</div>
    <div style="margin-top:14px;display:flex;gap:10px"><button class="btn pri" id="runBtn">▶ Start scan</button><span class="pill mono">myelin scan ./demo/vulnerable-app --policy myelin-default --sarif --sbom</span></div>
-   <div class="eng-run" id="engs">${["sca", "license", "sast", "secrets", "iac", "cicd", "aibom", "supply"].map(e => `<div data-e="${e}">${ENGN[e]}</div>`).join("")}</div></div>
+   <div class="eng-run" id="engs">${["sca", "license", "sast", "secrets", "iac", "cicd", "aibom", "supply", "mobile", "privacy"].map(e => `<div data-e="${e}">${ENGN[e]}</div>`).join("")}</div></div>
    <div class="grid g2" style="margin-top:14px"><div class="term" id="term"><span style="color:#7d8aa8">$ waiting to start…</span></div><div id="liveRes"></div></div>`;
   $("#runBtn").onclick = runLive;
 };
@@ -1885,7 +1885,7 @@ async function runLive() {
   t.innerHTML = '<span style="color:#7aa2ff">$ myelin scan ./demo/vulnerable-app --repo payments-web</span>';
   const resP = api("/api/scans/live", {method: "POST", body: JSON.stringify({path: "demo/vulnerable-app", repo: "payments-web"})});
   line("› resolving manifests: package.json, requirements.txt, pom.xml", "#7d8aa8");
-  for (const e of ["sca", "license", "sast", "secrets", "iac", "cicd", "aibom", "supply"]) {
+  for (const e of ["sca", "license", "sast", "secrets", "iac", "cicd", "aibom", "supply", "mobile", "privacy"]) {
     const el = document.querySelector(`[data-e=${e}]`); el.className = "run"; line(`› ${ENGN[e]} engine…`, "#f5a524");
     await new Promise(r => setTimeout(r, 380)); el.className = "done";
   }

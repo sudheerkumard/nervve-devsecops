@@ -7,6 +7,7 @@
     docs/reference/api.md            every REST endpoint (from the OpenAPI document)
     docs/reference/cli.md            every CLI command and option (from the argument parser)
     docs/reference/configuration.md  every MYELIN_* setting with its default
+    docs/reference/testing-coverage.md  every kind of security testing, covered or not
 """
 import argparse
 import os
@@ -48,13 +49,33 @@ def ids_in(text, prefix):
 def rules():
     from myelin_engine import ai_security, builtin_rules, cd_posture, cicd_posture, secrets, supply_chain
     from myelin_engine.cloud import catalogue
+    from myelin_engine import iac_automation, iac_cloud, mobile, privacy
+    import glob
+    import yaml
     eng = []
     eng.append(("Code (SAST)", "sast", [(r[0], r[2], r[3], r[4]) for r in builtin_rules.SAST]))
+    taint, sev_of = [], {"ERROR": "high", "WARNING": "medium", "INFO": "low"}
+    for fn in sorted(glob.glob(os.path.join(ROOT, "engine", "myelin_engine", "rules", "sast", "*.yaml"))):
+        for r in (yaml.safe_load(open(fn, encoding="utf-8")) or {}).get("rules", []):
+            md = r.get("metadata") or {}
+            taint.append((r["id"], re.split(r"(?<=[.)])\s", str(r.get("message", "")).replace("$SINK", "…"))[0][:140],
+                          md.get("severity_override") or sev_of.get(r.get("severity"), "medium"), md.get("cwe", "")))
+    eng.append(("Code (SAST): data-flow and hardening rules", "sast-taint", taint))
     eng.append(("Secrets", "secrets", [(r[0], r[1], r[3], "CWE-798") for r in secrets.PATTERNS]))
     iac = {r[0]: (r[0], r[2], r[3], "") for r in builtin_rules.IAC}
     for rid, title, sev in ids_in(src("iac_checks.py"), "NM-IAC"):
         iac.setdefault(rid, (rid, title, sev, ""))
+    for r in iac_cloud.RULES:
+        iac.setdefault(r["id"], (r["id"], r["title"], r["severity"], r.get("ref") or r.get("cwe") or ""))
     eng.append(("Infrastructure as Code", "iac", sorted(iac.values())))
+    eng.append(("Ansible and Pulumi", "automation", [(k, v[2], v[1], v[4]) for k, v in iac_automation.RULES.items()]))
+    cfg, ctext = {}, src("config_checks.py")
+    for m in re.finditer(r'"(NM-CFG-\d+)",\s*(?:"[a-z_]+",\s*)?"(critical|high|medium|low|info)",\s*f?"([^"]{6,200})"', ctext):
+        cfg.setdefault(m.group(1), (m.group(1), re.sub(r"\{[^}]*\}", "…", m.group(3)), m.group(2), ""))
+    eng.append(("Application, server and mobile configuration", "config", sorted(cfg.values())))
+    eng.append(("Mobile applications (OWASP MASVS)", "mobile",
+                [(k, v[0], v[1], f"{mobile.MASVS[v[2]]} · {v[3]}:2024") for k, v in mobile.RULES.items()]))
+    eng.append(("Privacy and personal data", "privacy", [(k, v[0], v[1], v[2]) for k, v in privacy.RULES.items()]))
     eng.append(("CI pipeline posture", "cicd", [(k, v[0], v[1], v[2]) for k, v in cicd_posture.RULES.items()]))
     eng.append(("CD / GitOps posture", "cd", [(k, v[0], v[1], v[2]) for k, v in cd_posture.RULES.items()]))
     ai = {r[0]: (r[0], r[2], r[3], "") for r in builtin_rules.AIBOM}
@@ -83,6 +104,19 @@ def rules():
         out.append(table([(f"`{r[0]}`", r[1], SEV.get(r[2], r[2]), r[3]) for r in rs], ["Rule", "What it finds", "Severity", "Reference"]))
         out.append("\n")
     return "".join(out), total
+
+
+def testing():
+    from myelin_engine import coverage
+    mark = {"covered": ":material-check-circle:{ .low } covered", "partial": ":material-progress-check:{ .med } partial",
+            "not_covered": ":material-close-circle-outline: not covered"}
+    rows = [(t, mark[s], f"`{e}`" if e else "", d) for t, s, e, d in coverage.TESTING_MATRIX]
+    n = {k: sum(1 for r in coverage.TESTING_MATRIX if r[1] == k) for k in mark}
+    return "".join([HEAD, "# Security testing coverage\n\n",
+                    f"Of the {len(rows)} kinds of application-security testing listed here, {n['covered']} are covered, "
+                    f"{n['partial']} partly and {n['not_covered']} not at all. Gaps are listed so you can plan for them; results "
+                    "from other tools can be imported as SARIF and tracked with everything else.\n\n",
+                    table(rows, ["Testing", "Status", "Engine", "What is and is not included"])])
 
 
 def api():
@@ -228,7 +262,8 @@ def configuration():
 def main():
     os.makedirs(OUT, exist_ok=True)
     r, total = rules()
-    for name, body in (("rules.md", r), ("api.md", api()), ("cli.md", cli()), ("configuration.md", configuration())):
+    for name, body in (("rules.md", r), ("api.md", api()), ("cli.md", cli()), ("configuration.md", configuration()),
+                       ("testing-coverage.md", testing())):
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as fh:
             fh.write(body)
         print("wrote docs/reference/" + name)

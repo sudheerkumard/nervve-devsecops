@@ -11,7 +11,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from . import config_checks, coverage, domains, eol, iac_cloud, licence_scan, platform_scan, precision, reachability, verify, vulndb, remediation
+from . import config_checks, coverage, domains, eol, iac_automation, iac_cloud, mobile, privacy, licence_scan, platform_scan, precision, reachability, verify, vulndb, remediation
 from . import (ai_security, builtin_rules, cd_posture, cicd_posture, crypto_inventory, iac_checks, normalize, repo_posture, sbom,
                secrets, suppress, supply_chain)
 from .scoring import enrich
@@ -186,7 +186,7 @@ def _run_external(tool, path, repo, timeout=1800, *, run_info=None):
             shutil.rmtree(os.path.dirname(report), ignore_errors=True)
 
 
-DEFAULT_ENGINES = ("sca", "license", "sast", "secrets", "iac", "cicd", "aibom", "supply")
+DEFAULT_ENGINES = ("sca", "license", "sast", "secrets", "iac", "cicd", "aibom", "supply", "mobile", "privacy")
 
 
 def scan(path: str, repo: str = "local", engines: list[str] | None = None, use_external: bool = True,
@@ -216,6 +216,10 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
             jobs.append(ex.submit(iac_checks.scan_path, path, repo))
             jobs.append(ex.submit(iac_cloud.scan, path, repo))        # Terraform / CloudFormation / ARM / Bicep / Kubernetes
             jobs.append(ex.submit(config_checks.scan_path, path, repo))  # mobile, framework, web-server and service settings
+            jobs.append(ex.submit(iac_automation.scan, path, repo))      # Ansible and Pulumi
+        mobile_job = ex.submit(mobile.scan_with_components, path, repo) if "mobile" in engines else None
+        if "privacy" in engines:
+            jobs.append(ex.submit(privacy.scan, path, repo))             # personal-data inventory, flows, storage, committed PII
         if "aibom" in engines:
             jobs.append(ex.submit(ai_security.scan, path, repo))
         if "supply" in engines:
@@ -229,6 +233,10 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
                     jobs.append(ex.submit(_run_external, tool, path, repo, run_info=run_info[tool]))
         for j in jobs:
             findings += j.result()
+        mobile_comps = []
+        if mobile_job:
+            mob, mobile_comps = mobile_job.result()                      # source, build files, APK / AAB / IPA
+            findings += mob
     if "iac" in engines:
         built = [f for f in findings if f.get("engine") == "iac" and str(f.get("rule_id", "")).startswith("NM-IAC-")]
         ext = [f for f in findings if f.get("engine") == "iac" and f.get("source_tool") in ("checkov", "trivy")]
@@ -251,6 +259,9 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
         findings += plat["findings"]
         if plat["language_components"]:                              # Go/Rust/Android components inside binaries
             findings += sbom.match_advisories(plat["language_components"], repo)
+        if mobile_comps:                                              # libraries bundled inside APK / AAB files
+            findings += sbom.match_advisories(mobile_comps, repo)
+            plat["language_components"] = plat["language_components"] + mobile_comps
         comps = comps + plat["language_components"] + plat["components"]
         platform_notes = plat["notes"]
     if "license" in engines:

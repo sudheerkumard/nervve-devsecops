@@ -40,6 +40,10 @@ ENGINES = [
     ("license", "Licence compliance", "Third-party licences that conflict with the organisation's policy."),
     ("supply", "Software supply chain", "Known-malicious, typosquatted or unpublished packages, install scripts and dependency confusion."),
     ("aibom", "AI components (AI-BOM)", "Models, prompts and agents: unpinned models, remote code, prompt injection, excessive agency."),
+    ("mobile", "Mobile applications", "Android and iOS source, build files and built APK / AAB / IPA files against OWASP MASVS: "
+               "insecure storage, disabled TLS checks, exposed components, debug builds and embedded secrets."),
+    ("privacy", "Privacy and personal data", "Where personal data is defined and where it leaks: logs, URLs, analytics, AI prompts, "
+                "unencrypted identifiers and personal data committed to the repository (GDPR, DPDP Act, PCI DSS, HIPAA)."),
     ("dast", "Live application & API testing (DAST)", "Transport security, headers, authentication enforcement and multi-user authorisation "
                                                      "(object, property and function level) against the running service."),
 ]

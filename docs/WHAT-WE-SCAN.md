@@ -19,14 +19,15 @@ be reached.
 | **Executable hardening** | NX, PIE, RELRO, stack protector of dynamically linked ELF executables | Rule-based | Same |
 | **Firmware** | Raw flash dumps, uImage, TRX, compressed sections (gzip, xz, LZMA, zlib), squashfs root filesystems (with unblob, sasquatch or unsquashfs installed): kernel, U-Boot, BusyBox, Dropbear, OpenSSL, dnsmasq, lighttpd, mbed TLS, wolfSSL, FreeRTOS, Zephyr, lwIP; empty or weak password hashes; telnet at boot | NVD (by CPE) | Every NVD CVE |
 | **Device drivers** | Windows `.sys` drivers (SHA-256 against known vulnerable and malicious drivers); Linux kernel modules (the kernel they were built for) | LOLDrivers, NVD | Same, from the pack |
-| **Mobile apps** | `.apk`, `.aab`, `.aar`, `.ipa`: AndroidX/Jetpack versions and native libraries inside | OSV, NVD | Offline pack |
+| **Mobile apps** | Android, iOS, Flutter and React Native source, Gradle builds and Firebase rules (OWASP MASVS v2, Mobile Top 10 2024); `.apk`, `.aab`, `.aar`, `.ipa`: compiled manifest, signing scheme and certificate, provisioning profile, ATS exceptions, embedded secrets and plain-HTTP endpoints, source maps, bundled AndroidX/Jetpack versions and native libraries | OSV, NVD | Offline pack |
 | **Databases and storage** | Container images (PostgreSQL, MySQL, MariaDB, Redis, MongoDB, Elasticsearch, OpenSearch, Cassandra, CouchDB, InfluxDB, Neo4j, ClickHouse, MinIO); managed services in Terraform, CloudFormation and Bicep (RDS, Aurora, ElastiCache, MemoryDB, Azure Database, Cloud SQL) | NVD (image application version), endoflife.date | Offline pack and lifecycle data |
 | **Middleware, servers and APIs** | Images and IaC for nginx, Apache httpd, Tomcat, Jetty, HAProxy, Traefik, Envoy, Kafka, RabbitMQ, ActiveMQ, NATS, Mosquitto, Keycloak, Vault, Consul, etcd, ZooKeeper, Jenkins, Grafana and more; Lambda, Azure Functions/App Service and Cloud Functions runtimes; API specifications for live API testing | NVD, endoflife.date | Offline pack and lifecycle data |
 | **Platforms** | Kubernetes control planes (EKS, AKS, GKE) and API versions removed from Kubernetes | endoflife.date, Kubernetes API removals | Same |
-| **Infrastructure as Code and pipelines** | Terraform, CloudFormation, ARM and Bicep (128 built-in cloud checks for AWS, Azure and Google Cloud), Kubernetes, Helm, Compose, Dockerfiles, CI/CD files; Checkov and Trivy add more when installed | Rule-based | Same |
+| **Infrastructure as Code and pipelines** | Terraform, CloudFormation, ARM and Bicep (128 built-in cloud checks for AWS, Azure and Google Cloud), Kubernetes, Helm, Compose, Dockerfiles, Ansible (playbooks, roles, variables, inventories, `ansible.cfg`), Pulumi (stack configuration and TypeScript, Python, Go, C# and YAML programs), CI/CD files; Checkov and Trivy add more when installed | Rule-based | Same |
 | **Application and server configuration** | AndroidManifest.xml, network security config, Info.plist, Spring, ASP.NET web.config, Django, php.ini, nginx, Apache, sshd, Redis, MongoDB | Rule-based | Same |
 | **Secrets** | Code, configuration, history, images and firmware root filesystems | Rule-based (optional provider validation online) | Same |
 | **Supplier SBOMs** | CycloneDX and SPDX: package URLs (including `pkg:deb`, `pkg:rpm`, `pkg:apk`) and CPE-only components (firmware, devices, operating systems) | As above | As above |
+| **Personal data** | Models, SQL DDL, Protobuf, Prisma, GraphQL and OpenAPI (inventory); code (personal data in logs, URLs, analytics and AI prompts); data files (card, Aadhaar, PAN, SSN and IBAN values checked by checksum, email dumps) | Rule-based | Same |
 | **Running applications** | Live web applications and APIs (DAST) | Active and passive tests | Same |
 
 ## Coverage by security domain
@@ -66,6 +67,9 @@ depth when present, and their duplicates of built-in checks are removed.
   NM-IMG-001) with every matching CVE and the newest fixed version.
 * Components that cannot be identified exactly are not guessed. For example, when a distribution strips a library's
   version string, the OS package database (if present) is what identifies it.
+
+See [Security testing coverage](reference/testing-coverage.md) for every kind of security testing, including the
+ones that are not covered.
 
 ## Limits
 

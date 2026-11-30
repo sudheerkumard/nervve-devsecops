@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **120 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **133 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -15,6 +15,8 @@ The platform exposes **120 operations**. The live, interactive OpenAPI document 
 | `GET` | `/api/v1/ai/briefing` | Executive narrative of the current posture, written only from stored figures. |
 | `GET` | `/api/v1/ai/status` | Ai Status |
 | `POST` | `/api/v1/ai/triage/{fid}` | Evidence-based triage suggestion (likely real / likely false positive / needs review). Changes nothing. |
+| `POST` | `/api/v1/ai/verify` | Review the most uncertain open findings (or the ones listed) with the configured model. |
+| `POST` | `/api/v1/ai/verify/{fid}` | Model review of one finding beside its built-in verification. Records the review; never changes the status. |
 
 ## Admission · `admission`
 
@@ -142,6 +144,12 @@ The platform exposes **120 operations**. The live, interactive OpenAPI document 
 | `POST` | `/api/v1/dast/targets/{tid}/run` | Dast Run |
 | `POST` | `/api/v1/dast/targets/{tid}/verify` | Dast Verify |
 
+## Organisation · `organisation`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `PUT` | `/api/v1/organisation` | Rename the signed-in organisation. Shown in the console header and on every generated report. |
+
 ## Pipelines · `pipelines`
 
 | Method | Path | Purpose |
@@ -204,6 +212,13 @@ The platform exposes **120 operations**. The live, interactive OpenAPI document 
 | `GET` | `/api/v1/remediation/campaigns` | Remediation campaigns: open findings grouped by repository + component/engine + fix, with a persisted workflow |
 | `POST` | `/api/v1/remediation/campaigns/{cid}` | Campaign Action |
 
+## Reports · `reports`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/reports/compliance` | Compliance evidence: every control's status with the highest-risk open findings behind it. |
+| `GET` | `/api/v1/reports/executive` | Executive overview as a report: leadership, security engineering, DevOps, or all three. |
+
 ## Repositories · `repos`
 
 | Method | Path | Purpose |
@@ -213,8 +228,10 @@ The platform exposes **120 operations**. The live, interactive OpenAPI document 
 | `POST` | `/api/v1/repos/import/discover` | Preview: repositories in an organisation / group / project / workspace. Nothing is created. |
 | `POST` | `/api/v1/repos/import/file` | Preview: repository addresses found in an uploaded file. Nothing is created. |
 | `GET` | `/api/v1/repos/providers` | Sources Providers |
+| `POST` | `/api/v1/repos/purge` | Delete repositories by name with their findings, scan history, SBOMs and reports, including repositories whose |
 | `GET` | `/api/v1/repos/sources` | Sources List |
 | `POST` | `/api/v1/repos/sources` | Add a repository and start its first scan. A pasted token goes straight to the vault. |
+| `POST` | `/api/v1/repos/sources/bulk-delete` | Remove several repositories in one request. purge=true also deletes each one's findings, scan history, SBOMs |
 | `GET` | `/api/v1/repos/sources/export` | Every repository with its scan status and finding counts, plus each one's latest report, in one ZIP. |
 | `DELETE` | `/api/v1/repos/sources/{sid}` | Remove a repository. purge=true also deletes its findings, scan history, SBOMs and reports. |
 | `GET` | `/api/v1/repos/sources/{sid}/report` | Sources Report |
@@ -243,6 +260,12 @@ The platform exposes **120 operations**. The live, interactive OpenAPI document 
 | `DELETE` | `/api/v1/sbom-projects/{name}` | Sbom Project Delete |
 | `GET` | `/api/v1/sbom-projects/{name}` | Sbom Project Get |
 | `GET` | `/api/v1/sbom-projects/{name}/report` | Sbom Project Report |
+
+## Sbom Report · `sbom-report`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/sbom-report` | One report for several SBOM projects (each component once, with the projects that use it). |
 
 ## Scanners · `scanners`
 
@@ -289,6 +312,16 @@ The platform exposes **120 operations**. The live, interactive OpenAPI document 
 | `POST` | `/api/v1/ticketing/integrations/{iid}/test` | Ticketing Test |
 | `GET` | `/api/v1/ticketing/kinds` | Ticketing Kinds |
 | `POST` | `/api/v1/ticketing/tickets` | Raise tickets for selected findings (skips findings that already have one). |
+
+## Triage · `triage`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/triage/memories` | Triage Memories |
+| `POST` | `/api/v1/triage/memories` | Turn one triage decision into a memory (suggested until approved). |
+| `DELETE` | `/api/v1/triage/memories/{mid}` | Delete Triage Memory |
+| `POST` | `/api/v1/triage/memories/{mid}/approve` | Activate a memory. mode=auto suppresses matching new findings (never proven, KEV or critical ones); suggest only |
+| `POST` | `/api/v1/triage/memories/{mid}/disable` | Disable Triage Memory |
 
 ## VEX · `vex`
 

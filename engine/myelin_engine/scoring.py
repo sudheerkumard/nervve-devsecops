@@ -27,7 +27,7 @@ def mrs(f: dict, asset_criticality: float = 1.0) -> float:
     cvss = f.get("cvss") or SEV_DEFAULT_CVSS.get(f.get("severity", "medium"), 5.0)
     s = cvss * 4.0
     epss = f.get("epss")
-    if epss is None and f.get("engine") in ("sast", "secrets", "cicd", "iac", "aibom", "dast", "supply", "cspm", "kspm", "ciem", "runtime", "paths"):
+    if epss is None and f.get("engine") in ("sast", "secrets", "cicd", "iac", "aibom", "dast", "supply", "cspm", "kspm", "ciem", "runtime", "paths", "mobile", "privacy"):
         # first-party / config weaknesses have no EPSS: use a severity-based exploit likelihood prior
         epss = {"critical": 0.5, "high": 0.25, "medium": 0.1}.get(f.get("severity"), 0.0)
     s += float(epss or 0) * 25.0

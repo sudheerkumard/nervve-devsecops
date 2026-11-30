@@ -81,7 +81,7 @@ def test_coverage_marks_only_applicable_domains(tmp_path):
     inv = coverage.inventory(str(tmp_path))
     assert inv["languages"] == {"Python": 1} and inv["pipelines"] == [".github/workflows/ci.yml"] and not inv["iac"]
     cov = coverage.build(inv, list(orchestrator.DEFAULT_ENGINES), ["myelin-builtin"], [], 0)
-    assert coverage.assessed(cov) == ["sast", "secrets", "cicd"]
+    assert coverage.assessed(cov) == ["sast", "secrets", "cicd", "privacy"]
     assert cov["sca"]["reason"] == "no dependency manifests" and cov["iac"]["reason"] == "no infrastructure-as-code files"
     (tmp_path / "requirements.txt").write_text("flask\n")      # manifest without pinned versions
     cov = coverage.build(coverage.inventory(str(tmp_path)), list(orchestrator.DEFAULT_ENGINES), ["myelin-builtin"], [], 0)
@@ -91,14 +91,14 @@ def test_coverage_marks_only_applicable_domains(tmp_path):
 def test_scan_records_coverage_and_report_lists_only_assessed_areas(tmp_path):
     (tmp_path / "app.py").write_text("import hashlib\nhashlib.md5(b'x')\n")
     res = orchestrator.scan(str(tmp_path), repo="small", use_external=False)
-    assert res["engines"] == ["sast", "secrets"] and res["coverage"]["sast"]["assessed"]
+    assert res["engines"] == ["sast", "secrets", "privacy"] and res["coverage"]["sast"]["assessed"]
     html = R.render(res, issuer="Org", source_url="https://example.com/small")
-    assert re.findall(r'<h3 id="d-(\w+)">', html) == ["sast", "secrets"]
+    assert re.findall(r'<h3 id="d-(\w+)">', html) == ["sast", "secrets", "privacy"]
     for absent in ("Software components (SCA)", "Infrastructure as Code", "Vulnerability register", "Software bill of materials",
                    "Not assessed", "Not in scope"):
         assert absent not in html, absent
     assert re.findall(r'<span class="no">(\w+)</span>Methodology', html) == ["9"]
-    assert "Areas examined: Source code analysis (SAST), Secrets exposure." in html
+    assert "Areas examined: Source code analysis (SAST), Secrets exposure, Privacy and personal data." in html
 
 
 def test_failed_tool_is_reported_not_hidden():

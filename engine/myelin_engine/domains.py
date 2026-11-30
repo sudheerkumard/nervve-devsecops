@@ -16,10 +16,12 @@ DOMAINS = [
 ]
 LABEL = dict(DOMAINS)
 TESTS = [("sast", "SAST"), ("sca", "SCA"), ("secrets", "Secrets"), ("iac", "IaC and configuration"), ("container", "Container image"),
-         ("dast", "DAST"), ("supply", "Supply chain and CI/CD"), ("cloud", "Cloud and Kubernetes posture")]
+         ("dast", "DAST"), ("supply", "Supply chain and CI/CD"), ("cloud", "Cloud and Kubernetes posture"),
+         ("mobile", "Mobile app (MASVS)"), ("privacy", "Privacy and personal data")]
 TEST_OF_ENGINE = {"sast": "sast", "aibom": "sast", "sca": "sca", "license": "supply", "secrets": "secrets", "iac": "iac",
                   "container": "container", "dast": "dast", "supply": "supply", "cicd": "supply", "cspm": "cloud", "kspm": "cloud",
-                  "ciem": "cloud", "runtime": "cloud"}
+                  "ciem": "cloud", "runtime": "cloud",
+                  "mobile": "mobile", "privacy": "privacy"}
 
 IDENTITY_CWE = {"CWE-287", "CWE-306", "CWE-347", "CWE-798", "CWE-521", "CWE-522", "CWE-259", "CWE-258", "CWE-613", "CWE-384",
                 "CWE-639", "CWE-285", "CWE-862", "CWE-863", "CWE-269", "CWE-250", "CWE-266", "CWE-915"}
@@ -63,7 +65,9 @@ def domain_of(f: dict) -> str:
         if rid in ("NM-DAST-022", "NM-DAST-040", "NM-DAST-011"):
             return "data"
         return "application"
-    if eng in ("sast", "aibom"):
+    if eng == "privacy":
+        return "data"
+    if eng in ("sast", "aibom", "mobile"):
         if cwe in IDENTITY_CWE:
             return "identity"
         if cwe in DATA_CWE:

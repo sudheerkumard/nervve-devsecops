@@ -159,6 +159,14 @@ ENGINE_KB = {
     "license": ("A third-party licence that conflicts with your policy.", "Legal and commercial obligations, up to releasing your source code.",
                 ["Replace the component, obtain a commercial licence, or record a reviewed exception."]),
     "aibom": KB["CWE-1427"],
+    "mobile": ("A weakness in a mobile app: insecure storage, disabled TLS checks, an exposed component or a debug build.",
+               "Anyone with the app package or a device can extract secrets, intercept traffic or drive the app's components.",
+               ["Follow the rule's remediation (Keystore / Keychain, default TLS checks, non-exported components).",
+                "Rebuild and re-scan the release APK / IPA so the fix is verified in the artefact you ship."]),
+    "privacy": ("Personal data that is collected, logged, shared or stored in a way that breaks privacy obligations.",
+                "Regulatory penalties (GDPR, DPDP Act), breach notification duties and loss of customer trust.",
+                ["Mask or remove the personal data at the point flagged, or replace it with a pseudonymous ID.",
+                 "Record the data flow in your record of processing and confirm the lawful basis and retention."]),
     "dast": ("A weakness found by testing the running application.", "Directly exploitable from the network.",
              ["Fix the server-side control (authorisation, header, transport) and re-run the test."]),
     "supply": ("A software supply-chain attack path: a malicious or look-alike package, an unlocked or unverified dependency source, "
@@ -254,7 +262,7 @@ def triage(f: dict) -> dict:
         tp.append(f"high exploit probability (EPSS {float(f['epss']):.0%})")
     if f.get("engine") in ("dast",):
         tp.append("confirmed against the running application")
-    if f.get("engine") in ("sast", "aibom", "iac", "cicd", "secrets") and not TEST_PATH.search(path) and not path.endswith((".md", ".rst", ".txt")):
+    if f.get("engine") in ("sast", "aibom", "iac", "cicd", "secrets", "mobile", "privacy") and not TEST_PATH.search(path) and not path.endswith((".md", ".rst", ".txt")):
         tp.append("in first-party production code or configuration (not tests or docs)")
     if f.get("severity") in ("critical", "high") and f.get("engine") in ("sast", "aibom"):
         tp.append("the rule matched a dangerous data flow on the same line (" + str(f.get("cwe") or f.get("rule_id")) + ")")

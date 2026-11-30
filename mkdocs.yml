@@ -137,6 +137,7 @@ nav:
       - Security architecture: security/architecture.md
   - Reference:
       - Detection rules: reference/rules.md
+      - Security testing coverage: reference/testing-coverage.md
       - REST API: reference/api.md
       - CLI: reference/cli.md
       - Configuration: reference/configuration.md

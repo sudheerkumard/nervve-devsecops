@@ -11,11 +11,13 @@ ENGINES = [
     "sca",        # open-source dependencies
     "sast",       # first-party code
     "secrets",    # credentials in code / history / pipelines
-    "iac",        # Terraform, Bicep, K8s, Helm, Dockerfile
+    "iac",        # Terraform, Bicep, K8s, Helm, Dockerfile, Ansible, Pulumi
     "container",  # image OS + language packages
     "cicd",       # pipeline posture (OWASP Top-10 CI/CD)
     "license",    # licence compliance
     "dast",       # running app / API
     "aibom",      # AI/LLM models, prompts, agent tools
+    "mobile",     # Android / iOS / Flutter / React Native source and APK / AAB / IPA (OWASP MASVS)
+    "privacy",    # personal-data inventory and leaks (GDPR, DPDP Act, PCI DSS, HIPAA)
     "provenance", # SLSA / signing / attestation integrity
 ]

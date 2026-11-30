@@ -29,12 +29,14 @@
 | `--report` | write a self-contained HTML assessment report for a repository |
 | `--fail-on` | (block · warn · never) Default: `block`. |
 | `--builtin-only` | skip third-party scanners even if installed |
+| `--ai-verify` | have the configured model (MYELIN_AI_PROVIDER) review up to N uncertain findings with their code |
 
 ```text
 usage: myelin scan [-h] [--image IMAGE] [--repo REPO] [--engines ENGINES]
                    [--policy POLICY] [--server SERVER] [--sarif SARIF]
                    [--sbom SBOM] [--json JSON] [--report REPORT]
                    [--fail-on {block,warn,never}] [--builtin-only]
+                   [--ai-verify [N]]
                    [path]
 ```
 

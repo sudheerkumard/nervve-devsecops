@@ -19,11 +19,11 @@ import re
 
 PRIOR = {"dast": 0.75, "kspm": 0.75, "ciem": 0.7, "runtime": 0.75, "provenance": 0.8, "secrets": 0.6, "sast": 0.55, "sca": 0.7, "container": 0.7, "iac": 0.7, "cicd": 0.7,
          "cd": 0.7, "aibom": 0.55, "config": 0.65, "license": 0.9, "eol": 0.95, "supply": 0.6, "cspm": 0.8,
-         "paths": 0.6}
+         "paths": 0.6, "mobile": 0.6, "privacy": 0.55}
 TEST = re.compile(r"(^|/)(tests?|spec|__tests__|fixtures?|examples?|samples?|testdata|mocks?|demo)(/|$)|"
                   r"(_test|\.test|\.spec|_spec)\.\w+$", re.I)
 DOCS = re.compile(r"\.(md|rst|adoc)$|(^|/)docs?/", re.I)
-CODE_ENGINES = ("sast", "secrets", "iac", "cicd", "aibom", "config")
+CODE_ENGINES = ("sast", "secrets", "iac", "cicd", "aibom", "config", "mobile", "privacy")
 PLACEHOLDER = re.compile(r"(?i)(example|sample|dummy|placeholder|changeme|your[_-]?(key|token|password)|xxx+|<[^>]+>|"
                          r"\$\{[^}]+\}|test(ing)?[_-]?(key|token|secret))")
 SANITISER = re.compile(r"(?i)\b(escape|sanitiz|sanitis|htmlspecialchars|encodeURIComponent|quote|parameteri[sz]|"

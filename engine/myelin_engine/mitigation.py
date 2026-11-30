@@ -342,6 +342,14 @@ ENGINE = {
                "code execution, queries, tools or HTML.",
                "Limit tool permissions for agents and require human approval for destructive actions."],
               "Re-run the scan.", "https://genai.owasp.org/llm-top-10/"),
+    "mobile": (["Apply the rule's fix in the app source or build file (Keystore / Keychain for secrets, default TLS checks, "
+                "non-exported components, release builds not debuggable).",
+                "Rebuild the release APK / AAB / IPA and scan that artefact, since it is what users install."],
+               "Re-run the scan on the source and the rebuilt app.", "https://mas.owasp.org/MASVS/"),
+    "privacy": (["Remove, mask or pseudonymise the personal data at the flagged point; encrypt high-risk identifiers at rest.",
+                 "Record the processing (purpose, lawful basis, retention, processors) and update the privacy notice if a new "
+                 "third party receives the data."],
+                "Re-run the scan.", "https://gdpr-info.eu/art-25-gdpr/"),
     "dast": (["Reproduce the issue with the request in the evidence, fix it in the application code or web server "
               "configuration, and deploy.", "Add the missing security header or setting at the framework level so "
               "every route gets it."],
@@ -476,7 +484,7 @@ def guidance(f: dict) -> dict:
     cwe = str(f.get("cwe") or "")
     m = re.match(r"CWE-\d+", cwe)
     cwe = m.group(0) if m else cwe
-    hit = CWE.get(cwe) if eng in ("sast", "dast", "aibom", "iac") or not ENGINE.get(eng) else None
+    hit = CWE.get(cwe) if eng in ("sast", "dast", "aibom", "iac", "mobile", "privacy") or not ENGINE.get(eng) else None
     if not hit and _FAMILY_OF.get(cwe) and not (eng in ("sca", "container") and f.get("fixed_version")):
         hit = _FAMILY[_FAMILY_OF[cwe]]
     steps, verify, ref = hit or ENGINE.get(eng) or ENGINE["sast"]

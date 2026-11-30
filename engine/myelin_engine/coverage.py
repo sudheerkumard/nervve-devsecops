@@ -37,6 +37,10 @@ MANIFESTS = ("requirements*.txt", "Pipfile", "Pipfile.lock", "poetry.lock", "pdm
 IAC_FILES = ("Dockerfile", "Dockerfile.*", "*.dockerfile", "*.tf", "*.tfvars", "*.bicep", "Chart.yaml",
              "docker-compose*.yml", "docker-compose*.yaml", "compose.yml", "compose.yaml", "*.template.json",
              "kustomization.yaml", "kustomization.yml", "serverless.yml", "*.cfn.yaml", "*.cfn.json")
+MOBILE_FILES = ("*.apk", "*.aab", "*.ipa", "AndroidManifest.xml", "Info.plist", "*.swift", "*.dart", "pubspec.yaml", "Podfile",
+                "firestore.rules", "database.rules.json", "storage.rules")
+PII_MODEL = re.compile(r"(?i)(^|/)(models?|entit(?:y|ies)|schemas?|dto|migrations?)(/|\.py$)|schema\.prisma$|openapi|swagger")
+ANSIBLE_PATH = re.compile(r"(^|/)(roles/[^/]+/tasks|playbooks?|group_vars|host_vars)/[^/]+\.ya?ml$|(^|/)(site|playbook)\.ya?ml$")
 K8S_HINT = re.compile(r"^\s*(apiVersion:\s*\S+|kind:\s*(Deployment|Pod|Service|Ingress|StatefulSet|DaemonSet|CronJob|Job|"
                       r"Role|ClusterRole|RoleBinding|ClusterRoleBinding|NetworkPolicy|ConfigMap|Secret|Application|"
                       r"Kustomization|HelmRelease))", re.M)
@@ -51,7 +55,7 @@ AI_FILES = ("*.gguf", "*.safetensors", "*.onnx", "*.pt", "*.ckpt", "mcp.json", "
 
 def inventory(root: str) -> dict:
     """Count what is in the repository, per domain (cheap walk; no file over 1 MB is read)."""
-    inv = {"files": 0, "languages": {}, "manifests": [], "iac": [], "pipelines": [], "ai": []}
+    inv = {"files": 0, "languages": {}, "manifests": [], "iac": [], "pipelines": [], "ai": [], "mobile": [], "data": []}
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP and not d.startswith(".") or d in (".github", ".circleci", ".gitlab")]
         rel_dir = os.path.relpath(dirpath, root)
@@ -65,7 +69,12 @@ def inventory(root: str) -> dict:
                     break
             if any(fnmatch.fnmatch(fn, m) for m in MANIFESTS):
                 inv["manifests"].append(rel)
-            if any(fnmatch.fnmatch(fn, m) for m in IAC_FILES):
+            if any(fnmatch.fnmatch(fn, m) for m in MOBILE_FILES) and len(inv["mobile"]) < 500:
+                inv["mobile"].append(rel)
+            if (ext in (".sql", ".proto", ".prisma", ".graphql", ".csv") or PII_MODEL.search(rel)) and len(inv["data"]) < 500:
+                inv["data"].append(rel)
+            if any(fnmatch.fnmatch(fn, m) for m in IAC_FILES) or fn == "ansible.cfg" or fnmatch.fnmatch(fn, "Pulumi*.yaml") \
+                    or ANSIBLE_PATH.search(rel):
                 inv["iac"].append(rel)
             elif ext in (".yml", ".yaml", ".json") and _looks_k8s(os.path.join(dirpath, fn), ext):
                 inv["iac"].append(rel)
@@ -201,7 +210,7 @@ def build(inv: dict, engines: list[str], tools_used: list[str], findings: list[d
     iac_tools = ["RAT Flea IaC rules"] + [t for t in ("checkov", "trivy") if t in tools_used
                                                and (t != "trivy" or "iac" in run_info.get(t, {}).get("domains", ["iac"]))]
     cov["iac"] = {"applicable": bool(inv.get("iac")), "assessed": "iac" in engines and bool(inv.get("iac")),
-                  "examined": f"{len(inv.get('iac') or [])} files (Dockerfile, Kubernetes, Helm, Terraform, Bicep, Compose)" if inv.get("iac") else "",
+                  "examined": f"{len(inv.get('iac') or [])} files (Dockerfile, Kubernetes, Helm, Terraform, Bicep, Compose, Ansible, Pulumi)" if inv.get("iac") else "",
                   "depth": "Misconfiguration against CIS and cloud-provider baselines", "tools": tools_for(iac_tools)}
     cov["cicd"] = {"applicable": bool(inv.get("pipelines")), "assessed": "cicd" in engines and bool(inv.get("pipelines")),
                    "examined": f"{len(inv.get('pipelines') or [])} pipeline definitions" if inv.get("pipelines") else "",
@@ -209,6 +218,18 @@ def build(inv: dict, engines: list[str], tools_used: list[str], findings: list[d
     cov["aibom"] = {"applicable": bool(inv.get("ai")), "assessed": "aibom" in engines and bool(inv.get("ai")),
                     "examined": f"{len(inv.get('ai') or [])} files using models, agents or MCP" if inv.get("ai") else "",
                     "depth": "OWASP Top 10 for LLM Applications", "tools": [{"name": "RAT Flea AI-BOM rules", "version": ""}]}
+    cov["mobile"] = {"applicable": bool(inv.get("mobile")), "assessed": "mobile" in engines and bool(inv.get("mobile")),
+                     "examined": f"{len(inv.get('mobile') or [])} mobile files (source, build files, manifests, APK/AAB/IPA)"
+                     if inv.get("mobile") else "",
+                     "depth": "OWASP MASVS v2 and Mobile Top 10 (2024): storage, crypto, auth, network, platform, code, resilience",
+                     "tools": [{"name": "RAT Flea mobile rules", "version": ""}]}
+    has_code = bool(inv.get("languages")) or bool(inv.get("data"))
+    cov["privacy"] = {"applicable": has_code, "assessed": "privacy" in engines and has_code,
+                      "examined": (f"{sum((inv.get('languages') or {}).values())} source files and {len(inv.get('data') or [])} "
+                                   "schema / model / data files") if has_code else "",
+                      "depth": "Personal-data inventory, PII in logs, URLs, analytics and AI prompts, unencrypted identifiers, "
+                               "committed personal data (GDPR, DPDP Act 2023, PCI DSS, HIPAA)",
+                      "tools": [{"name": "RAT Flea privacy rules", "version": ""}]}
     for k, c in cov.items():
         if k in found_domains and k in engines:         # an engine found something, so the domain was examined
             c["applicable"] = c["assessed"] = True
@@ -223,6 +244,7 @@ def build(inv: dict, engines: list[str], tools_used: list[str], findings: list[d
                                    else "no dependency manifests"), "license": "no third-party components",
                            "supply": "no third-party components", "iac": "no infrastructure-as-code files",
                            "cicd": "no pipeline definitions", "aibom": "no AI models, agents or MCP servers",
+                           "mobile": "no Android, iOS, Flutter or React Native app", "privacy": "no source code or data schemas",
                            "secrets": "empty repository"}.get(k, "not applicable")
         elif not c["assessed"]:
             c["reason"] = "no applicable source language rules" if k == "sast" and k in engines else "engine not selected for this scan"
@@ -247,3 +269,60 @@ def reconciled(cov: dict, selected: list[str] | tuple[str, ...]) -> list[str]:
     return [k for k in selected if (c := cov.get(k)) and (c.get("complete") or (
         not c.get("applicable") and not c.get("errors") and not (
             k in ("sca", "license", "supply") and c.get("unresolved_inputs"))))]
+
+
+# Every kind of application-security testing, what covers it, and what does not. One source for the documentation
+# (docs/reference/testing-coverage.md is generated from this) and the console, so claims never run ahead of the product.
+# status: "covered" | "partial" | "not_covered"
+TESTING_MATRIX = [
+    ("Static code analysis (SAST)", "covered", "sast",
+     "Data-flow (taint) and pattern rules for 14 languages; SARIF import for anything else."),
+    ("Software composition analysis (SCA)", "covered", "sca",
+     "Direct and transitive dependencies from lock files, manifests and binaries; function-level reachability; VEX."),
+    ("Secrets detection", "covered", "secrets",
+     "Provider-format and entropy rules in code and configuration; git history with gitleaks; optional live validation."),
+    ("Infrastructure as Code", "covered", "iac",
+     "Terraform, CloudFormation, ARM, Bicep, Kubernetes, Helm, Dockerfile, Compose, Ansible and Pulumi."),
+    ("Container image scanning", "covered", "container", "OS and language packages, binaries, end of life and secrets in layers."),
+    ("Dynamic testing (DAST)", "covered", "dast", "Transport, headers, authentication and active checks against the running app."),
+    ("API security testing", "covered", "dast",
+     "OpenAPI-driven testing including multi-user authorisation (object, property and function level)."),
+    ("Mobile application security (MASVS)", "covered", "mobile",
+     "Android, iOS, Flutter and React Native source, Gradle and Firebase rules, and built APK / AAB / IPA files."),
+    ("Privacy and personal data", "covered", "privacy",
+     "PII inventory, PII in logs, URLs, analytics and AI prompts, unencrypted identifiers, committed personal data."),
+    ("AI, LLM and coding-agent security", "covered", "aibom",
+     "OWASP LLM Top 10 and Agentic Top 10: prompts, models, tools, MCP servers and agent rule files."),
+    ("CI pipeline security", "covered", "cicd", "OWASP Top 10 CI/CD risks across GitHub, GitLab, Azure DevOps, Jenkins and more."),
+    ("Continuous delivery and GitOps", "covered", "cicd", "Argo CD and Flux configuration, approvals and release integrity."),
+    ("Software supply-chain defence", "covered", "supply",
+     "Malicious and look-alike packages, install-time behaviour, dependency confusion, release-age cooldowns."),
+    ("Licence compliance", "covered", "license", "Declared and detected licences against policy, with conflicts and obligations."),
+    ("SBOM and cryptography inventory", "covered", "sca", "CycloneDX and SPDX SBOMs; CycloneDX CBOM with post-quantum readiness."),
+    ("End-of-life software", "covered", "sca", "Runtimes, frameworks, images, operating systems and platforms past support."),
+    ("Binary, firmware and driver analysis", "covered", "sca", "Components and versions identified inside native binaries and firmware."),
+    ("Repository posture", "covered", "cicd", "OpenSSF OSPS Baseline controls for the repository and its settings."),
+    ("Cloud security posture (CSPM)", "covered", "cspm", "Azure, AWS and Google Cloud, live read-only or from an inventory export."),
+    ("Kubernetes security posture (KSPM)", "covered", "kspm", "Pod Security Standards, RBAC, exposure and network isolation."),
+    ("Cloud identities and entitlements (CIEM)", "covered", "ciem", "Admin and escalation rights, MFA, key age, dormant and external access."),
+    ("Runtime workload detection", "partial", "runtime",
+     "Ingests Falco and Tetragon detections and links them to code; it does not ship its own sensor."),
+    ("Attack-path analysis", "covered", "paths", "Internet exposure to weakness to privilege or data, across code, cloud and runtime."),
+    ("Mobile dynamic / runtime testing", "not_covered", None,
+     "No on-device instrumentation (jailbreak/root detection bypass, runtime hooking). Static and binary analysis only."),
+    ("Fuzz testing", "not_covered", None, "No coverage-guided fuzzing. Import results from your fuzzer as SARIF."),
+    ("Interactive testing (IAST) and RASP", "not_covered", None, "No in-process agent. Use DAST plus reachability instead."),
+    ("Business-logic testing", "partial", "dast",
+     "Authorisation flaws between users are tested; workflow and business rules need manual testing."),
+    ("Smart contracts", "not_covered", None, "No Solidity / Vyper analysis."),
+    ("Other languages", "partial", "sast",
+     "Dart and Objective-C get mobile rules only; Perl, Elixir, Lua, R and COBOL have no SAST rules (SARIF import works)."),
+    ("Manual penetration testing and threat modelling", "not_covered", None,
+     "Human-led activities; findings from them can be imported and tracked alongside scan results."),
+]
+
+
+def testing_matrix(engines_run=None) -> list[dict]:
+    ran = set(engines_run or [])
+    return [{"type": t, "status": s, "engine": e, "detail": d, **({"ran": e in ran} if engines_run is not None and e else {})}
+            for t, s, e, d in TESTING_MATRIX]

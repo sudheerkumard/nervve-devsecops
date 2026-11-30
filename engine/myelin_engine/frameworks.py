@@ -179,6 +179,8 @@ BY_ENGINE = {
     "cicd": {"iso": ["8.25"], "ssdf": ["PO.3", "PS.1"], "nist": ["SR-3"], "soc2": ["CC8.1"]},
     "license": {"iso": ["5.32"], "ssdf": ["PW.4"], "soc2": ["CC9.2"]},
     "aibom": {"ssdf": ["PW.4"], "nist": ["SR-3"], "soc2": ["CC9.2"]},
+    "mobile": {"pci": ["6.2.4"], "iso": ["8.28"], "ssdf": ["PW.7"], "nist": ["SA-11"], "soc2": ["CC8.1"]},
+    "privacy": {"pci": ["3.3.1", "3.5.1"], "iso": ["5.34", "8.11"], "nist": ["PT-2", "SI-12"], "soc2": ["CC6.1"]},
     "supply": {"pci": ["6.3.2"], "iso": ["8.8"], "ssdf": ["PW.4", "PS.1"], "nist": ["SR-3"], "soc2": ["CC9.2"], "cra": ["I.2(a)", "I.2(f)"]},
     "dast": {"pci": ["6.2.4"], "ssdf": ["PW.7", "RV.1"], "nist": ["SA-11", "RA-5"], "soc2": ["CC7.1"]},
 }

@@ -376,7 +376,7 @@ def cmd_precommit(a):
             with open(dest, "wb") as fh:
                 fh.write(data)
         os.environ.setdefault("MYELIN_OFFLINE", "1")
-        res = orchestrator.scan(tmp, repo="pre-commit", engines=["sast", "secrets", "iac", "cicd", "aibom", "supply"], use_external=False)
+        res = orchestrator.scan(tmp, repo="pre-commit", engines=["sast", "secrets", "iac", "cicd", "aibom", "supply", "mobile", "privacy"], use_external=False)
     fs = [f for f in res["findings"] if f.get("engine") != "meta"]
     d = policy.evaluate(fs, policy.load(a.policy) if a.policy else policy.DEFAULT_POLICY)
     for f in fs[:30]:

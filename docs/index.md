@@ -11,7 +11,7 @@ hide:
 
 # Secure the code, the pipeline, the cloud and the workload, with one policy
 
-One finding queue for fifteen engines, from a developer's commit to a running container. Every result is ranked by how
+One finding queue for seventeen engines, from a developer's commit to a running container. Every result is ranked by how
 an attacker would actually use it, gated by one policy, routed to its owner and proven to auditors.
 
 [Get started](getting-started/quick-start.md){ .md-button .md-button--primary } [Evaluate it](getting-started/evaluate.md){ .md-button }

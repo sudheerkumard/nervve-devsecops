@@ -213,7 +213,7 @@ def execute(src: dict, token: str | None, decide, *, advisory_lookup=None) -> di
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-CODE_ENGINES = ("sca", "license", "sast", "secrets", "iac", "cicd", "aibom", "supply")
+CODE_ENGINES = ("sca", "license", "sast", "secrets", "iac", "cicd", "aibom", "supply", "mobile", "privacy")
 
 
 def start_scan(repo, store_factory, tenant_id, src, actor, *, token_resolver, decide, synchronous=False, on_scanned=None):

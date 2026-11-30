@@ -2,7 +2,7 @@
 
 # Detection rules
 
-RAT Flea DevSec ships **287 built-in rules** across 12 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
+RAT Flea DevSec ships **739 built-in rules** across 17 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
 
 <div class="grid cards" markdown>
 
@@ -10,19 +10,49 @@ RAT Flea DevSec ships **287 built-in rules** across 12 rule sets. Runtime detect
 
     ---
 
-    47 rules · [jump](#sast)
+    55 rules · [jump](#sast)
+
+-   **Code (SAST): data-flow and hardening rules**
+
+    ---
+
+    181 rules · [jump](#sast-taint)
 
 -   **Secrets**
 
     ---
 
-    14 rules · [jump](#secrets)
+    59 rules · [jump](#secrets)
 
 -   **Infrastructure as Code**
 
     ---
 
-    29 rules · [jump](#iac)
+    147 rules · [jump](#iac)
+
+-   **Ansible and Pulumi**
+
+    ---
+
+    20 rules · [jump](#automation)
+
+-   **Application, server and mobile configuration**
+
+    ---
+
+    32 rules · [jump](#config)
+
+-   **Mobile applications (OWASP MASVS)**
+
+    ---
+
+    27 rules · [jump](#mobile)
+
+-   **Privacy and personal data**
+
+    ---
+
+    14 rules · [jump](#privacy)
 
 -   **CI pipeline posture**
 
@@ -46,13 +76,13 @@ RAT Flea DevSec ships **287 built-in rules** across 12 rule sets. Runtime detect
 
     ---
 
-    10 rules · [jump](#supply)
+    13 rules · [jump](#supply)
 
 -   **Live application & API testing**
 
     ---
 
-    23 rules · [jump](#dast)
+    27 rules · [jump](#dast)
 
 -   **Cloud posture (CSPM)**
 
@@ -131,6 +161,200 @@ RAT Flea DevSec ships **287 built-in rules** across 12 rule sets. Runtime detect
 | `NM-SAST-038` | File inclusion from request input | :material-alert-octagon:{ .crit } critical | CWE-98 |
 | `NM-SAST-039` | SQL fragment built from params | :material-alert:{ .high } high | CWE-89 |
 | `NM-SAST-040` | Command, YAML or Marshal input from params | :material-alert:{ .high } high | CWE-78 |
+| `NM-SAST-048` | Unbounded buffer copy (overflow risk) | :material-alert:{ .high } high | CWE-120 |
+| `NM-SAST-049` | Shell command built at run time | :material-alert:{ .high } high | CWE-78 |
+| `NM-SAST-050` | TLS peer verification disabled | :material-alert:{ .high } high | CWE-295 |
+| `NM-SAST-051` | Unsafe Android WebView or storage setting | :material-alert-circle-outline:{ .med } medium | CWE-749 |
+| `NM-SAST-052` | Weak cryptographic algorithm | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `NM-SAST-053` | Insecure iOS crypto, keychain or TLS trust | :material-alert:{ .high } high | CWE-295 |
+| `NM-SAST-054` | TLS verification disabled | :material-alert:{ .high } high | CWE-295 |
+| `NM-SAST-055` | Unverified download or script piped to a shell | :material-alert-circle-outline:{ .med } medium | CWE-494 |
+
+## Code (SAST): data-flow and hardening rules { #sast-taint }
+
+| Rule | What it finds | Severity | Reference |
+|---|---|---|---|
+| `nervve.bash.pipe-to-shell` | A downloaded script is run without checking it; whoever controls the URL (or the network) | :material-alert-circle-outline:{ .med } medium | CWE-494 |
+| `nervve.bash.tls-verification-disabled` | Certificate checks are disabled for this download, so it can be replaced in transit. | :material-alert-circle-outline:{ .med } medium | CWE-295 |
+| `nervve.bash.eval-injection` | eval runs a string built from variables; anything in them runs as code. | :material-alert:{ .high } high | CWE-95 |
+| `nervve.bash.world-writable` | chmod 777/666 lets every user change the file. | :material-alert-circle-outline:{ .med } medium | CWE-732 |
+| `nervve.bash.password-on-command-line` | A password on the command line is visible to every user in the process list and in shell history. | :material-alert-circle-outline:{ .med } medium | CWE-214 |
+| `nervve.bash.unquoted-rm` | rm -rf on an unquoted variable path; if the variable is empty this deletes from /. | :material-alert-circle-outline:{ .med } medium | CWE-1286 |
+| `nervve.c.unbounded-copy` | This call copies without a length limit: input longer than the destination overwrites adjacent memory (buffer overflow, often remote code ex | :material-alert:{ .high } high | CWE-120 |
+| `nervve.c.gets` | gets() | :material-alert:{ .high } high | CWE-242 |
+| `nervve.c.unbounded-scanf` | scanf with %s and no field width overflows the buffer on long input. | :material-alert-circle-outline:{ .med } medium | CWE-120 |
+| `nervve.c.format-string` | The format string is not a literal. | :material-alert:{ .high } high | CWE-134 |
+| `nervve.c.command-injection` | A shell command is built at run time. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.c.weak-crypto` | $FN uses a broken algorithm (MD5, SHA-1 for signatures, DES, 3DES, RC4 or ECB mode). | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.c.tls-verification-disabled` | TLS peer verification is turned off, so any certificate is accepted and traffic can be intercepted. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.c.insecure-temp-file` | $FN returns a predictable name; another process can create the file first (symlink attack). | :material-alert-circle-outline:{ .med } medium | CWE-377 |
+| `nervve.c.weak-random` | rand() | :material-information-outline:{ .low } low | CWE-338 |
+| `nervve.c.world-writable` | The file is made writable by every user. | :material-alert-circle-outline:{ .med } medium | CWE-732 |
+| `nervve.c.double-free` | The same pointer is freed twice with no new allocation in between. | :material-alert:{ .high } high | CWE-415 |
+| `nervve.c.use-after-free` | The pointer is used after it was freed. | :material-alert:{ .high } high | CWE-416 |
+| `nervve.c.allocation-size-overflow` | The allocation size is computed with unchecked arithmetic. | :material-alert-circle-outline:{ .med } medium | CWE-190 |
+| `nervve.csharp.sql-injection` | SQL statement built from untrusted request data. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.csharp.command-injection` | Process started with a command line built from untrusted input. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.csharp.path-traversal` | File path built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
+| `nervve.csharp.ssrf` | Server-side request to a URL taken from untrusted input (SSRF). | :material-alert-circle-outline:{ .med } medium | CWE-918 |
+| `nervve.csharp.open-redirect` | Redirect to a location taken from untrusted input, usable for phishing. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `nervve.csharp.xss` | Untrusted input is written as raw HTML (Html.Raw, HtmlString, Response.Write, Content(..., "text/html")), which allows cross-site scripting. | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.csharp.unsafe-deserialisation` | An insecure .NET serializer (BinaryFormatter, NetDataContractSerializer, LosFormatter, SoapFormatter) | :material-alert:{ .high } high | CWE-502 |
+| `nervve.csharp.tls-verification-disabled` | TLS certificate validation always succeeds, so any machine on the network path can impersonate the server. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.csharp.weak-crypto` | Broken or weak cryptography (MD5, SHA1, DES, TripleDES, RC2 or ECB mode). | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.csharp.jwt-validation-disabled` | JWT validation is switched off for the signature, issuer, audience or lifetime; forged or expired tokens are accepted. | :material-alert:{ .high } high | CWE-347 |
+| `nervve.csharp.jwt-issuer-audience-not-validated` | JWT issuer or audience validation is off, so tokens issued for another application are accepted. | :material-alert-circle-outline:{ .med } medium | CWE-287 |
+| `nervve.csharp.cors-any-origin-with-credentials` | CORS accepts every origin with credentials (SetIsOriginAllowed(_ => true) | :material-alert:{ .high } high | CWE-942 |
+| `nervve.csharp.antiforgery-disabled` | Antiforgery validation is turned off for this endpoint; cookie-authenticated requests can be forged. | :material-alert-circle-outline:{ .med } medium | CWE-352 |
+| `nervve.csharp.insecure-cookie` | The cookie is sent over plain HTTP or readable by scripts. | :material-alert-circle-outline:{ .med } medium | CWE-614 |
+| `nervve.csharp.xxe` | The XML parser resolves external entities and DTDs; crafted XML reads local files or makes server requests. | :material-alert:{ .high } high | CWE-611 |
+| `nervve.csharp.weak-random-token` | System.Random is predictable; use RandomNumberGenerator for tokens, keys and passwords. | :material-alert-circle-outline:{ .med } medium | CWE-338 |
+| `nervve.csharp.insecure-tls-version` | SSL 3 or TLS 1.0/1.1 is enabled. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
+| `nervve.go.sql-injection` | SQL statement built from untrusted request data. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.go.command-injection` | Operating-system command built from untrusted input. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.go.path-traversal` | File path built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
+| `nervve.go.ssrf` | Server-side request to a URL taken from untrusted input (SSRF). | :material-alert-circle-outline:{ .med } medium | CWE-918 |
+| `nervve.go.open-redirect` | Redirect to a location taken from untrusted input, usable for phishing. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `nervve.go.xss` | Untrusted input is written into an HTML response without escaping (cross-site scripting), or marked safe with template.HTML. | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.go.tls-verification-disabled` | TLS certificate verification is disabled (InsecureSkipVerify), so any machine on the network path can impersonate the server. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.go.weak-crypto` | Broken or weak cryptography (MD5, SHA-1, DES, 3DES or RC4). | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.go.weak-random` | math/rand is predictable. | :material-information-outline:{ .low } low | CWE-338 |
+| `nervve.go.jwt-unverified` | The JWT is parsed without verifying its signature; anyone can forge its claims. | :material-alert:{ .high } high | CWE-347 |
+| `nervve.go.insecure-tls-version` | TLS 1.0/1.1 is allowed. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
+| `nervve.go.zip-slip` | An archive entry name is joined to the target path without checking it stays inside it (zip slip). | :material-alert-circle-outline:{ .med } medium | CWE-22 |
+| `nervve.go.insecure-cookie` | The cookie is sent over plain HTTP or readable by scripts. | :material-alert-circle-outline:{ .med } medium | CWE-614 |
+| `nervve.go.server-without-timeouts` | http.ListenAndServe has no read or header timeouts, so slow clients can exhaust connections (Slowloris). | :material-information-outline:{ .low } low | CWE-400 |
+| `nervve.java.sql-injection` | SQL statement built from untrusted request data. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.java.command-injection` | Operating-system command built from untrusted input. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.java.path-traversal` | File path built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
+| `nervve.java.ssrf` | Server-side request to a URL taken from untrusted input (SSRF). | :material-alert-circle-outline:{ .med } medium | CWE-918 |
+| `nervve.java.open-redirect` | Redirect to a location taken from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `nervve.java.xss` | Untrusted input is written to the HTTP response without HTML encoding (cross-site scripting). | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.java.xpath-injection` | XPath expression built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-643 |
+| `nervve.java.ldap-injection` | LDAP search filter built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-90 |
+| `nervve.java.trust-boundary-violation` | Untrusted request data is stored in the server-side session, where other code treats it as trusted (trust boundary violation). | :material-alert-circle-outline:{ .med } medium | CWE-501 |
+| `nervve.java.cookie-without-secure` | A cookie is sent without the Secure flag, so the browser also sends it over plain HTTP where it can be read on the network. | :material-alert-circle-outline:{ .med } medium | CWE-614 |
+| `nervve.java.weak-crypto` | Broken or weak encryption algorithm or mode (DES, 3DES, RC2, RC4, Blowfish or ECB). | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.java.weak-crypto-default-mode` | Cipher.getInstance("AES") | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.java.weak-crypto-configured` | The encryption algorithm is read from configuration and the configured value (or the default) | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.java.weak-hash` | Weak hash algorithm (MD2, MD4, MD5 or SHA-1). | :material-alert-circle-outline:{ .med } medium | CWE-328 |
+| `nervve.java.weak-hash-configured` | The hash algorithm is read from configuration and the configured value (or the default) | :material-alert-circle-outline:{ .med } medium | CWE-328 |
+| `nervve.java.weak-random-security-value` | A value from a predictable random generator (java.util.Random, Math.random or ThreadLocalRandom) | :material-alert-circle-outline:{ .med } medium | CWE-330 |
+| `nervve.java.insecure-random` | java.util.Random is predictable. | :material-information-outline:{ .low } low | CWE-338 |
+| `nervve.java.cookie-without-httponly` | A cookie is explicitly marked as readable by page scripts (HttpOnly false), so a cross-site scripting flaw can steal it. | :material-information-outline:{ .low } low | CWE-1004 |
+| `nervve.java.unsafe-deserialisation` | Java native deserialisation (ObjectInputStream.readObject, XMLDecoder) | :material-alert:{ .high } high | CWE-502 |
+| `nervve.java.xxe` | An XML parser is created without disabling DOCTYPE declarations or external entities (XXE). | :material-alert-circle-outline:{ .med } medium | CWE-611 |
+| `nervve.java.tls-verification-disabled` | TLS certificate or host-name verification is disabled (trust-all TrustManager or HostnameVerifier), so any machine on the network path can i | :material-alert:{ .high } high | CWE-295 |
+| `nervve.java.spring-csrf-disabled` | CSRF protection is disabled. | :material-alert-circle-outline:{ .med } medium | CWE-352 |
+| `nervve.java.cors-any-origin-with-credentials` | CORS allows every origin with credentials; any site can call the API as the signed-in user. | :material-alert:{ .high } high | CWE-942 |
+| `nervve.java.jwt-signature-not-verified` | The token is parsed without verifying its signature (parse / parseClaimsJwt / unsecured), so anyone can forge claims. | :material-alert:{ .high } high | CWE-347 |
+| `nervve.java.zip-slip` | An archive entry name is used as a file path without checking it stays inside the target directory (zip slip). | :material-alert-circle-outline:{ .med } medium | CWE-22 |
+| `nervve.java.insecure-tls-version` | An SSL context for SSLv3/TLS 1.0/1.1 is created. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
+| `nervve.java.spring-actuator-exposed` | Every Actuator endpoint (heapdump, env, configprops) | :material-alert-circle-outline:{ .med } medium | CWE-200 |
+| `nervve.js.sql-injection` | SQL statement built from untrusted request data. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.js.command-injection` | Operating-system command built from untrusted input. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.js.code-injection` | Untrusted input is executed as JavaScript (eval, Function, vm, setTimeout with a string). | :material-alert:{ .high } high | CWE-95 |
+| `nervve.js.path-traversal` | File path built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
+| `nervve.js.ssrf` | Server-side request to a URL taken from untrusted input (SSRF). | :material-alert-circle-outline:{ .med } medium | CWE-918 |
+| `nervve.js.open-redirect` | Redirect to a location taken from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `nervve.js.reflected-xss` | Untrusted request data is written into an HTML response without escaping (reflected cross-site scripting). | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.js.dom-xss` | Data from the page URL, a message event or storage is written into the DOM as HTML (DOM-based cross-site scripting). | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.js.nosql-injection` | A MongoDB query uses an object taken directly from the request. | :material-alert-circle-outline:{ .med } medium | CWE-943 |
+| `nervve.js.insecure-deserialisation` | Untrusted data is deserialised with a library that can execute code (node-serialize, serialize-to-js, js-yaml load with the full schema). | :material-alert:{ .high } high | CWE-502 |
+| `nervve.js.prototype-pollution` | An object is merged or assigned with keys taken from the request. | :material-alert-circle-outline:{ .med } medium | CWE-1321 |
+| `nervve.js.tls-verification-disabled` | TLS certificate verification is disabled, so anyone on the network path can impersonate the server. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.js.jwt-unverified` | A JSON Web Token is decoded without verification, or verification accepts the "none" algorithm. | :material-alert:{ .high } high | CWE-347 |
+| `nervve.js.weak-crypto` | Broken or weak cryptography (MD5/SHA-1 for security, DES, RC4 or ECB mode). | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.js.insecure-cookie` | A session cookie is set without the Secure or HttpOnly flag, so it can be sent over plain HTTP or read by injected scripts. | :material-information-outline:{ .low } low | CWE-614 |
+| `nervve.js.session-cookie-flags-missing` | express-session is configured without a cookie that sets secure: true and httpOnly: true, so the session id is sent over plain HTTP and can  | :material-alert-circle-outline:{ .med } medium | CWE-614 |
+| `nervve.js.hardcoded-session-secret` | The session or token signing secret is a literal in the source, so anyone with the code can forge sessions or tokens. | :material-alert-circle-outline:{ .med } medium | CWE-798 |
+| `nervve.js.template-autoescape-disabled` | HTML auto-escaping is turned off for the template engine, so every value rendered into a page is a potential cross-site scripting flaw. | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.js.nosql-where-injection` | A MongoDB $where clause (server-side JavaScript) | :material-alert:{ .high } high | CWE-943 |
+| `nervve.js.log-injection` | Request data is written to the log unmodified. | :material-information-outline:{ .low } low | CWE-117 |
+| `nervve.js.mass-assignment` | The whole request body is written to a database model, so a client can set fields it should not control (role, isAdmin, balance). | :material-alert-circle-outline:{ .med } medium | CWE-915 |
+| `nervve.js.cors-reflect-origin` | CORS trusts every origin (or echoes the caller's origin) | :material-alert:{ .high } high | CWE-942 |
+| `nervve.js.postmessage-any-origin` | postMessage to "*" sends the data to whatever page is in the target window. | :material-alert-circle-outline:{ .med } medium | CWE-345 |
+| `nervve.js.weak-random-token` | Math.random() | :material-alert-circle-outline:{ .med } medium | CWE-338 |
+| `nervve.js.regex-from-input` | A regular expression is built from request data; a crafted pattern hangs the event loop (ReDoS). | :material-alert-circle-outline:{ .med } medium | CWE-1333 |
+| `nervve.js.electron-insecure-webpreferences` | The Electron window gives web content Node.js access or turns off isolation; any XSS becomes code execution on the desktop. | :material-alert:{ .high } high | CWE-94 |
+| `nervve.js.insecure-tls-version` | TLS 1.0/1.1 is allowed. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
+| `nervve.js.disabled-html-escaping` | Raw HTML is rendered from a variable; if it contains user input this is cross-site scripting. | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.kotlin.sql-injection` | SQL built by string concatenation or a string template. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.kotlin.command-injection` | A process is started from a command string built at run time. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.kotlin.webview-javascript-bridge` | A JavaScript bridge exposes app code to every page the WebView loads; any page (or injected script) | :material-alert-circle-outline:{ .med } medium | CWE-749 |
+| `nervve.kotlin.webview-file-access` | WebView file access lets loaded pages read app files (and with universal access, any origin). | :material-alert-circle-outline:{ .med } medium | CWE-200 |
+| `nervve.kotlin.tls-verification-disabled` | TLS certificate or host name checks are disabled, so traffic can be intercepted. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.kotlin.weak-crypto` | A broken algorithm or mode (MD5, SHA-1, DES, RC4, ECB) | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.kotlin.world-readable-storage` | World-readable or world-writable files can be read or changed by every app on the device. | :material-alert:{ .high } high | CWE-732 |
+| `nervve.kotlin.insecure-random` | java.util.Random / kotlin.random are predictable; use SecureRandom for tokens, keys and passwords. | :material-alert-circle-outline:{ .med } medium | CWE-338 |
+| `nervve.kotlin.cleartext-http` | The app talks to a server over plain HTTP; anyone on the network can read or change the traffic. | :material-alert-circle-outline:{ .med } medium | CWE-319 |
+| `nervve.php.sql-injection` | SQL statement built from request data. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.php.command-injection` | Operating-system command built from request data. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.php.code-injection` | Request data is executed as PHP code or deserialised (eval, assert, create_function, preg_replace /e, unserialize). | :material-alert:{ .high } high | CWE-94 |
+| `nervve.php.file-inclusion` | A file is included or opened by a path from request data (local/remote file inclusion, path traversal). | :material-alert:{ .high } high | CWE-98 |
+| `nervve.php.ssrf` | Server-side request to a URL from request data (SSRF). | :material-alert-circle-outline:{ .med } medium | CWE-918 |
+| `nervve.php.xss` | Request data is echoed into the page without HTML encoding (cross-site scripting). | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.php.open-redirect` | Redirect to a location from request data, usable for phishing. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `nervve.php.weak-crypto` | A fast hash (md5/sha1) | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.php.unsafe-deserialisation` | unserialize() | :material-alert:{ .high } high | CWE-502 |
+| `nervve.php.path-traversal` | A file path comes straight from the request; ../ reads or writes any file the web server can access. | :material-alert:{ .high } high | CWE-22 |
+| `nervve.php.xxe` | External entities are enabled for the XML parser; crafted XML reads local files. | :material-alert:{ .high } high | CWE-611 |
+| `nervve.php.weak-random-token` | rand()/mt_rand()/uniqid() | :material-alert-circle-outline:{ .med } medium | CWE-338 |
+| `nervve.php.loose-comparison-auth` | A hash or token is compared with ==; PHP type juggling makes "0e..." strings equal. | :material-alert-circle-outline:{ .med } medium | CWE-697 |
+| `nervve.python.sql-injection` | SQL statement built from untrusted input (…). | :material-alert:{ .high } high | CWE-89 |
+| `nervve.python.command-injection` | Operating-system command built from untrusted input. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.python.code-injection` | Untrusted input is evaluated as Python code. | :material-alert:{ .high } high | CWE-95 |
+| `nervve.python.template-injection` | Untrusted input is compiled as a template (server-side template injection), which usually allows remote code execution. | :material-alert:{ .high } high | CWE-1336 |
+| `nervve.python.path-traversal` | File path built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
+| `nervve.python.ssrf` | Server-side request to a URL taken from untrusted input (SSRF). | :material-alert-circle-outline:{ .med } medium | CWE-918 |
+| `nervve.python.open-redirect` | Redirect to a location taken from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `nervve.python.xss` | Untrusted input is returned as HTML without escaping (cross-site scripting). | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.python.insecure-deserialisation` | Untrusted data is deserialised with a format that can construct arbitrary objects (pickle, marshal, shelve, unsafe YAML). | :material-alert:{ .high } high | CWE-502 |
+| `nervve.python.xxe` | XML is parsed with a library that resolves external entities by default (XXE), which can disclose local files or reach internal hosts. | :material-alert-circle-outline:{ .med } medium | CWE-611 |
+| `nervve.python.ldap-injection` | LDAP filter built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-90 |
+| `nervve.python.tls-verification-disabled` | TLS certificate verification is turned off, so any machine on the network path can impersonate the server and read or change the traffic. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.python.jwt-unverified` | JSON Web Token decoded without verifying its signature, so anyone can forge a token with any claims. | :material-alert:{ .high } high | CWE-347 |
+| `nervve.python.weak-cipher` | Broken or weak cryptography (DES, RC4, Blowfish, or a block cipher in ECB mode). | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.python.weak-password-hash` | A fast general-purpose hash (MD5, SHA-1 or SHA-256) | :material-alert-circle-outline:{ .med } medium | CWE-916 |
+| `nervve.python.flask-secret-hardcoded` | The web framework's session-signing key is a constant in the source code. | :material-alert:{ .high } high | CWE-798 |
+| `nervve.python.archive-extraction` | Every member of the archive is extracted without checking its path, so a crafted archive writes outside the target directory (zip slip). | :material-alert-circle-outline:{ .med } medium | CWE-22 |
+| `nervve.python.cors-any-origin-with-credentials` | CORS allows every origin together with credentials, so any web site can make authenticated calls as the user. | :material-alert:{ .high } high | CWE-942 |
+| `nervve.python.insecure-session-cookie` | Session or CSRF cookies are sent over plain HTTP or readable by scripts. | :material-alert-circle-outline:{ .med } medium | CWE-614 |
+| `nervve.python.debug-enabled` | Debug mode exposes an interactive debugger or detailed errors (code execution, secrets). | :material-alert-circle-outline:{ .med } medium | CWE-489 |
+| `nervve.python.csrf-exempt` | CSRF protection is switched off for this view; a malicious page can submit the request with the user's session. | :material-alert-circle-outline:{ .med } medium | CWE-352 |
+| `nervve.python.weak-random-token` | The random module is predictable; use secrets.token_urlsafe / secrets.choice for tokens, passwords and keys. | :material-alert-circle-outline:{ .med } medium | CWE-338 |
+| `nervve.python.insecure-tls-version` | TLS 1.0/1.1 or SSLv3 is allowed. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
+| `nervve.python.bind-all-interfaces` | The server listens on every network interface. | :material-information-outline:{ .low } low | CWE-1327 |
+| `nervve.ruby.sql-injection` | SQL fragment built from request parameters. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.ruby.command-injection` | Shell command built from request parameters. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.ruby.code-injection` | Request data is evaluated as Ruby code or used to pick a method or class (eval, instance_eval, send, constantize). | :material-alert:{ .high } high | CWE-94 |
+| `nervve.ruby.unsafe-deserialisation` | Request data is deserialised with Marshal or unsafe YAML, which can run code. | :material-alert:{ .high } high | CWE-502 |
+| `nervve.ruby.path-traversal` | File path built from request parameters. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
+| `nervve.ruby.open-redirect` | Redirect to a location from request parameters, usable for phishing. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `nervve.ruby.xss` | Request data is marked HTML-safe or rendered inline without escaping (cross-site scripting). | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.ruby.ssl-verify-none` | TLS certificate verification is disabled (VERIFY_NONE), so any machine on the network path can impersonate the server. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.ruby.mass-assignment` | params.permit! accepts every attribute, so a request can set admin flags or foreign keys. | :material-alert:{ .high } high | CWE-915 |
+| `nervve.ruby.csrf-disabled` | Rails CSRF verification is skipped; cookie-authenticated requests can be forged by another site. | :material-alert-circle-outline:{ .med } medium | CWE-352 |
+| `nervve.ruby.ssrf` | The server fetches a URL taken from the request (SSRF); attackers reach internal services and cloud metadata. | :material-alert:{ .high } high | CWE-918 |
+| `nervve.ruby.weak-crypto` | MD5, SHA-1 or DES is used. | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.ruby.insecure-session-config` | Rails is configured without HTTPS enforcement or with insecure cookies. | :material-alert-circle-outline:{ .med } medium | CWE-319 |
+| `nervve.rust.sql-injection` | SQL built with format!. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.rust.command-injection` | A shell is started with a command line built at run time. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.rust.tls-verification-disabled` | Certificate or host name verification is turned off, so connections can be intercepted. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.rust.weak-crypto` | MD5, SHA-1, DES or RC4 is used. | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.rust.insecure-random` | A non-cryptographic generator seeded with a fixed or time-based value is predictable. | :material-information-outline:{ .low } low | CWE-338 |
+| `nervve.scala.sql-injection` | SQL built by concatenation or s"" interpolation. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.scala.command-injection` | A shell command is built from a string at run time. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.scala.weak-crypto` | A broken algorithm or mode (MD5, SHA-1, DES, RC4, ECB) | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.scala.open-redirect` | The redirect target comes from the request; attackers can send users to a phishing site. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `nervve.scala.tls-trust-all` | Certificate or host name checks are disabled, so connections can be intercepted. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.swift.weak-crypto` | A broken hash or cipher (MD5, SHA-1, DES, 3DES, RC4, ECB mode) | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.swift.tls-trust-all` | The authentication challenge is answered with the server's own trust object without evaluating it, so any certificate is accepted. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.swift.keychain-always-accessible` | Keychain items marked kSecAttrAccessibleAlways are readable while the device is locked and in backups. | :material-alert-circle-outline:{ .med } medium | CWE-311 |
+| `nervve.swift.secret-in-userdefaults` | A credential is stored in UserDefaults, an unencrypted plist. | :material-alert-circle-outline:{ .med } medium | CWE-312 |
+| `nervve.swift.sql-injection` | SQL built with string interpolation. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.swift.cleartext-http` | The app requests a plain-HTTP URL; traffic can be read or changed on the network. | :material-alert-circle-outline:{ .med } medium | CWE-319 |
+| `nervve.swift.uiwebview` | UIWebView is deprecated and lacks the isolation of WKWebView. | :material-information-outline:{ .low } low | CWE-1104 |
 
 ## Secrets { #secrets }
 
@@ -148,6 +372,51 @@ RAT Flea DevSec ships **287 built-in rules** across 12 rule sets. Runtime detect
 | `NM-SEC-013` | Anthropic API key | :material-alert-octagon:{ .crit } critical | CWE-798 |
 | `NM-SEC-014` | Hugging Face access token | :material-alert:{ .high } high | CWE-798 |
 | `NM-SEC-015` | Azure OpenAI / Cognitive Services key | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-016` | GitLab access token | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-017` | Bitbucket app password / access token | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-018` | Atlassian API token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-019` | npm access token | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-020` | PyPI upload token | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-021` | Docker Hub personal access token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-022` | NuGet API key | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-023` | RubyGems API key | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-024` | Artifactory API or reference token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-025` | CircleCI / Travis / Buildkite token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-026` | Google Cloud service account key | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-027` | Google OAuth client secret | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-028` | Azure Entra ID client secret | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-029` | Azure SAS token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-030` | Azure connection string key | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-031` | Alibaba Cloud AccessKey ID | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-032` | Tencent Cloud SecretId | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-033` | DigitalOcean token | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-034` | HashiCorp Vault token | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-035` | Terraform Cloud API token | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-036` | Doppler / Pulumi token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-037` | Heroku / Fly.io / Vercel token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-038` | Cloudflare API token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-039` | Kubernetes client key in kubeconfig | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-040` | Database connection string with password | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-041` | Stripe restricted key / webhook secret | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-042` | PayPal Braintree access token | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-043` | Square access token | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-044` | Shopify access token | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-045` | Twilio API key | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-046` | SendGrid API key | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-047` | Mailgun / Mailchimp API key | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-048` | Slack webhook | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-049` | Microsoft Teams / Discord webhook | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-050` | Telegram bot token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-051` | Discord bot token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-052` | Linear / Notion / Airtable / Asana token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-053` | Postman API key | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-054` | Datadog / New Relic / Sentry / Grafana token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-055` | Okta / Auth0 / Twitch / Facebook token | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-056` | Age / PGP / PuTTY private key | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-057` | Encrypted private key or keystore password | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-058` | Package registry credentials file | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-059` | Generic bearer / basic credential in a URL or header | :material-alert:{ .high } high | CWE-798 |
+| `NM-SEC-060` | AI provider key (Groq, Mistral, Cohere, Replicate, Perplexity, xAI) | :material-alert-octagon:{ .crit } critical | CWE-798 |
 | `NM-SEC-009` | JWT | :material-alert-circle-outline:{ .med } medium | CWE-798 |
 | `NM-SEC-010` | Generic credential assignment | :material-alert:{ .high } high | CWE-798 |
 
@@ -184,6 +453,237 @@ RAT Flea DevSec ships **287 built-in rules** across 12 rule sets. Runtime detect
 | `NM-IAC-038` | … container '…' has no resource limits | :material-information-outline:{ .low } low |  |
 | `NM-IAC-039` | … container '…' image … | :material-alert-circle-outline:{ .med } medium |  |
 | `NM-IAC-040` | … container '…' has a hard-coded secret (…) | :material-alert:{ .high } high |  |
+| `NM-IAC-100` | Security group allows all outbound traffic to the internet | :material-information-outline:{ .low } low | CWE-284 |
+| `NM-IAC-101` | Security group allows the internet to reach administration or data ports | :material-alert:{ .high } high | CIS AWS Foundations 5.2 |
+| `NM-IAC-102` | Default security group has rules (it should deny all traffic) | :material-information-outline:{ .low } low | CIS AWS Foundations 5.4 |
+| `NM-IAC-103` | Network ACL allows the internet to reach administration ports | :material-alert-circle-outline:{ .med } medium | CIS AWS Foundations 5.1 |
+| `NM-IAC-104` | Instance gets a public IP address | :material-alert-circle-outline:{ .med } medium | CWE-284 |
+| `NM-IAC-105` | Subnet assigns public IP addresses to everything launched in it | :material-information-outline:{ .low } low | CWE-284 |
+| `NM-IAC-106` | Load balancer listener accepts plain HTTP without redirecting to HTTPS | :material-alert-circle-outline:{ .med } medium | CWE-319 |
+| `NM-IAC-107` | Load balancer listener allows TLS versions below 1.2 | :material-alert-circle-outline:{ .med } medium | CWE-326 |
+| `NM-IAC-108` | Application load balancer does not drop invalid HTTP headers | :material-information-outline:{ .low } low | CWE-444 |
+| `NM-IAC-109` | CloudFront distribution allows plain HTTP to viewers | :material-alert-circle-outline:{ .med } medium | CWE-319 |
+| `NM-IAC-110` | CloudFront distribution allows TLS versions below 1.2 | :material-alert-circle-outline:{ .med } medium | CWE-326 |
+| `NM-IAC-111` | CloudFront distribution has no web application firewall | :material-information-outline:{ .low } low | CWE-284 |
+| `NM-IAC-112` | API Gateway method has no authorisation | :material-alert-circle-outline:{ .med } medium | CWE-306 |
+| `NM-IAC-113` | Lambda function URL accepts unauthenticated calls | :material-alert:{ .high } high | CWE-306 |
+| `NM-IAC-114` | Lambda function can be invoked by anyone | :material-alert:{ .high } high | CWE-284 |
+| `NM-IAC-115` | EKS cluster API endpoint is open to the whole internet | :material-alert:{ .high } high | CIS Amazon EKS 5.4 |
+| `NM-IAC-116` | Database is publicly accessible | :material-alert:{ .high } high | CIS AWS Foundations 2.3.3 |
+| `NM-IAC-117` | Search domain is not inside a VPC | :material-alert:{ .high } high | CWE-284 |
+| `NM-IAC-118` | Notebook instance has direct internet access | :material-alert-circle-outline:{ .med } medium | CWE-284 |
+| `NM-IAC-119` | Kafka cluster allows unencrypted client connections | :material-alert-circle-outline:{ .med } medium | CWE-319 |
+| `NM-IAC-120` | Classic load balancer listens on plain HTTP or has no access logs | :material-alert-circle-outline:{ .med } medium | CWE-319 |
+| `NM-IAC-121` | Network security group allows the internet to reach administration or data ports | :material-alert:{ .high } high | CIS Microsoft Azure Foundations 6.1-6.4 |
+| `NM-IAC-122` | Database firewall allows the whole internet | :material-alert-octagon:{ .crit } critical | CIS Microsoft Azure Foundations 4.1.2 |
+| `NM-IAC-123` | Service accepts connections from public networks | :material-alert-circle-outline:{ .med } medium | CIS Microsoft Azure Foundations |
+| `NM-IAC-124` | AKS API server is reachable from the whole internet | :material-alert:{ .high } high | CIS Azure Kubernetes Service 5.4 |
+| `NM-IAC-125` | AKS cluster has no network policy | :material-alert-circle-outline:{ .med } medium | CIS Azure Kubernetes Service 5.4 |
+| `NM-IAC-126` | App Service accepts plain HTTP or old TLS | :material-alert-circle-outline:{ .med } medium | CIS Microsoft Azure Foundations 9.2-9.3 |
+| `NM-IAC-127` | Service allows TLS versions below 1.2 | :material-alert-circle-outline:{ .med } medium | CIS Microsoft Azure Foundations |
+| `NM-IAC-128` | Cache accepts unencrypted connections | :material-alert:{ .high } high | CWE-319 |
+| `NM-IAC-129` | Database does not enforce TLS | :material-alert:{ .high } high | CIS Microsoft Azure Foundations 4.3.1 |
+| `NM-IAC-130` | Plain FTP deployment is allowed | :material-alert-circle-outline:{ .med } medium | CIS Microsoft Azure Foundations 9.10 |
+| `NM-IAC-131` | Storage account network rules allow all networks | :material-alert-circle-outline:{ .med } medium | CIS Microsoft Azure Foundations 3.8 |
+| `NM-IAC-132` | Application gateway has no web application firewall | :material-information-outline:{ .low } low | CWE-284 |
+| `NM-IAC-141` | Firewall rule allows the internet to reach administration or data ports | :material-alert:{ .high } high | CIS Google Cloud Platform Foundation 3.6-3.7 |
+| `NM-IAC-142` | VM has a public IP address | :material-alert-circle-outline:{ .med } medium | CIS Google Cloud Platform Foundation 4.9 |
+| `NM-IAC-143` | VM can forward IP packets | :material-alert-circle-outline:{ .med } medium | CIS Google Cloud Platform Foundation 4.6 |
+| `NM-IAC-144` | Database accepts connections from the internet | :material-alert-octagon:{ .crit } critical | CIS Google Cloud Platform Foundation 6.5 |
+| `NM-IAC-145` | Database has a public IP and does not require TLS | :material-alert-circle-outline:{ .med } medium | CIS Google Cloud Platform Foundation 6.4 |
+| `NM-IAC-146` | GKE control plane is reachable from the whole internet | :material-alert:{ .high } high | CIS Google Kubernetes Engine 5.6.3 |
+| `NM-IAC-147` | GKE cluster does not enforce network policy | :material-alert-circle-outline:{ .med } medium | CIS Google Kubernetes Engine 5.6.7 |
+| `NM-IAC-148` | GKE nodes have public IP addresses | :material-alert-circle-outline:{ .med } medium | CIS Google Kubernetes Engine 5.6.5 |
+| `NM-IAC-149` | SSL policy allows TLS versions below 1.2 | :material-alert-circle-outline:{ .med } medium | CIS Google Cloud Platform Foundation 3.9 |
+| `NM-IAC-150` | Function or service can be invoked by anyone | :material-alert-circle-outline:{ .med } medium | CWE-306 |
+| `NM-IAC-201` | S3 bucket is public through its ACL | :material-alert-octagon:{ .crit } critical | CIS AWS Foundations 2.1.4 |
+| `NM-IAC-202` | S3 bucket has no public access block | :material-alert-circle-outline:{ .med } medium | CIS AWS Foundations 2.1.4 |
+| `NM-IAC-203` | S3 public access block is partly disabled | :material-alert:{ .high } high | CIS AWS Foundations 2.1.4 |
+| `NM-IAC-204` | Bucket policy grants access to everyone | :material-alert:{ .high } high | CWE-732 |
+| `NM-IAC-205` | S3 bucket versioning is not enabled | :material-information-outline:{ .low } low | CWE-311 |
+| `NM-IAC-206` | Database storage is not encrypted | :material-alert:{ .high } high | CIS AWS Foundations 2.3.1 |
+| `NM-IAC-207` | Block storage volume is not encrypted | :material-alert-circle-outline:{ .med } medium | CIS AWS Foundations 2.2.1 |
+| `NM-IAC-208` | File system is not encrypted | :material-alert:{ .high } high | CIS AWS Foundations 2.4.1 |
+| `NM-IAC-209` | Cache is not encrypted at rest or in transit | :material-alert-circle-outline:{ .med } medium | CWE-311 |
+| `NM-IAC-210` | Stream or queue data is not encrypted | :material-alert-circle-outline:{ .med } medium | CWE-311 |
+| `NM-IAC-211` | Search domain data is not encrypted | :material-alert:{ .high } high | CWE-311 |
+| `NM-IAC-212` | Database backups are disabled or kept for less than 7 days | :material-alert-circle-outline:{ .med } medium | CWE-311 |
+| `NM-IAC-213` | Database has no deletion protection | :material-information-outline:{ .low } low | CWE-311 |
+| `NM-IAC-214` | KMS key rotation is disabled | :material-alert-circle-outline:{ .med } medium | CIS AWS Foundations 3.6 |
+| `NM-IAC-215` | Sensitive parameter stored as plain text | :material-alert-circle-outline:{ .med } medium | CWE-312 |
+| `NM-IAC-216` | Container registry allows image tags to be overwritten | :material-information-outline:{ .low } low | CWE-494 |
+| `NM-IAC-217` | DynamoDB table has no point-in-time recovery | :material-information-outline:{ .low } low | CWE-311 |
+| `NM-IAC-218` | Secret is stored in plain text in the template | :material-alert:{ .high } high | CWE-798 |
+| `NM-IAC-221` | Storage container allows anonymous access | :material-alert:{ .high } high | CIS Microsoft Azure Foundations 3.7 |
+| `NM-IAC-222` | Storage account allows public blob access | :material-alert:{ .high } high | CIS Microsoft Azure Foundations 3.7 |
+| `NM-IAC-223` | Storage account accepts plain HTTP | :material-alert-circle-outline:{ .med } medium | CIS Microsoft Azure Foundations 3.1 |
+| `NM-IAC-224` | Key vault has no purge protection | :material-alert-circle-outline:{ .med } medium | CIS Microsoft Azure Foundations 8.5 |
+| `NM-IAC-225` | Key vault secret or key has no expiry | :material-information-outline:{ .low } low | CIS Microsoft Azure Foundations 8.1-8.4 |
+| `NM-IAC-226` | Container registry allows anonymous pulls | :material-alert:{ .high } high | CWE-284 |
+| `NM-IAC-227` | Database has no geo-redundant or long-enough backups | :material-alert-circle-outline:{ .med } medium | CWE-311 |
+| `NM-IAC-241` | Storage bucket or dataset is readable by anyone | :material-alert-octagon:{ .crit } critical | CIS Google Cloud Platform Foundation 5.1 |
+| `NM-IAC-242` | Bucket does not use uniform bucket-level access | :material-alert-circle-outline:{ .med } medium | CIS Google Cloud Platform Foundation 5.2 |
+| `NM-IAC-243` | Database automated backups are disabled | :material-alert-circle-outline:{ .med } medium | CIS Google Cloud Platform Foundation 6.7 |
+| `NM-IAC-244` | Encryption key is not rotated at least every 90 days | :material-alert-circle-outline:{ .med } medium | CIS Google Cloud Platform Foundation 1.10 |
+| `NM-IAC-301` | Instance metadata service v1 is allowed (IMDSv2 not required) | :material-alert-circle-outline:{ .med } medium | CIS AWS Foundations 5.6 |
+| `NM-IAC-302` | ECS task runs a privileged container | :material-alert:{ .high } high | CWE-250 |
+| `NM-IAC-303` | Container registry does not scan images on push | :material-information-outline:{ .low } low | CWE-1104 |
+| `NM-IAC-304` | Notebook instance gives users root access | :material-alert-circle-outline:{ .med } medium | CWE-250 |
+| `NM-IAC-305` | Database minor-version upgrades are turned off | :material-information-outline:{ .low } low | CWE-1104 |
+| `NM-IAC-321` | Linux VM allows password sign-in | :material-alert-circle-outline:{ .med } medium | CIS Microsoft Azure Foundations 7.x |
+| `NM-IAC-322` | Remote debugging is enabled | :material-alert:{ .high } high | CWE-489 |
+| `NM-IAC-323` | VM disks are not encrypted at host | :material-information-outline:{ .low } low | CWE-311 |
+| `NM-IAC-341` | VM uses the default service account with full API access | :material-alert:{ .high } high | CIS Google Cloud Platform Foundation 4.1-4.2 |
+| `NM-IAC-342` | Interactive serial console is enabled | :material-alert-circle-outline:{ .med } medium | CIS Google Cloud Platform Foundation 4.5 |
+| `NM-IAC-343` | Shielded VM secure boot is not enabled | :material-information-outline:{ .low } low | CIS Google Cloud Platform Foundation 4.8 |
+| `NM-IAC-344` | GKE node auto-upgrade or auto-repair is off | :material-information-outline:{ .low } low | CIS Google Kubernetes Engine 5.5.2-5.5.3 |
+| `NM-IAC-345` | GKE cluster has no Shielded GKE nodes or Workload Identity | :material-alert-circle-outline:{ .med } medium | CIS Google Kubernetes Engine 5.2.1, 5.5.5 |
+| `NM-IAC-401` | IAM policy grants wildcard permissions | :material-alert:{ .high } high | CIS AWS Foundations 1.16 |
+| `NM-IAC-402` | Role can be assumed by anyone | :material-alert-octagon:{ .crit } critical | CWE-284 |
+| `NM-IAC-403` | IAM policy is attached directly to a user | :material-information-outline:{ .low } low | CIS AWS Foundations 1.15 |
+| `NM-IAC-404` | Long-lived access key created for an IAM user | :material-alert-circle-outline:{ .med } medium | CIS AWS Foundations 1.14 |
+| `NM-IAC-405` | Account password policy is weak | :material-alert-circle-outline:{ .med } medium | CIS AWS Foundations 1.8 |
+| `NM-IAC-406` | Database does not use IAM authentication | :material-alert-circle-outline:{ .med } medium | CWE-269 |
+| `NM-IAC-421` | AKS cluster has Kubernetes RBAC disabled | :material-alert-octagon:{ .crit } critical | CIS Azure Kubernetes Service |
+| `NM-IAC-422` | AKS local accounts are enabled | :material-alert-circle-outline:{ .med } medium | CWE-269 |
+| `NM-IAC-423` | Container registry admin account is enabled | :material-alert:{ .high } high | CWE-798 |
+| `NM-IAC-424` | Custom role grants every action | :material-alert:{ .high } high | CIS Microsoft Azure Foundations 1.23 |
+| `NM-IAC-425` | Owner role assigned at subscription or management-group scope | :material-alert-circle-outline:{ .med } medium | CWE-269 |
+| `NM-IAC-426` | Key-based authentication is enabled where Entra ID is available | :material-information-outline:{ .low } low | CWE-269 |
+| `NM-IAC-441` | GKE uses legacy authorisation or basic authentication | :material-alert:{ .high } high | CIS Google Kubernetes Engine 5.8 |
+| `NM-IAC-442` | Primitive Owner or Editor role granted at project level | :material-alert-circle-outline:{ .med } medium | CIS Google Cloud Platform Foundation 1.5 |
+| `NM-IAC-443` | User-managed service account key created | :material-alert-circle-outline:{ .med } medium | CIS Google Cloud Platform Foundation 1.4 |
+| `NM-IAC-501` | CloudTrail trail is single-region or does not validate log files | :material-alert-circle-outline:{ .med } medium | CIS AWS Foundations 3.1-3.2 |
+| `NM-IAC-502` | VPC has no flow logs | :material-alert-circle-outline:{ .med } medium | CIS AWS Foundations 3.9 |
+| `NM-IAC-503` | EKS control-plane audit logs are not enabled | :material-alert-circle-outline:{ .med } medium | CIS Amazon EKS 2.1.1 |
+| `NM-IAC-504` | Kubernetes Secrets are not encrypted with a KMS key | :material-alert-circle-outline:{ .med } medium | CIS Amazon EKS 5.3.1 |
+| `NM-IAC-505` | Access logging is not enabled | :material-information-outline:{ .low } low | CIS AWS Foundations 3.6 |
+| `NM-IAC-506` | Search domain does not publish audit or error logs | :material-alert-circle-outline:{ .med } medium | CWE-778 |
+| `NM-IAC-507` | Threat detection is turned off | :material-alert-circle-outline:{ .med } medium | CIS AWS Foundations 4.x |
+| `NM-IAC-521` | Microsoft Defender for Cloud plan is on the free tier | :material-alert-circle-outline:{ .med } medium | CIS Microsoft Azure Foundations 2.1 |
+| `NM-IAC-522` | NSG flow logs are disabled | :material-information-outline:{ .low } low | CIS Microsoft Azure Foundations 6.5 |
+| `NM-IAC-523` | AKS cluster does not send logs to Azure Monitor | :material-information-outline:{ .low } low | CWE-778 |
+| `NM-IAC-524` | SQL server auditing is not configured | :material-information-outline:{ .low } low | CIS Microsoft Azure Foundations 4.1.1 |
+| `NM-IAC-525` | SQL threat detection is off or alerts are suppressed | :material-alert-circle-outline:{ .med } medium | CIS Microsoft Azure Foundations 4.2 |
+| `NM-IAC-526` | PostgreSQL connection or checkpoint logging is off | :material-information-outline:{ .low } low | CIS Microsoft Azure Foundations 4.3.2-4.3.5 |
+| `NM-IAC-527` | Security alerts are not sent to the security contact | :material-information-outline:{ .low } low | CIS Microsoft Azure Foundations 2.1.19 |
+| `NM-IAC-528` | Activity log is kept for less than a year | :material-information-outline:{ .low } low | CIS Microsoft Azure Foundations 5.1.2 |
+| `NM-IAC-541` | Subnet has no VPC flow logs | :material-information-outline:{ .low } low | CIS Google Cloud Platform Foundation 3.8 |
+| `NM-IAC-542` | GKE logging or monitoring is disabled | :material-alert-circle-outline:{ .med } medium | CIS Google Kubernetes Engine 5.7 |
+| `NM-IAC-543` | DNS zone has DNSSEC turned off | :material-information-outline:{ .low } low | CIS Google Cloud Platform Foundation 3.3 |
+
+## Ansible and Pulumi { #automation }
+
+| Rule | What it finds | Severity | Reference |
+|---|---|---|---|
+| `NM-ANS-001` | Ansible task pipes a download straight into a shell | :material-alert:{ .high } high | CWE-494 |
+| `NM-ANS-002` | Ansible task disables TLS certificate validation | :material-alert:{ .high } high | CWE-295 |
+| `NM-ANS-003` | Ansible task downloads over plain HTTP | :material-alert-circle-outline:{ .med } medium | CWE-319 |
+| `NM-ANS-004` | Ansible task handles a secret without no_log | :material-alert-circle-outline:{ .med } medium | CWE-532 |
+| `NM-ANS-005` | Ansible task sets world-writable permissions | :material-alert-circle-outline:{ .med } medium | CWE-732 |
+| `NM-ANS-006` | SSH host key checking is disabled | :material-alert-circle-outline:{ .med } medium | CWE-322 |
+| `NM-ANS-007` | Plaintext secret in Ansible variables | :material-alert:{ .high } high | CWE-798 |
+| `NM-ANS-008` | Package signature checks disabled | :material-alert:{ .high } high | CWE-494 |
+| `NM-ANS-009` | Passwordless sudo for all commands | :material-alert-circle-outline:{ .med } medium | CWE-250 |
+| `NM-ANS-010` | Host firewall or SELinux turned off | :material-alert-circle-outline:{ .med } medium | CWE-693 |
+| `NM-ANS-011` | SSH server allows root or password login | :material-alert-circle-outline:{ .med } medium | CWE-287 |
+| `NM-PUL-001` | Plaintext secret in Pulumi stack configuration | :material-alert:{ .high } high | CWE-798 |
+| `NM-PUL-002` | Pulumi storage bucket is publicly readable | :material-alert:{ .high } high | CWE-284 |
+| `NM-PUL-003` | Pulumi security group opens an administrative port to the internet | :material-alert:{ .high } high | CWE-284 |
+| `NM-PUL-004` | Pulumi database is publicly accessible | :material-alert:{ .high } high | CWE-284 |
+| `NM-PUL-005` | Pulumi database or volume storage is not encrypted | :material-alert-circle-outline:{ .med } medium | CWE-311 |
+| `NM-PUL-006` | Pulumi KMS key rotation is disabled | :material-alert-circle-outline:{ .med } medium | CWE-320 |
+| `NM-PUL-007` | Pulumi Azure storage allows public blobs or old TLS | :material-alert-circle-outline:{ .med } medium | CWE-284 |
+| `NM-PUL-008` | Pulumi GCS bucket without uniform bucket-level access | :material-alert-circle-outline:{ .med } medium | CWE-284 |
+| `NM-PUL-009` | Pulumi load balancer or listener uses plain HTTP | :material-alert-circle-outline:{ .med } medium | CWE-319 |
+
+## Application, server and mobile configuration { #config }
+
+| Rule | What it finds | Severity | Reference |
+|---|---|---|---|
+| `NM-CFG-001` | Android app is debuggable | :material-alert:{ .high } high |  |
+| `NM-CFG-002` | Android app allows plain-HTTP traffic | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-003` | Android app data is included in device backups | :material-information-outline:{ .low } low |  |
+| `NM-CFG-005` | Network security config permits plain HTTP | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-006` | App trusts user-installed CA certificates | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-007` | iOS App Transport Security is disabled | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-008` | iOS app allows plain HTTP for some domains | :material-information-outline:{ .low } low |  |
+| `NM-CFG-010` | application | :material-alert:{ .high } high |  |
+| `NM-CFG-011` | application | :material-alert:{ .high } high |  |
+| `NM-CFG-013` | network | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-014` | application | :material-information-outline:{ .low } low |  |
+| `NM-CFG-020` | application | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-021` | application | :material-information-outline:{ .low } low |  |
+| `NM-CFG-023` | application | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-024` | application | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-030` | application | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-031` | network | :material-information-outline:{ .low } low |  |
+| `NM-CFG-032` | application | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-040` | application | :material-alert:{ .high } high |  |
+| `NM-CFG-041` | application | :material-information-outline:{ .low } low |  |
+| `NM-CFG-050` | application | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-051` | network | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-052` | application | :material-information-outline:{ .low } low |  |
+| `NM-CFG-053` | application | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-054` | network | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-055` | application | :material-information-outline:{ .low } low |  |
+| `NM-CFG-060` | identity | :material-alert:{ .high } high |  |
+| `NM-CFG-061` | identity | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-062` | identity | :material-alert-octagon:{ .crit } critical |  |
+| `NM-CFG-063` | network | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-CFG-070` | Redis accepts unauthenticated connections from the network | :material-alert:{ .high } high |  |
+| `NM-CFG-071` | MongoDB listens on all interfaces without authorisation | :material-alert:{ .high } high |  |
+
+## Mobile applications (OWASP MASVS) { #mobile }
+
+| Rule | What it finds | Severity | Reference |
+|---|---|---|---|
+| `NM-MOB-001` | WebView exposes a JavaScript bridge to web content | :material-alert:{ .high } high | MASVS-PLATFORM · M4:2024 |
+| `NM-MOB-002` | WebView allows file access from file URLs | :material-alert:{ .high } high | MASVS-PLATFORM · M4:2024 |
+| `NM-MOB-003` | TLS certificate or hostname validation is disabled | :material-alert-octagon:{ .crit } critical | MASVS-NETWORK · M5:2024 |
+| `NM-MOB-004` | Files created world-readable or world-writable | :material-alert:{ .high } high | MASVS-STORAGE · M9:2024 |
+| `NM-MOB-005` | Credential or token stored in plain preferences | :material-alert-circle-outline:{ .med } medium | MASVS-STORAGE · M9:2024 |
+| `NM-MOB-006` | Sensitive data written to the device log | :material-alert-circle-outline:{ .med } medium | MASVS-STORAGE · M6:2024 |
+| `NM-MOB-007` | Sensitive data written to shared external storage | :material-alert-circle-outline:{ .med } medium | MASVS-STORAGE · M9:2024 |
+| `NM-MOB-008` | PendingIntent created without FLAG_IMMUTABLE | :material-alert-circle-outline:{ .med } medium | MASVS-PLATFORM · M8:2024 |
+| `NM-MOB-009` | Hard-coded encryption key in app code | :material-alert:{ .high } high | MASVS-CRYPTO · M10:2024 |
+| `NM-MOB-010` | Code loaded dynamically from outside the app package | :material-alert:{ .high } high | MASVS-CODE · M7:2024 |
+| `NM-MOB-011` | Sensitive data placed on the clipboard | :material-information-outline:{ .low } low | MASVS-STORAGE · M6:2024 |
+| `NM-MOB-012` | Biometric check not bound to a cryptographic key | :material-alert-circle-outline:{ .med } medium | MASVS-AUTH · M3:2024 |
+| `NM-MOB-013` | Release build without code shrinking or obfuscation | :material-information-outline:{ .low } low | MASVS-RESILIENCE · M7:2024 |
+| `NM-MOB-014` | Release build type is debuggable | :material-alert:{ .high } high | MASVS-RESILIENCE · M8:2024 |
+| `NM-MOB-015` | Signing keystore password in the build file | :material-alert:{ .high } high | MASVS-STORAGE · M1:2024 |
+| `NM-MOB-016` | Very old minimum Android version | :material-information-outline:{ .low } low | MASVS-PLATFORM · M8:2024 |
+| `NM-MOB-020` | Keychain item readable while the device is locked | :material-alert:{ .high } high | MASVS-STORAGE · M9:2024 |
+| `NM-MOB-022` | Deprecated UIWebView in use | :material-alert-circle-outline:{ .med } medium | MASVS-PLATFORM · M8:2024 |
+| `NM-MOB-030` | Firebase / cloud backend rules allow public access | :material-alert:{ .high } high | MASVS-PLATFORM · M8:2024 |
+| `NM-MOB-031` | React Native WebView accepts any origin | :material-alert-circle-outline:{ .med } medium | MASVS-PLATFORM · M4:2024 |
+| `NM-MOB-040` | App is signed only with the Android debug certificate | :material-alert:{ .high } high | MASVS-CODE · M7:2024 |
+| `NM-MOB-041` | APK uses only the v1 (JAR) signature scheme | :material-alert-circle-outline:{ .med } medium | MASVS-CODE · M7:2024 |
+| `NM-MOB-042` | Secret embedded in the built app | :material-alert:{ .high } high | MASVS-STORAGE · M1:2024 |
+| `NM-MOB-043` | Plain-HTTP endpoint embedded in the built app | :material-alert-circle-outline:{ .med } medium | MASVS-NETWORK · M5:2024 |
+| `NM-MOB-044` | Source maps or debug symbols shipped in the app | :material-information-outline:{ .low } low | MASVS-RESILIENCE · M7:2024 |
+| `NM-MOB-045` | iOS app built with a development or ad-hoc provisioning profile | :material-alert:{ .high } high | MASVS-RESILIENCE · M8:2024 |
+| `NM-MOB-046` | App Transport Security exception allows plain HTTP | :material-alert-circle-outline:{ .med } medium | MASVS-NETWORK · M5:2024 |
+
+## Privacy and personal data { #privacy }
+
+| Rule | What it finds | Severity | Reference |
+|---|---|---|---|
+| `NM-PII-001` | Personal data inventory | info | CWE-359 |
+| `NM-PII-002` | Special-category or high-risk personal data processed | :material-information-outline:{ .low } low | CWE-359 |
+| `NM-PII-010` | Personal data written to logs | :material-alert-circle-outline:{ .med } medium | CWE-532 |
+| `NM-PII-011` | Personal data placed in a URL or query string | :material-alert-circle-outline:{ .med } medium | CWE-598 |
+| `NM-PII-012` | Personal data sent to an analytics or monitoring service | :material-alert-circle-outline:{ .med } medium | CWE-359 |
+| `NM-PII-013` | Personal data included in a prompt to a hosted AI model | :material-alert-circle-outline:{ .med } medium | CWE-359 |
+| `NM-PII-020` | High-risk identifier stored without encryption | :material-alert-circle-outline:{ .med } medium | CWE-311 |
+| `NM-PII-021` | Card security code (CVV) stored | :material-alert:{ .high } high | CWE-312 |
+| `NM-PII-030` | Real-looking payment card number committed | :material-alert:{ .high } high | CWE-359 |
+| `NM-PII-031` | Real-looking Aadhaar number committed | :material-alert:{ .high } high | CWE-359 |
+| `NM-PII-032` | Real-looking PAN (Indian tax ID) committed | :material-alert-circle-outline:{ .med } medium | CWE-359 |
+| `NM-PII-033` | Real-looking US Social Security number committed | :material-alert:{ .high } high | CWE-359 |
+| `NM-PII-034` | Real-looking IBAN committed | :material-alert-circle-outline:{ .med } medium | CWE-359 |
+| `NM-PII-035` | Data export with many email addresses committed | :material-alert:{ .high } high | CWE-359 |
 
 ## CI pipeline posture { #cicd }
 
@@ -271,6 +771,9 @@ RAT Flea DevSec ships **287 built-in rules** across 12 rule sets. Runtime detect
 | `NM-SUP-008` | No dependency cooldown (minimum release age) configured | :material-information-outline:{ .low } low | CWE-1357 |
 | `NM-SUP-009` | Install script downloads or executes remote code | :material-alert:{ .high } high | CWE-494 |
 | `NM-SUP-010` | Worm or secret-exfiltration indicator in repository | :material-alert-octagon:{ .crit } critical | CWE-506 |
+| `NM-SUP-011` | Dependency version was published very recently | :material-alert-circle-outline:{ .med } medium | CWE-1357 |
+| `NM-SUP-012` | Package code behaves like malware at install time | :material-alert:{ .high } high | CWE-506 |
+| `NM-SUP-013` | Brand-new package runs install-time scripts | :material-alert:{ .high } high | CWE-506 |
 
 ## Live application & API testing { #dast }
 
@@ -299,6 +802,10 @@ RAT Flea DevSec ships **287 built-in rules** across 12 rule sets. Runtime detect
 | `NM-DAST-032` | Open redirect through parameter '…' | :material-alert-circle-outline:{ .med } medium |  |
 | `NM-DAST-033` | Path traversal in parameter '…' | :material-alert-octagon:{ .crit } critical |  |
 | `NM-DAST-034` | Server-side template injection in parameter '…' | :material-alert:{ .high } high |  |
+| `NM-DAST-041` | Directory listing is enabled | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-DAST-042` | GraphQL introspection is enabled | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-DAST-043` | Host header injection: forwarded host is reflected | :material-alert-circle-outline:{ .med } medium |  |
+| `NM-DAST-044` | Content-Security-Policy allows inline or any-origin scripts | :material-information-outline:{ .low } low |  |
 
 ## Cloud posture (CSPM) { #cspm }
 
