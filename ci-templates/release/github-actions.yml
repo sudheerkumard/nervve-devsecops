@@ -1,0 +1,114 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec — secure release pipeline for GitHub Actions: build → tests and coverage → security scans →
+# image scan and signing → QA gate (+ approval) → deploy QA → live application / API test (DAST, pen-test style
+# active checks) against QA → production gate (+ two approvals, pen-test evidence) → deploy production.
+#
+# Every gate is decided by RAT Flea DevSec for the exact commit: stage rules (security, quality, DAST, pen test,
+# approvals) are set in the console under Releases. A step fails closed when the platform cannot be reached.
+# Copy to .github/workflows/release.yml. Pin every `uses:` to a commit SHA in your organisation.
+# Variables: MYELIN_SERVER, MYELIN_CLI_PACKAGE, QA_URL, ACR_NAME; secret: MYELIN_API_KEY (an "integration" API key).
+# The GitHub environments qa and production can add GitHub's own reviewers on top of RAT Flea DevSec approvals.
+name: secure-release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false            # never cancel a release half-way
+env:
+  MYELIN_SERVER: ${{ vars.MYELIN_SERVER }}
+  MYELIN_API_KEY: ${{ secrets.MYELIN_API_KEY }}
+  APP: ${{ github.event.repository.name }}
+
+jobs:
+  build-test:                          # quality gate evidence: unit tests and coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - name: Build and run tests with coverage (replace with your build)
+        run: |
+          # examples: mvn -B verify (JaCoCo) · npm ci && npm test -- --coverage (lcov) · pytest --junitxml=junit.xml --cov --cov-report=xml
+          make test
+      - name: Upload test results and coverage to RAT Flea DevSec
+        if: always()                   # failed tests are evidence too: the QA gate will block on them
+        run: myelin quality --repo "$APP" --junit "**/TEST-*.xml" --junit "**/junit*.xml" --coverage "**/coverage.xml" --coverage "**/lcov.info" --coverage "**/jacoco.xml"
+
+  security-scan:                       # code analysis: SAST, SCA, secrets, IaC, pipeline, supply chain, licences, AI, mobile, privacy
+    runs-on: ubuntu-latest
+    permissions: { contents: read, security-events: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }       # secrets in git history
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - name: Scan and upload (the PR / commit gate)
+        run: myelin scan . --server "$MYELIN_SERVER" --policy .myelin/policy.yaml --sarif myelin.sarif --sbom sbom.cdx.json --fail-on block
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with: { sarif_file: myelin.sarif, category: myelin }
+
+  image:                               # vulnerability scanning of the built image, then sign it
+    needs: [build-test, security-scan]
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write, id-token: write }
+    outputs: { digest: "${{ steps.build.outputs.digest }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: build
+        uses: docker/build-push-action@v6
+        with: { push: true, tags: "${{ vars.ACR_NAME }}.azurecr.io/${{ github.event.repository.name }}:${{ github.sha }}", provenance: mode=max, sbom: true }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - name: Container image scan
+        run: myelin scan --image "${{ vars.ACR_NAME }}.azurecr.io/$APP@${{ steps.build.outputs.digest }}" --server "$MYELIN_SERVER" --fail-on block
+
+  qa-gate:                             # security + quality gate and one approval before QA
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - run: myelin promote --repo "$APP" --stage qa --wait 3600 --note "run ${{ github.run_id }}"
+
+  deploy-qa:
+    needs: qa-gate
+    runs-on: ubuntu-latest
+    environment: qa
+    steps:
+      - run: echo "deploy ${{ needs.image.outputs.digest }} to QA (helm upgrade / az webapp / kubectl …)"
+
+  dast-qa:                             # live application and API testing against QA, including authorised active attacks
+    needs: deploy-qa
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - name: DAST (crawl, authentication, authorisation between users, active checks)
+        env:
+          MYELIN_DAST_AUTH: ${{ secrets.QA_TEST_TOKEN }}
+        run: myelin dast --target "${{ vars.QA_URL }}" --openapi openapi.json --name "$APP-qa" --crawl --active --authorized --server "$MYELIN_SERVER" --fail-on never
+
+  production-gate:                     # all gates again, DAST of QA, pen-test evidence, two MFA approvals
+    needs: dast-qa
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - run: myelin promote --repo "$APP" --stage production --dast-target "$APP-qa" --wait 86400 --note "run ${{ github.run_id }}"
+
+  deploy-production:
+    needs: production-gate
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - run: echo "deploy ${{ needs.image.outputs.digest }} to production"

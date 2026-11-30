@@ -830,11 +830,19 @@ def deployment_gate(repo: str = Query(min_length=1, max_length=300), commit: str
                     require: str = Query("", max_length=200), c: Ctx = Depends(ctx("findings:read"))):
     """CD deployment gate: the policy decision of the latest scan of `repo` (at `commit` when given) plus open P0s.
     404 when there is no matching scan, so pipelines fail closed on unscanned code."""
+    r = _gate_result(c, repo, commit, scope, require, environment)
+    if r is None:
+        raise HTTPException(404, f"no scan of {repo}" + (f" at commit {commit[:12]}" if commit else "") + ": scan it before deploying")
+    return r
+
+
+def _gate_result(c: Ctx, repo: str, commit: str, scope: str = "all", require: str = "", environment: str = ""):
+    """The deployment-gate decision for repo@commit, or None when that commit was never scanned."""
     scans = [p for p in c.store.pipelines() if p.get("repo") == repo and p.get("branch") != "runtime"]
     if commit:
         scans = [p for p in scans if p.get("commit") and (commit.startswith(p["commit"]) or str(p["commit"]).startswith(commit[:7]))]
     if not scans:
-        raise HTTPException(404, f"no scan of {repo}" + (f" at commit {commit[:12]}" if commit else "") + ": scan it before deploying")
+        return None
     last = max(scans, key=lambda p: p.get("started") or "")
     open_p0 = sum(1 for f in c.store.findings() if f.get("repo") == repo and f.get("status") == "open" and f.get("priority") == "P0")
     decision = "block" if open_p0 and last["decision"] != "block" and POLICY.get("block_open_p0", False) else last["decision"]
@@ -861,6 +869,133 @@ def deployment_gate(repo: str = Query(min_length=1, max_length=300), commit: str
             "decision": decision, "blocking": gate.get("blocking", 0), "warnings": gate.get("warnings", 0), "open_p0": open_p0,
             "environment": environment or None, "scope": scope, "new_findings": new_only, "missing_engines": missing,
             "engines": last.get("engines")}
+
+
+# ─── release promotion: security, quality, DAST, pen-test and approval gates per stage ─────────────────────────
+def _rel_call(fn):
+    from . import releases as R
+    try:
+        return fn(R)
+    except R.ReleaseError as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
+def _security_gate(c: Ctx):
+    return lambda repo, commit, scope, require: _gate_result(c, repo, commit, scope, require)
+
+
+class ReleaseStagesIn(BaseModel):
+    stages: list[dict] = Field(min_length=1, max_length=10)
+
+
+@app.get("/api/v1/releases/stages")
+def release_stages(c: Ctx = Depends(ctx("releases:read"))):
+    """The ordered stages and the rules a build must meet to be promoted to each."""
+    return _rel_call(lambda R: {"stages": R.stages(c.store)})
+
+
+@app.put("/api/v1/releases/stages")
+def set_release_stages(body: ReleaseStagesIn, c: Ctx = Depends(ctx("settings:manage"))):
+    return _rel_call(lambda R: {"stages": R.save_stages(c.store, body.stages, c.p.actor)})
+
+
+class QualityIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    commit: str = Field(min_length=7, max_length=64)
+    tests: dict = Field(default_factory=dict)
+    coverage: float | None = None
+    source: str = Field("", max_length=200)
+
+
+@app.post("/api/v1/releases/quality")
+def record_quality(body: QualityIn, c: Ctx = Depends(ctx("scans:write"))):
+    """Test results and code coverage for a commit, uploaded by the pipeline (`myelin quality`)."""
+    return _rel_call(lambda R: R.record_quality(c.store, body.model_dump(), c.p.actor))
+
+
+class PentestIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    commit: str | None = Field(None, max_length=64)
+    version: str | None = Field(None, max_length=100)
+    tester: str = Field(min_length=2, max_length=200)
+    scope: str = Field("", max_length=1000)
+    result: str = Field(pattern="^(pass|fail)$")
+    open: dict = Field(default_factory=dict)
+    performed_at: datetime | None = None
+    report_sha256: str | None = Field(None, max_length=64)
+    report_url: str | None = Field(None, max_length=500)
+
+
+@app.post("/api/v1/releases/pentests")
+def record_pentest(body: PentestIn, c: Ctx = Depends(ctx("releases:attest"))):
+    """A penetration test result (manual or automated) for a repository, with open findings by severity. Its findings
+    can also be imported as SARIF so they are tracked with everything else."""
+    return _rel_call(lambda R: R.record_pentest(c.store, body.model_dump(mode="json"), c.p.actor))
+
+
+@app.get("/api/v1/releases/evidence")
+def release_evidence(repo: str = Query(min_length=1, max_length=300), commit: str = Query("", max_length=64),
+                     c: Ctx = Depends(ctx("releases:read"))):
+    from . import releases as R
+    q = [r for r in c.store.release_records("quality") if r["repo"] == repo and (not commit or R.same_commit(r["commit"], commit))]
+    pt = [r for r in c.store.release_records("pentest") if r["repo"] == repo]
+    return {"quality": q[:50], "pentests": pt[:50]}
+
+
+class PromotionIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    commit: str = Field(min_length=7, max_length=64)
+    stage: str = Field(min_length=1, max_length=40)
+    dast_target: str | None = Field(None, max_length=200)
+    note: str = Field("", max_length=1000)
+
+
+@app.post("/api/v1/releases/promotions")
+def request_promotion(body: PromotionIn, c: Ctx = Depends(ctx("releases:request"))):
+    """Ask to promote repo@commit to a stage. Every check is evaluated now; the result says what passes, what fails
+    and how many approvals are still needed. Asking again for the same build and stage re-evaluates it."""
+    return _rel_call(lambda R: R.request(c.store, body.model_dump(), c.p.actor, security_gate=_security_gate(c)))
+
+
+@app.get("/api/v1/releases/promotions")
+def list_promotions(repo: str | None = None, stage: str | None = None, status: str | None = None,
+                    c: Ctx = Depends(ctx("releases:read"))):
+    items = c.store.release_records("promotion")
+    items = [p for p in items if (not repo or p["repo"] == repo) and (not stage or p["stage"] == stage)
+             and (not status or p["status"] == status)]
+    return {"items": sorted(items, key=lambda p: p.get("requested_at") or "", reverse=True)[:500]}
+
+
+@app.get("/api/v1/releases/promotions/{pid}")
+def get_promotion(pid: str, c: Ctx = Depends(ctx("releases:read"))):
+    return _rel_call(lambda R: R.get(c.store, pid))
+
+
+@app.post("/api/v1/releases/promotions/{pid}/evaluate")
+def evaluate_promotion(pid: str, c: Ctx = Depends(ctx("releases:request"))):
+    """Check again, for example after new test results, a fix or a pen-test report."""
+    return _rel_call(lambda R: R.refresh(c.store, R.get(c.store, pid), c.p.actor, security_gate=_security_gate(c)))
+
+
+class PromotionReviewIn(BaseModel):
+    decision: str = Field(pattern="^(approved|rejected)$")
+    note: str = Field(min_length=3, max_length=1000)
+
+
+@app.post("/api/v1/releases/promotions/{pid}/review")
+def review_promotion(pid: str, body: PromotionReviewIn, c: Ctx = Depends(ctx("releases:approve"))):
+    """Approve or reject a promotion. Never the requester, one approval per person, roles and MFA as the stage requires."""
+    mfa_ok = (c.p.method in {"oidc", "session"} and c.p.mfa) if ENTERPRISE else True
+    return _rel_call(lambda R: R.review(c.store, pid, body.decision, body.note, c.p, security_gate=_security_gate(c), mfa_ok=mfa_ok))
+
+
+@app.get("/api/v1/releases/gate")
+def release_gate(repo: str = Query(min_length=1, max_length=300), commit: str = Query(min_length=7, max_length=64),
+                 stage: str = Query(min_length=1, max_length=40), record: bool = True,
+                 c: Ctx = Depends(ctx("releases:request"))):
+    """Stage gate, called by the pipeline right before deploying: allow only an approved promotion whose checks still
+    pass. Allowed deployments are recorded (the next stage depends on it). Anything else blocks."""
+    return _rel_call(lambda R: R.gate(c.store, repo, commit, stage, c.p.actor, security_gate=_security_gate(c), record=record))
 
 
 @app.get("/api/repos")

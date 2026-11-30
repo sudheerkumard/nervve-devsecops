@@ -11,18 +11,20 @@ PERMISSIONS = {
     "evidence:read", "evidence:collect", "evidence:review", "evidence:sign",
     "audit:read", "users:manage", "apikeys:manage", "settings:manage", "plans:read",
     "dast:read", "dast:manage", "dast:run",
+    "releases:read", "releases:request", "releases:approve", "releases:attest",
 }
-_VIEW = {"findings:read", "policies:read", "plans:read"}
+_VIEW = {"findings:read", "policies:read", "plans:read", "releases:read"}
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "viewer": _VIEW,
-    "developer": _VIEW | {"findings:fix", "dast:read"},
+    "developer": _VIEW | {"findings:fix", "dast:read", "releases:request"},
     "auditor": _VIEW | {"evidence:read", "evidence:review", "audit:read", "connectors:read", "dast:read"},
     "security_lead": _VIEW | {"findings:triage", "findings:fix", "scans:write", "scans:run", "policies:write",
                               "connectors:read", "evidence:read", "evidence:collect", "evidence:review", "evidence:sign", "audit:read",
-                              "dast:read", "dast:manage", "dast:run"},
-    "policy_approver": _VIEW | {"policies:approve", "audit:read"},
+                              "dast:read", "dast:manage", "dast:run",
+                              "releases:request", "releases:approve", "releases:attest"},
+    "policy_approver": _VIEW | {"policies:approve", "audit:read", "releases:approve"},
     "tenant_admin": set(PERMISSIONS),
-    "integration": {"scans:write", "evidence:collect", "findings:read"},   # service accounts / CI API keys
+    "integration": {"scans:write", "evidence:collect", "findings:read", "releases:read", "releases:request"},   # CI API keys
 }
 ROLES = set(ROLE_PERMISSIONS)
 

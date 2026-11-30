@@ -153,6 +153,21 @@ class TriageMemory(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
+class ReleaseRecord(Base):
+    """Release promotion data: stage rules, quality and penetration-test evidence, and promotion requests."""
+    __tablename__ = "release_records"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    repo: Mapped[str | None] = mapped_column(String(300))
+    commit_sha: Mapped[str | None] = mapped_column(String(64))
+    stage: Mapped[str | None] = mapped_column(String(40))
+    status: Mapped[str | None] = mapped_column(String(24))
+    data: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 class AdvisoryRecord(Base):
     """Normalized advisory evidence keyed by tenant, source and advisory identifier."""
     __tablename__ = "advisory_records"
@@ -420,4 +435,4 @@ class RuntimeEvent(Base):
 
 
 TENANT_TABLES = ["users", "api_keys", "web_sessions", "repos", "scans", "findings", "connectors", "dast_targets", "evidence",
-                 "evidence_reviews", "provenance_manifests", "intelligence_documents", "advisory_records", "import_jobs", "policy_versions", "policy_approval_requests", "policy_exceptions", "policy_bindings", "cloud_accounts", "cloud_inventories", "runtime_events", "triage_memories", "audit_log"]
+                 "evidence_reviews", "provenance_manifests", "intelligence_documents", "advisory_records", "import_jobs", "policy_versions", "policy_approval_requests", "policy_exceptions", "policy_bindings", "cloud_accounts", "cloud_inventories", "runtime_events", "triage_memories", "release_records", "audit_log"]

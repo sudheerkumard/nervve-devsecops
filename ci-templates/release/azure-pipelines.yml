@@ -1,0 +1,52 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec — secure release pipeline for Azure Pipelines. Same stages and gates as ci-templates/release/github-actions.yml.
+# Variable group "myelin": MYELIN_SERVER, MYELIN_API_KEY (secret), MYELIN_CLI_PACKAGE, QA_URL, QA_TEST_TOKEN (secret).
+# Azure DevOps environments "qa" and "production" can add their own approvals and checks on top.
+trigger: [main]
+variables:
+  - group: myelin
+  - name: APP
+    value: $(Build.Repository.Name)
+stages:
+  - stage: Build
+    jobs:
+      - job: build_test
+        steps:
+          - script: pip install "$(MYELIN_CLI_PACKAGE)"
+          - script: make test
+          - script: myelin quality --repo "$(APP)" --junit "**/TEST-*.xml" --coverage "**/coverage.xml" --coverage "**/jacoco.xml"
+            condition: always()
+            env: { MYELIN_SERVER: $(MYELIN_SERVER), MYELIN_API_KEY: $(MYELIN_API_KEY) }
+      - job: security_scan
+        steps:
+          - script: pip install "$(MYELIN_CLI_PACKAGE)" && myelin scan . --server "$(MYELIN_SERVER)" --policy .myelin/policy.yaml --fail-on block
+            env: { MYELIN_API_KEY: $(MYELIN_API_KEY) }
+  - stage: QA
+    dependsOn: Build
+    jobs:
+      - job: qa_gate
+        steps:
+          - script: pip install "$(MYELIN_CLI_PACKAGE)" && myelin promote --repo "$(APP)" --stage qa --wait 3600
+            env: { MYELIN_SERVER: $(MYELIN_SERVER), MYELIN_API_KEY: $(MYELIN_API_KEY) }
+      - deployment: deploy_qa
+        dependsOn: qa_gate
+        environment: qa
+        strategy: { runOnce: { deploy: { steps: [ { script: echo "deploy $(Build.SourceVersion) to QA" } ] } } }
+      - job: dast_qa
+        dependsOn: deploy_qa
+        steps:
+          - script: pip install "$(MYELIN_CLI_PACKAGE)" && myelin dast --target "$(QA_URL)" --name "$(APP)-qa" --crawl --active --authorized --server "$(MYELIN_SERVER)" --fail-on never
+            env: { MYELIN_API_KEY: $(MYELIN_API_KEY), MYELIN_DAST_AUTH: $(QA_TEST_TOKEN) }
+  - stage: Production
+    dependsOn: QA
+    jobs:
+      - job: production_gate
+        timeoutInMinutes: 1440
+        steps:
+          - script: pip install "$(MYELIN_CLI_PACKAGE)" && myelin promote --repo "$(APP)" --stage production --dast-target "$(APP)-qa" --wait 86400
+            env: { MYELIN_SERVER: $(MYELIN_SERVER), MYELIN_API_KEY: $(MYELIN_API_KEY) }
+      - deployment: deploy_production
+        dependsOn: production_gate
+        environment: production
+        strategy: { runOnce: { deploy: { steps: [ { script: echo "deploy $(Build.SourceVersion) to production" } ] } } }

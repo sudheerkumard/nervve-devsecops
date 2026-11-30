@@ -7,6 +7,7 @@ PgStore    PostgreSQL. Every method opens a transaction bound to the caller's te
            identity), so row-level security applies to every statement. Routes never see a tenant id
            from the request itself.
 """
+import copy
 import json
 import uuid
 from collections import Counter
@@ -356,6 +357,19 @@ class DemoStore:
         if len(ms) < n:
             self.audit_event("triage.memory.deleted", actor, mid)
         return len(ms) < n
+
+    # release promotion: stage rules, quality and pen-test evidence, promotions (see releases.py)
+    def release_records(self, kind):
+        return [copy.deepcopy(x) for x in self.db.setdefault("release_records", {}).get(kind, [])]
+
+    def save_release_record(self, kind, item, actor, event):
+        rows = self.db.setdefault("release_records", {}).setdefault(kind, [])
+        item = copy.deepcopy(item)
+        rows[:] = [x for x in rows if x["id"] != item["id"]]
+        rows.insert(0, item)
+        self.audit_event(event, actor, {"kind": kind, "id": item["id"], "repo": item.get("repo"), "stage": item.get("stage"),
+                                        "status": item.get("status"), "commit": (item.get("commit") or "")[:12]})
+        return copy.deepcopy(item)
 
     def policy_exceptions(self):
         return list(self.db.setdefault("policy_exceptions", []))
@@ -975,6 +989,27 @@ class PgStore:
             if n:
                 audit_log.append(s, self.tid, actor, "triage.memory.deleted", {"memory": mid})
             return n > 0
+
+    def release_records(self, kind):
+        from .db.models import ReleaseRecord
+        with self._tx() as s:
+            return [{**(r.data or {}), "id": r.id} for r in s.scalars(
+                select(ReleaseRecord).where(ReleaseRecord.kind == kind).order_by(ReleaseRecord.created_at.desc()))]
+
+    def save_release_record(self, kind, item, actor, event):
+        from .db.models import ReleaseRecord
+        data = json.loads(json.dumps({k: v for k, v in item.items() if k != "id"}, default=str))
+        with self._tx() as s:
+            r = s.get(ReleaseRecord, item["id"])
+            if r is None:
+                s.add(ReleaseRecord(id=item["id"], tenant_id=self.tid, kind=kind, repo=item.get("repo"),
+                                    commit_sha=item.get("commit"), stage=item.get("stage"), status=item.get("status"), data=data))
+            else:
+                r.data, r.status, r.updated_at = data, item.get("status"), datetime.now(timezone.utc)
+            audit_log.append(s, self.tid, actor, event, {"kind": kind, "id": item["id"], "repo": item.get("repo"),
+                                                         "stage": item.get("stage"), "status": item.get("status"),
+                                                         "commit": (item.get("commit") or "")[:12]})
+        return dict(item)
 
     def policy_exceptions(self):
         from .db.models import PolicyException

@@ -1,0 +1,220 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+"""CLI for release promotion: upload test and coverage results, record a penetration test, and promote a build to a
+stage through the platform's security, quality and approval gates.
+
+  myelin quality --repo shop --junit build/test-results/*.xml --coverage coverage.xml
+  myelin pentest --repo shop --tester "Acme Red Team" --result pass --high 0 --critical 0 --report report.pdf
+  myelin promote --repo shop --stage qa                          # request, then pass the stage gate (exit 0) or block (1)
+  myelin promote --repo shop --stage production --dast-target shop-qa --wait 86400   # wait up to a day for approvals
+
+The commit defaults to the CI's commit variable. Needs MYELIN_SERVER and MYELIN_API_KEY.
+"""
+from __future__ import annotations
+
+import glob
+import hashlib
+import json
+import os
+import re
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+
+
+def _commit(a):
+    return a.commit or os.getenv("GITHUB_SHA") or os.getenv("CI_COMMIT_SHA") or os.getenv("BUILD_SOURCEVERSION") or \
+        os.getenv("BITBUCKET_COMMIT") or os.getenv("GIT_COMMIT") or ""
+
+
+def _api(server, method, path, body=None):
+    req = urllib.request.Request(server.rstrip("/") + path, method=method,
+                                 data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Content-Type": "application/json", "X-API-Key": os.getenv("MYELIN_API_KEY") or ""})
+    ctx = ssl.create_default_context()
+    if os.getenv("MYELIN_CA_FILE"):
+        ctx.load_verify_locations(os.environ["MYELIN_CA_FILE"])
+    try:
+        with urllib.request.urlopen(req, timeout=60, context=ctx) as r:  # myelin:ignore[NM-SAST-010] -- operator-configured MYELIN_SERVER
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try:
+            detail = json.loads(e.read() or b"{}").get("detail", e.reason)
+        except ValueError:
+            detail = e.reason
+        raise SystemExit(f"myelin: the platform answered {e.code}: {detail}") from None
+    except (urllib.error.URLError, OSError) as e:
+        raise SystemExit(f"myelin: cannot reach {server}: {getattr(e, 'reason', e)} (failing closed)") from None
+
+
+def _server(a):
+    s = a.server or os.getenv("MYELIN_SERVER")
+    if not s:
+        raise SystemExit("myelin: set --server or MYELIN_SERVER")
+    return s
+
+
+def _files(patterns):
+    out = []
+    for p in patterns or []:
+        out += sorted(glob.glob(p, recursive=True)) or ([p] if os.path.exists(p) else [])
+    return out
+
+
+# --------------------------------------------------------------------------- test and coverage reports
+def junit_totals(paths) -> dict:
+    total = failed = skipped = 0
+    for p in paths:
+        root = ET.parse(p).getroot()
+        suites = [root] if root.tag == "testsuite" else root.findall(".//testsuite")
+        if root.tag == "testsuites" and root.get("tests") and not suites:
+            suites = [root]
+        for s in suites:
+            if s.findall("testsuite"):            # nested suites are counted through their children
+                continue
+            if s.get("tests") is not None:
+                total += int(float(s.get("tests") or 0))
+                failed += int(float(s.get("failures") or 0)) + int(float(s.get("errors") or 0))
+                skipped += int(float(s.get("skipped") or s.get("disabled") or 0))
+            else:
+                cases = s.findall("testcase")
+                total += len(cases)
+                failed += sum(1 for c in cases if c.find("failure") is not None or c.find("error") is not None)
+                skipped += sum(1 for c in cases if c.find("skipped") is not None)
+    return {"total": total, "failed": failed, "skipped": skipped}
+
+
+def coverage_percent(paths) -> float | None:
+    """Line coverage from Cobertura / coverage.py XML, JaCoCo XML, LCOV, coverage.py JSON or Istanbul json-summary."""
+    covered = valid = 0
+    pct = []
+    for p in paths:
+        text = open(p, encoding="utf-8", errors="ignore").read()
+        if p.endswith(".json"):
+            d = json.loads(text)
+            if "totals" in d:                                         # coverage.py json
+                covered += d["totals"].get("covered_lines", 0)
+                valid += d["totals"].get("num_statements", 0)
+            elif "total" in d:                                        # istanbul json-summary
+                covered += d["total"]["lines"]["covered"]
+                valid += d["total"]["lines"]["total"]
+            continue
+        if text.lstrip().startswith("<"):
+            root = ET.fromstring(text)
+            if root.tag == "coverage" and root.get("lines-valid"):    # Cobertura / coverage.py xml
+                covered += int(root.get("lines-covered"))
+                valid += int(root.get("lines-valid"))
+            elif root.tag == "coverage" and root.get("line-rate"):
+                pct.append(float(root.get("line-rate")) * 100)
+            elif root.tag == "report":                                # JaCoCo
+                c = next((x for x in root.findall("counter") if x.get("type") == "LINE"), None)
+                if c is not None:
+                    covered += int(c.get("covered"))
+                    valid += int(c.get("covered")) + int(c.get("missed"))
+            continue
+        lf = sum(int(x) for x in re.findall(r"(?m)^LF:(\d+)", text))  # LCOV
+        lh = sum(int(x) for x in re.findall(r"(?m)^LH:(\d+)", text))
+        covered, valid = covered + lh, valid + lf
+    if valid:
+        return round(100.0 * covered / valid, 2)
+    return round(sum(pct) / len(pct), 2) if pct else None
+
+
+def cmd_quality(a):
+    junit, cov = _files(a.junit), _files(a.coverage)
+    if not junit and a.tests is None:
+        print("myelin quality: no JUnit report found (give --junit PATH or --tests/--failed)", file=sys.stderr)
+        return 2
+    tests = junit_totals(junit) if junit else {"total": a.tests, "failed": a.failed or 0, "skipped": 0}
+    coverage = coverage_percent(cov) if cov else a.coverage_percent
+    body = {"repo": a.repo, "commit": _commit(a), "tests": tests, "coverage": coverage,
+            "source": ", ".join(os.path.basename(x) for x in (junit + cov))[:200]}
+    if len(body["commit"]) < 7:
+        print("myelin quality: give --commit (no CI commit variable found)", file=sys.stderr)
+        return 2
+    _api(_server(a), "POST", "/api/v1/releases/quality", body)
+    print(f"myelin quality: {tests['total']} tests, {tests['failed']} failed, {tests['skipped']} skipped"
+          + (f", {coverage:g}% line coverage" if coverage is not None else ", no coverage report") + f" recorded for {a.repo}@{body['commit'][:12]}")
+    return 0
+
+
+def cmd_pentest(a):
+    sha = None
+    if a.report:
+        sha = hashlib.sha256(open(a.report, "rb").read()).hexdigest()
+    body = {"repo": a.repo, "commit": a.commit or None, "version": a.version, "tester": a.tester, "scope": a.scope or "",
+            "result": a.result, "open": {"critical": a.critical, "high": a.high, "medium": a.medium, "low": a.low},
+            "performed_at": a.date, "report_sha256": sha, "report_url": a.report_url}
+    r = _api(_server(a), "POST", "/api/v1/releases/pentests", body)
+    print(f"myelin pentest: {a.result} recorded for {a.repo} (id {r['id']})" + (f", report sha256 {sha[:16]}…" if sha else ""))
+    return 0
+
+
+def _print_checks(p):
+    marks = {"pass": "PASS", "fail": "FAIL", "pending": "WAIT"}
+    print(f"myelin promote: {p['repo']}@{p['commit'][:12]} → {p.get('rules', {}).get('stage_label', p['stage'])}: "
+          f"{p['status'].replace('_', ' ').upper()}")
+    for c in p.get("checks") or []:
+        print(f"  [{marks.get(c['status'], c['status'])}] {c['label']}: {c['detail']}")
+
+
+def cmd_promote(a):
+    server, commit = _server(a), _commit(a)
+    if len(commit) < 7:
+        print("myelin promote: give --commit (no CI commit variable found)", file=sys.stderr)
+        return 2
+    p = _api(server, "POST", "/api/v1/releases/promotions",
+             {"repo": a.repo, "commit": commit, "stage": a.stage, "dast_target": a.dast_target, "note": a.note or ""})
+    _print_checks(p)
+    deadline = time.time() + (a.wait or 0)
+    while p["status"] == "awaiting_approval" and time.time() < deadline:
+        time.sleep(min(a.poll, max(1, deadline - time.time())))
+        p = _api(server, "GET", f"/api/v1/releases/promotions/{p['id']}")
+        if p["status"] != "awaiting_approval":
+            _print_checks(p)
+    if p["status"] in ("blocked", "rejected"):
+        return 1
+    if p["status"] == "awaiting_approval":
+        print(f"myelin promote: waiting for approval — approve it in RAT Flea DevSec (promotion {p['id']}), then re-run "
+              "this step", file=sys.stderr)
+        return 1
+    q = urllib.parse.urlencode({"repo": a.repo, "commit": commit, "stage": a.stage, "record": "false" if a.dry_run else "true"})
+    g = _api(server, "GET", f"/api/v1/releases/gate?{q}")
+    if g["decision"] != "allow":
+        print(f"myelin promote: BLOCK at the {a.stage} gate — {g.get('reason')}", file=sys.stderr)
+        return 1
+    print(f"myelin promote: ALLOW — deploy {a.repo}@{commit[:12]} to {a.stage}" + (" (dry run, not recorded)" if a.dry_run else ""))
+    return 0
+
+
+def add_arguments(sub):
+    q = sub.add_parser("quality", help="upload test results and code coverage for a commit (quality gate evidence)")
+    q.add_argument("--repo", required=True); q.add_argument("--commit"); q.add_argument("--server")
+    q.add_argument("--junit", action="append", help="JUnit XML report(s); globs allowed; repeat for several")
+    q.add_argument("--coverage", action="append", help="Cobertura / JaCoCo XML, LCOV, coverage.py JSON or Istanbul json-summary")
+    q.add_argument("--tests", type=int, help="test count when there is no JUnit report"); q.add_argument("--failed", type=int)
+    q.add_argument("--coverage-percent", type=float, help="line coverage when there is no coverage report")
+    t = sub.add_parser("pentest", help="record a penetration test result (manual or automated) for a repository")
+    t.add_argument("--repo", required=True); t.add_argument("--commit"); t.add_argument("--version"); t.add_argument("--server")
+    t.add_argument("--tester", required=True, help="person or firm that performed the test")
+    t.add_argument("--result", required=True, choices=["pass", "fail"]); t.add_argument("--scope")
+    for sev in ("critical", "high", "medium", "low"):
+        t.add_argument(f"--{sev}", type=int, default=0, help=f"open {sev} findings left after retest")
+    t.add_argument("--date", help="date performed (ISO 8601); default today")
+    t.add_argument("--report", help="report file: only its SHA-256 is sent, as evidence of which report was reviewed")
+    t.add_argument("--report-url", help="where the report is kept (document system link)")
+    p = sub.add_parser("promote", help="promote a build to a stage through security, quality, pen-test and approval gates")
+    p.add_argument("--repo", required=True); p.add_argument("--commit"); p.add_argument("--server")
+    p.add_argument("--stage", required=True, help="stage name, e.g. qa or production")
+    p.add_argument("--dast-target", help="DAST target that tested this build in the previous stage")
+    p.add_argument("--wait", type=int, default=0, help="seconds to wait for approvals (0: do not wait)")
+    p.add_argument("--poll", type=int, default=30, help="seconds between approval checks")
+    p.add_argument("--note", help="note for approvers")
+    p.add_argument("--dry-run", action="store_true", help="check the gate without recording the deployment")
+
+
+COMMANDS = {"quality": cmd_quality, "pentest": cmd_pentest, "promote": cmd_promote}

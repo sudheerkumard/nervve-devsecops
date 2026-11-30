@@ -126,6 +126,10 @@ def _pool():
     n = _engine_processes()
     if n <= 0:
         return None
+    import sys as _sys
+    main_file = getattr(_sys.modules.get("__main__"), "__file__", None)
+    if not main_file or not os.path.isfile(main_file):        # stdin, -c or an interactive session: workers cannot start
+        return None
     with _POOL_LOCK:
         if _POOL is None:
             try:

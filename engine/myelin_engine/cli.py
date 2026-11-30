@@ -548,6 +548,8 @@ def main():
     pc = sub.add_parser("precommit", help="scan the files staged for commit (git pre-commit hook)")
     pc.add_argument("--policy"); pc.add_argument("--fail-on", choices=["block", "warn"], default="block")
     pc.add_argument("files", nargs="*", help="files to check (default: git diff --cached)")
+    from . import release_cli
+    release_cli.add_arguments(sub)
     sub.add_parser("mcp", help="run the RAT Flea DevSec MCP server on stdio for AI coding assistants")
     adv = sub.add_parser("advisories", help="download OSV advisory exports for air-gapped scanning")
     adv.add_argument("action", choices=["download"]); adv.add_argument("dest")
@@ -579,7 +581,7 @@ def main():
         print(f"copy {a.dest} to the offline site and set MYELIN_OSV_EXPORT_DIR={a.dest} with MYELIN_OFFLINE=1")
         sys.exit(0)
     sys.exit({"precommit": cmd_precommit, "scan": cmd_scan, "dast": cmd_dast, "vex": cmd_vex, "gate": cmd_gate, "attest": cmd_attest, "import": cmd_import,
-              "cloud": cmd_cloud, "runtime": cmd_runtime}[a.cmd](a))
+              "cloud": cmd_cloud, "runtime": cmd_runtime, **release_cli.COMMANDS}[a.cmd](a))
 
 
 if __name__ == "__main__":

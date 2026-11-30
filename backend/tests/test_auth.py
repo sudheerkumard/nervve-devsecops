@@ -153,7 +153,7 @@ def test_state_and_encryption_helpers():
 
 def test_rbac_least_privilege():
     assert "users:manage" not in ROLE_PERMISSIONS["security_lead"]
-    assert ROLE_PERMISSIONS["integration"] == {"scans:write", "evidence:collect", "findings:read"}
+    assert ROLE_PERMISSIONS["integration"] == {"scans:write", "evidence:collect", "findings:read", "releases:read", "releases:request"}
     p = Principal(tenant_id=ACME, subject="s", issuer="i", roles=frozenset({"viewer"}))
     assert p.can("findings:read") and not p.can("findings:triage")
     with pytest.raises(ValueError):

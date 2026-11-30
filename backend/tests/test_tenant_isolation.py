@@ -267,3 +267,21 @@ def test_triage_memories_in_postgres_are_tenant_isolated(env):
     assert TM.prepare(a, fs) == 1 and fs[0]["status"] == "suppressed" and "status" not in fs[1]
     assert a.triage_memories()[0]["applied"] == 1
     assert b.delete_triage_memory("MEM-pgtest01", "t") is False and a.delete_triage_memory("MEM-pgtest01", "t") is True
+
+
+def test_release_records_in_postgres_are_tenant_isolated(env):
+    from app.store import PgStore
+    from app import releases as R
+    a = PgStore(env["urls"]["app"], env["a"])
+    b = PgStore(env["urls"]["app"], env["b"])
+    sha = "c0ffee00" * 5
+    R.save_stages(a, [{"name": "qa", "quality": {"min_coverage": 55}}], "admin")
+    R.save_stages(b, [{"name": "qa"}, {"name": "production", "after": ["qa"]}], "admin")      # same kind, other tenant
+    assert R.stage(a, "qa")["quality"]["min_coverage"] == 55 and [s["name"] for s in R.stages(a)] == ["qa"]
+    R.record_quality(a, {"repo": "shop", "commit": sha, "tests": {"total": 5, "failed": 0}, "coverage": 90}, "ci")
+    ok = lambda *x: {"decision": "pass", "engines": ["sast", "sca", "secrets", "iac"], "missing_engines": []}  # noqa: E731
+    p = R.request(a, {"repo": "shop", "commit": sha, "stage": "qa"}, "dev", security_gate=ok)
+    assert p["status"] == "awaiting_approval"
+    p = R.refresh(a, R.get(a, p["id"]), "dev", security_gate=ok)             # update in place
+    assert len(a.release_records("promotion")) == 1 and b.release_records("promotion") == []
+    assert b.release_records("quality") == [] and a.release_records("quality")[0]["coverage"] == 90

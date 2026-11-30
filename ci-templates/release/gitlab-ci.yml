@@ -1,0 +1,46 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec — secure release pipeline for GitLab CI. Same stages and gates as ci-templates/release/github-actions.yml.
+# CI/CD variables: MYELIN_SERVER, MYELIN_API_KEY (masked, protected), MYELIN_CLI_PACKAGE, QA_URL, QA_TEST_TOKEN (masked).
+stages: [build, security, qa-gate, deploy-qa, dast, production-gate, deploy-production]
+default:
+  image: python:3.12-slim
+  before_script: [pip install -q "$MYELIN_CLI_PACKAGE"]
+variables:
+  APP: $CI_PROJECT_NAME
+
+build-test:
+  stage: build
+  script:
+    - make test                       # produce JUnit + Cobertura / JaCoCo / LCOV reports
+  after_script:
+    - pip install -q "$MYELIN_CLI_PACKAGE" && myelin quality --repo "$APP" --junit "**/junit*.xml" --coverage "**/coverage.xml" --coverage "**/lcov.info"
+  artifacts: { when: always, reports: { junit: "**/junit*.xml" } }
+
+security-scan:
+  stage: security
+  script: [myelin scan . --server "$MYELIN_SERVER" --policy .myelin/policy.yaml --sarif gl-sast-report.sarif --fail-on block]
+
+qa-gate:
+  stage: qa-gate
+  script: [myelin promote --repo "$APP" --stage qa --wait 3600]
+
+deploy-qa:
+  stage: deploy-qa
+  environment: { name: qa }
+  script: [echo "deploy $CI_COMMIT_SHA to QA"]
+
+dast-qa:
+  stage: dast
+  script: [MYELIN_DAST_AUTH="$QA_TEST_TOKEN" myelin dast --target "$QA_URL" --name "$APP-qa" --crawl --active --authorized --server "$MYELIN_SERVER" --fail-on never]
+
+production-gate:
+  stage: production-gate
+  rules: [{ if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }]
+  script: [myelin promote --repo "$APP" --stage production --dast-target "$APP-qa" --wait 86400]
+
+deploy-production:
+  stage: deploy-production
+  environment: { name: production }
+  rules: [{ if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }]
+  script: [echo "deploy $CI_COMMIT_SHA to production"]
