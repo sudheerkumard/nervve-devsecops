@@ -128,10 +128,13 @@ def redact(s: str) -> str:
     return s[:4] + "…" + s[-2:] if len(s) > 8 else "****"
 
 
-def scan_path(root: str, repo: str = "local") -> list[dict]:
+def scan_path(root: str, repo: str = "local", skip_generated: bool = False) -> list[dict]:
+    """skip_generated: leave generated directories to gitleaks, which also runs in this scan (the orchestrator sets
+    it only then), so every file is still checked for secrets."""
+    from .vendored import GENERATED_DIRS
     out = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not (skip_generated and d in GENERATED_DIRS)]
         for fn in filenames:
             p = os.path.join(dirpath, fn)
             if os.path.splitext(fn)[1].lower() in SKIP_EXT:

@@ -303,9 +303,10 @@ def declarations(text: str, rel: str):
 
 
 def inventory(root: str) -> dict[str, list[dict]]:
+    from . import vendored
     inv: dict[str, list[dict]] = {}
     for d, dirs, files in os.walk(root):
-        dirs[:] = [x for x in dirs if x not in SKIP and not x.startswith(".")]
+        dirs[:] = [x for x in dirs if x not in SKIP and not x.startswith(".") and x not in vendored.GENERATED_DIRS]
         for fn in files:
             p = os.path.join(d, fn)
             rel = os.path.relpath(p, root).replace(os.sep, "/")
@@ -416,7 +417,7 @@ def scan(root: str, repo: str) -> list[dict]:
     out = []
     third_party = vendored.paths(root)
     for d, dirs, files in os.walk(root):
-        dirs[:] = [x for x in dirs if x not in SKIP and not x.startswith(".")]
+        dirs[:] = [x for x in dirs if x not in SKIP and not x.startswith(".") and x not in vendored.GENERATED_DIRS]
         for fn in files:
             p = os.path.join(d, fn)
             rel = os.path.relpath(p, root).replace(os.sep, "/")

@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 
 CODE_EXT = (".py", ".js", ".ts", ".mjs", ".cjs", ".jsx", ".tsx", ".java", ".kt", ".go", ".cs", ".php", ".rb", ".rs",
             ".yaml", ".yml", ".conf", ".properties", ".toml", ".json")
+JSON_MAX = 64 * 1024
 SKIP = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", "vendor", ".tox", "tests", "test",
         "__tests__", "spec", "testdata", "fixtures"}
 
@@ -86,16 +87,22 @@ ADVICE = {
 
 
 def scan(root: str) -> list[dict]:
+    from . import vendored
     assets = {}
+    third_party = vendored.paths(root)                       # third-party and generated code is not the product's own use
     for dp, dn, fns in os.walk(root):
-        dn[:] = [d for d in dn if d not in SKIP]
+        dn[:] = [d for d in dn if d not in SKIP and d not in vendored.GENERATED_DIRS]
         for fn in fns:
             if not fn.endswith(CODE_EXT) or fn.endswith(".min.js") or fn in MANIFESTS:
                 continue
             p = os.path.join(dp, fn)
             rel = os.path.relpath(p, root).replace("\\", "/")
+            if rel in third_party:
+                continue
             try:
-                if os.path.getsize(p) > 1_500_000:
+                # JSON is read for configuration (JWKS, identity-provider realms, app settings), which is small; large JSON
+                # files are data (API models, search indexes, fixtures) and only add noise and time.
+                if os.path.getsize(p) > (JSON_MAX if fn.endswith(".json") else 1_500_000):
                     continue
                 lines = open(p, encoding="utf-8", errors="ignore").read().splitlines()
             except OSError:

@@ -110,7 +110,7 @@ def scan_path(root: str, repo: str = "local") -> list[dict]:
     out = []
     third_party = vendored.paths(root)
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP]
+        dirnames[:] = [d for d in dirnames if d not in SKIP and d not in vendored.GENERATED_DIRS]
         for fn in filenames:
             if fn.endswith(MINIFIED):
                 continue

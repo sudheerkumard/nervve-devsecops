@@ -4,6 +4,7 @@
 import json
 from collections import defaultdict
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -66,8 +67,10 @@ def _sast_argv(binary):
             argv += ["--exclude", x]
         if binary == "opengrep":
             argv += ["--exclude-minified-files"]
-        for rel in sorted(vendored.paths(p))[:500]:                  # third-party libraries copied into the repo
+        for rel in sorted(vendored.paths(p))[:500]:                  # third-party and generated files in the repo
             argv += ["--exclude", rel]
+        for name in sorted({d.rstrip("/").rsplit("/", 1)[-1] for d in vendored.dirs(p)} & vendored.GENERATED_DIRS):
+            argv += ["--exclude", name]                              # generated directories, by name
         return argv + [p]
     return build
 
@@ -97,6 +100,72 @@ for _bin in ("opengrep", "semgrep"):
     if shutil.which(_bin):
         EXTERNAL[_bin] = (_sast_argv(_bin), normalize.semgrep)
         break
+
+
+# ── worker processes for the CPU-heavy built-in engines ──────────────────────────────────────────────────────────
+# Python threads share one interpreter lock, so pure-Python engines running "in parallel" really take turns on one
+# core. On large repositories they run in worker processes instead. MYELIN_ENGINE_PROCESSES sets how many (0 = threads
+# only); the default leaves one core for the API and the external analysers. If worker processes cannot be used, the
+# engine runs in a thread as before.
+import threading as _threading
+
+_POOL = None
+_POOL_LOCK = _threading.Lock()
+
+
+def _engine_processes() -> int:
+    raw = os.environ.get("MYELIN_ENGINE_PROCESSES")
+    if raw is not None and raw.strip().isdigit():
+        return int(raw)
+    cpus = os.cpu_count() or 1
+    return 0 if cpus < 2 else min(4, max(2, cpus - 1))
+
+
+def _pool():
+    global _POOL
+    n = _engine_processes()
+    if n <= 0:
+        return None
+    with _POOL_LOCK:
+        if _POOL is None:
+            try:
+                import multiprocessing as mp
+                from concurrent.futures import ProcessPoolExecutor
+                ctx = mp.get_context("forkserver")
+                ctx.set_forkserver_preload(["myelin_engine.orchestrator"])
+                _POOL = ProcessPoolExecutor(max_workers=n, mp_context=ctx)
+            except Exception:  # noqa: BLE001 - platform without process support
+                return None
+        return _POOL
+
+
+class _Job:
+    """A built-in engine run in a worker process, or in a thread if worker processes are unavailable or fail."""
+
+    def __init__(self, ex, fn, args):
+        self.ex, self.fn, self.args, self.fut = ex, fn, args, None
+        pool = _pool()
+        if pool is not None:
+            try:
+                self.fut = pool.submit(fn, *args)
+            except Exception:  # noqa: BLE001 - broken or shut-down pool
+                self._reset()
+        if self.fut is None:
+            self.fut = ex.submit(fn, *args)
+
+    @staticmethod
+    def _reset():
+        global _POOL
+        with _POOL_LOCK:
+            _POOL = None
+
+    def result(self):
+        from concurrent.futures.process import BrokenProcessPool
+        try:
+            return self.fut.result()
+        except (BrokenProcessPool, OSError, EOFError):
+            self._reset()                                           # run it here instead; never lose an engine
+            return self.fn(*self.args)
 
 
 def _applies(tool, inv, engines):
@@ -210,24 +279,27 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
     run_info = {}
     with ThreadPoolExecutor(max_workers=6) as ex:
         if "secrets" in engines:
-            jobs.append(ex.submit(secrets.scan_path, path, repo))
+            # gitleaks (fast, compiled) reads generated directories too; the built-in engine then skips them
+            gitleaks_runs = use_external and bool(shutil.which("gitleaks")) and _applies("gitleaks", inv, engines)
+            jobs.append(_Job(ex, secrets.scan_path, (path, repo, gitleaks_runs)))
         if "cicd" in engines:
-            jobs.append(ex.submit(cicd_posture.scan_path, path, repo))
+            jobs.append(_Job(ex, cicd_posture.scan_path, (path, repo)))
             jobs.append(ex.submit(cd_posture.scan_path, path, repo))
         if {"sast", "iac", "aibom"} & set(engines):
-            jobs.append(ex.submit(builtin_rules.scan_path, path, repo))
+            jobs.append(_Job(ex, builtin_rules.scan_path, (path, repo)))
         if "iac" in engines:
             jobs.append(ex.submit(iac_checks.scan_path, path, repo))
             jobs.append(ex.submit(iac_cloud.scan, path, repo))        # Terraform / CloudFormation / ARM / Bicep / Kubernetes
             jobs.append(ex.submit(config_checks.scan_path, path, repo))  # mobile, framework, web-server and service settings
             jobs.append(ex.submit(iac_automation.scan, path, repo))      # Ansible and Pulumi
-        mobile_job = ex.submit(mobile.scan_with_components, path, repo) if "mobile" in engines else None
+        mobile_job = _Job(ex, mobile.scan_with_components, (path, repo)) if "mobile" in engines else None
         if "privacy" in engines:
-            jobs.append(ex.submit(privacy.scan, path, repo))             # personal-data inventory, flows, storage, committed PII
+            jobs.append(_Job(ex, privacy.scan, (path, repo)))             # personal-data inventory, flows, storage, committed PII
         if "aibom" in engines:
-            jobs.append(ex.submit(ai_security.scan, path, repo))
+            jobs.append(_Job(ex, ai_security.scan, (path, repo)))
         if "supply" in engines:
             jobs.append(ex.submit(supply_chain.scan, path, repo, comps))
+        crypto_job = _Job(ex, crypto_inventory.scan, (path,))          # independent of findings; runs alongside
         tools_used = ["myelin-builtin"]
         if use_external:
             for tool in EXTERNAL:
@@ -290,7 +362,7 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
             uniq.append(f)
     uniq.sort(key=lambda f: -f["mrs"])
     verify.annotate(uniq)                                    # confidence and verdict, with the checks behind them
-    crypto = crypto_inventory.scan(path)
+    crypto = crypto_job.result()
     posture = repo_posture.assess(path, uniq)
     bom = sbom.cyclonedx(comps, repo)
     bom["metadata"]["properties"] += [
@@ -461,9 +533,8 @@ def _imported_packages(path, comps):
     This is a static import signal, not a complete call graph or proof of exploitability.
     Missing or ambiguous evidence remains unknown, never unreachable.
     """
-    import os
-    import re
-
+    # Each file is read once and its import statements are reduced to module names; dependencies are then looked up
+    # in those sets. (Searching every file's full text once per dependency took hours on very large repositories.)
     lang_eco = {
         ".py": "pypi",
         ".js": "npm", ".jsx": "npm", ".mjs": "npm", ".cjs": "npm",
@@ -483,19 +554,22 @@ def _imported_packages(path, comps):
         "python-dateutil": {"dateutil"}, "opencv-python": {"cv2"},
         "protobuf": {"google"}, "ruamel.yaml": {"ruamel"},
     }
-    patterns = {
-        "pypi": lambda t: rf"(?m)^\s*(?:from\s+{t}(?:\.|\s+import)\b|import\s+{t}\b)",
-        "npm": lambda t: rf"""(?:from\s*|import\s*\(|require\s*\()\s*['"]{t}(?:/[^'"]*)?['"]""",
-        "maven": lambda t: rf"(?m)^\s*import\s+(?:static\s+)?{t}(?:\.|\s*;)",
-        "go": lambda t: rf"""(?m)import\s*(?:\(\s*)?['"]{t}(?:/[^'"]*)?['"]""",
-        "cargo": lambda t: rf"(?m)^\s*(?:use|extern\s+crate)\s+{t}\b",
-        "nuget": lambda t: rf"(?m)^\s*using\s+(?:static\s+)?{t}(?:\.|\s*;)",
-        "composer": lambda t: rf"""(?m)^\s*(?:use\s+{t}(?:\\|\s*;)|require(?:_once)?\s*\(\s*['"][^'"]*{t}[^'"]*['"])""",
-        "gem": lambda t: rf"""require(?:_relative)?\s*['"]{t}['"]""",
-        "swift": lambda t: rf"(?m)^\s*import\s+(?:class\s+|struct\s+|enum\s+|protocol\s+)?{t}\b",
+    # ecosystem: (pattern capturing the imported module, separator between its parts)
+    extract = {
+        "pypi": (re.compile(r"(?m)^\s*(?:from\s+([\w.]+)\s+import\b|import\s+([\w.]+(?:\s*,\s*[\w.]+)*))"), "."),
+        "npm": (re.compile(r"""(?:from\s*|import\s*\(|require\s*\()\s*['"]([^'"]+)['"]"""), "/"),
+        "maven": (re.compile(r"(?m)^\s*import\s+(?:static\s+)?([\w.]+)"), "."),
+        "go": (re.compile(r"""(?m)import\s*(?:\(\s*)?['"]([^'"]+)['"]"""), "/"),
+        "cargo": (re.compile(r"(?m)^\s*(?:use|extern\s+crate)\s+(\w+)"), "::"),
+        "nuget": (re.compile(r"(?m)^\s*using\s+(?:static\s+)?([\w.]+)"), "."),
+        "composer": (re.compile(r"(?m)^\s*use\s+([\w\\]+)"), "\\"),
+        "gem": (re.compile(r"""require(?:_relative)?\s*['"]([^'"]+)['"]"""), None),
+        "swift": (re.compile(r"(?m)^\s*import\s+(?:class\s+|struct\s+|enum\s+|protocol\s+)?(\w+)"), None),
     }
-
-    sources = {eco: [] for eco in set(lang_eco.values())}
+    php_require = re.compile(r"""require(?:_once)?\s*\(\s*['"]([^'"]*)['"]""")
+    imported = {eco: set() for eco in extract}      # every module name and each of its leading prefixes
+    php_paths: list[str] = []
+    present = set()
     for root, dirs, files in os.walk(path):
         dirs[:] = [d for d in dirs if d not in excluded and not d.startswith(".")]
         for filename in files:
@@ -504,11 +578,32 @@ def _imported_packages(path, comps):
                 continue
             try:
                 with open(os.path.join(root, filename), encoding="utf-8", errors="ignore") as stream:
-                    sources[ecosystem].append(stream.read(2_000_000))
+                    text = stream.read(2_000_000)
             except OSError:
                 continue
+            present.add(ecosystem)
+            rx, sep = extract[ecosystem]
+            bucket = imported[ecosystem]
+            for m in rx.finditer(text):
+                for group in m.groups():
+                    if not group:
+                        continue
+                    for module in (x.strip() for x in group.split(",")) if ecosystem == "pypi" else (group,):
+                        if not module:
+                            continue
+                        bucket.add(module)
+                        if sep:
+                            parts = module.split(sep)
+                            for i in range(1, len(parts)):
+                                bucket.add(sep.join(parts[:i]))
+            if ecosystem == "composer":
+                php_paths += php_require.findall(text)
 
-    present = {eco for eco, files in sources.items() if files}
+    def found(ecosystem, candidate):
+        if ecosystem == "composer":
+            return candidate in imported["composer"] or any(candidate in p for p in php_paths)
+        return candidate in imported[ecosystem]
+
     hit, unknown = set(), set()
     for component in comps:
         name = str(component.get("name") or "").strip()
@@ -522,6 +617,10 @@ def _imported_packages(path, comps):
         candidates.add(tail)
         if ecosystem in {"npm", "cargo", "pypi"}:
             candidates.add(tail.replace("-", "_"))
+        if ecosystem == "npm":
+            candidates.add(name)                       # scoped packages: @scope/name
+        if ecosystem == "go":
+            candidates.add(name)                       # module paths: github.com/org/repo
         if ecosystem == "maven" and ":" in name:
             group, artifact = name.split(":", 1)
             candidates.add(group)
@@ -529,18 +628,9 @@ def _imported_packages(path, comps):
         if ecosystem == "nuget" and "." in name:
             candidates.add(name)
 
-        matched = False
-        factory = patterns.get(ecosystem)
-        if factory:
-            for candidate in candidates:
-                if not candidate or len(candidate) < 2:
-                    continue
-                token = re.escape(candidate)
-                if any(re.search(factory(token), source) for source in sources[ecosystem]):
-                    hit.add(name)
-                    matched = True
-                    break
-        if not matched:
+        if ecosystem in extract and any(c and len(c) >= 2 and found(ecosystem, c) for c in candidates):
+            hit.add(name)
+        else:
             # Dynamic imports, reflection, generated bindings and namespace/package
             # mismatches make a negative text match insufficient to prove non-reachability.
             unknown.add(name)
