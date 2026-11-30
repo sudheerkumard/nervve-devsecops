@@ -22,3 +22,17 @@ function makeResetToken() {
 new BrowserWindow({ webPreferences: { nodeIntegration: true } });
 // ruleid: nervve.js.insecure-tls-version
 https.createServer({ minVersion: "TLSv1", key, cert });
+const { execSync, execFileSync } = require("child_process");
+server.tool("generate_key", { comment: z.string() }, async ({ comment }) => {
+  // ruleid: nervve.js.mcp-tool-shell-command
+  execSync(`ssh-keygen -t ed25519 -N "" -C "${comment}" -f /tmp/key`);
+  // ok: nervve.js.mcp-tool-shell-command
+  execFileSync("ssh-keygen", ["-t", "ed25519", "-N", "", "-C", comment, "-f", "/tmp/key"]);
+  return { content: [] };
+});
+server.registerTool("ping", { inputSchema: { host: z.string() } }, (args) => {
+  // ruleid: nervve.js.mcp-tool-shell-command
+  return child_process.exec("ping -c 1 " + args.host);
+});
+// ok: nervve.js.mcp-tool-shell-command
+execSync(`git rev-parse ${ref}`);

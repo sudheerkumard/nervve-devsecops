@@ -55,7 +55,9 @@ AI_FILES = ("*.gguf", "*.safetensors", "*.onnx", "*.pt", "*.ckpt", "mcp.json", "
 
 def inventory(root: str) -> dict:
     """Count what is in the repository, per domain (cheap walk; no file over 1 MB is read)."""
-    inv = {"files": 0, "languages": {}, "manifests": [], "iac": [], "pipelines": [], "ai": [], "mobile": [], "data": []}
+    from . import vendored
+    inv = {"files": 0, "languages": {}, "manifests": [], "iac": [], "pipelines": [], "ai": [], "mobile": [], "data": [],
+           "vendored": sorted(vendored.paths(root))}
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP and not d.startswith(".") or d in (".github", ".circleci", ".gitlab")]
         rel_dir = os.path.relpath(dirpath, root)
@@ -178,6 +180,10 @@ def build(inv: dict, engines: list[str], tools_used: list[str], findings: list[d
         limitations.append(f"Data-flow analysis did not complete: {why}.")
     if unsupported:
         limitations.append("Bundled rules do not cover: " + ", ".join(unsupported) + ".")
+    third = inv.get("vendored") or []
+    if third:
+        limitations.append(f"{len(third)} third-party library file(s) copied into the repository were left out of code "
+                           "analysis (for example " + ", ".join(sorted(third)[:3]) + "); secrets detection still read them.")
     cov["sast"] = {"applicable": bool(langs), "assessed": "sast" in engines and bool(pattern_langs or deep_ran),
                    "examined": f"{sum(langs.values())} source files detected: " + ", ".join(f"{k} ({v})" for k, v in sorted(langs.items())) if langs else "",
                    "depth": "; ".join(depth), "not_covered": unsupported,

@@ -89,7 +89,7 @@ def describe(match: dict) -> str:
 
 def protected(f: dict) -> bool:
     """Findings a memory may advise on but never suppress automatically."""
-    v = f.get("verification") or {}
+    v = f.get("verification") if isinstance(f.get("verification"), dict) else {}
     return bool(v.get("proven") or f.get("kev") or f.get("malicious") or f.get("severity") == "critical"
                 or f.get("validated"))
 

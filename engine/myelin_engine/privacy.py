@@ -412,7 +412,9 @@ def flow_findings(text: str, rel: str, repo: str) -> list[dict]:
 
 # --------------------------------------------------------------------------- entry points
 def scan(root: str, repo: str) -> list[dict]:
+    from . import vendored
     out = []
+    third_party = vendored.paths(root)
     for d, dirs, files in os.walk(root):
         dirs[:] = [x for x in dirs if x not in SKIP and not x.startswith(".")]
         for fn in files:
@@ -420,6 +422,8 @@ def scan(root: str, repo: str) -> list[dict]:
             rel = os.path.relpath(p, root).replace(os.sep, "/")
             ext = os.path.splitext(fn)[1].lower()
             if ext not in CODE_EXT and ext not in DATA_EXT and ext not in SCHEMA_EXT or ext == ".xlsx":
+                continue
+            if rel in third_party:
                 continue
             if re.search(r"(?i)(^|/)(package-lock|yarn\.lock|pnpm-lock|composer\.lock|poetry\.lock|Pipfile\.lock|go\.sum)|"
                          r"\.min\.js$|(^|/)locales?/|(^|/)i18n/", rel):

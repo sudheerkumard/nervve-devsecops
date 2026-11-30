@@ -70,16 +70,22 @@ RULES = {
     "NM-CICD-021": ("Package published with a long-lived registry token and no provenance", "medium", "CICD-SEC-9",
                     "Publish with trusted publishing (OIDC, no stored token) and `npm publish --provenance`, so a stolen token "
                     "cannot publish and consumers can verify where the package was built."),
+    "NM-CICD-022": ("Privileged workflow fetches pull-request code outside the checkout guard", "critical", "CICD-SEC-4",
+                    "Build pull-request code only in an unprivileged `pull_request` workflow. Do not set "
+                    "`allow-unsafe-pr-checkout: true`, and do not run `gh pr checkout` or fetch `refs/pull/*` in "
+                    "pull_request_target, issue_comment or workflow_run jobs: the checkout action's safety check does not "
+                    "cover these, and the fetched code runs with the workflow's secrets and write token."),
 }
 UNTRUSTED_TRIGGERS = {"pull_request_target", "issue_comment", "issues", "discussion", "discussion_comment", "workflow_run",
                       "pull_request_review_comment"}
+PR_FETCH_RE = re.compile(r"\bgh\s+pr\s+checkout\b|\bgit\s+(fetch|pull)\b[^\n]*\b(refs/)?pull/(\$\{\{[^}]*\}\}|[^\s/]+)/(head|merge)\b")
 INSTALL_RE = re.compile(r"\b(npm\s+(install|i|ci)|yarn(\s+install)?|pnpm\s+(install|i)|bun\s+install)\b(?![^\n]*--ignore-scripts)")
 SECRET_REF_RE = re.compile(r"\$\{\{\s*secrets\.(?!GITHUB_TOKEN\b)\w+|NODE_AUTH_TOKEN|NPM_TOKEN")
 
 
 def _f(rule, file, line, repo, evidence=""):
     title, sev, owasp, fix = RULES[rule]
-    exposure = "internet" if rule in ("NM-CICD-002", "NM-CICD-003") else "internal"
+    exposure = "internet" if rule in ("NM-CICD-002", "NM-CICD-003", "NM-CICD-022") else "internal"
     return {"engine": "cicd", "rule_id": rule, "title": title, "severity": sev, "file": file,
             "line": line, "repo": repo, "owasp_cicd": owasp, "remediation": fix, "evidence": evidence[:160],
             "exposure": exposure}
@@ -176,8 +182,14 @@ def scan_github(text, rel, repo):
             if "workflow_run" in triggers and (uses.startswith("actions/download-artifact") and (with_.get("run-id") or with_.get("github-token"))
                                                or uses.startswith("dawidd6/action-download-artifact")):
                 out.append(_f("NM-CICD-020", rel, _line_of(text, uses), repo, f"job {jname}: {uses} from the triggering run"))
+            if untrusted and uses.startswith("actions/checkout") and str(with_.get("allow-unsafe-pr-checkout", "")).lower() == "true":
+                out.append(_f("NM-CICD-022", rel, _line_of(text, "allow-unsafe-pr-checkout"), repo,
+                              f"job {jname}: allow-unsafe-pr-checkout: true on {', '.join(sorted(triggers & UNTRUSTED_TRIGGERS))}"))
             if run:
                 for rl in run.splitlines():
+                    if untrusted and PR_FETCH_RE.search(rl) and not rl.strip().startswith("#"):
+                        out.append(_f("NM-CICD-022", rel, _job_line(text, jname, rl.strip()), repo,
+                                      f"job {jname}: {rl.strip()} on {', '.join(sorted(triggers & UNTRUSTED_TRIGGERS))}"))
                     m = INSTALL_RE.search(rl)
                     if m and holds_secrets:
                         out.append(_f("NM-CICD-015", rel, _job_line(text, jname, rl.strip()), repo, f"job {jname}: {rl.strip()}"))

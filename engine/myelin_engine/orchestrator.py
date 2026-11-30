@@ -11,7 +11,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from . import config_checks, coverage, domains, eol, iac_automation, iac_cloud, mobile, privacy, licence_scan, platform_scan, precision, reachability, verify, vulndb, remediation
+from . import config_checks, coverage, domains, eol, iac_automation, iac_cloud, mobile, privacy, vendored, licence_scan, platform_scan, precision, reachability, verify, vulndb, remediation
 from . import (ai_security, builtin_rules, cd_posture, cicd_posture, crypto_inventory, iac_checks, normalize, repo_posture, sbom,
                secrets, suppress, supply_chain)
 from .scoring import enrich
@@ -64,6 +64,10 @@ def _sast_argv(binary):
             argv += ["--config", SAST_RULES]
         for x in SAST_EXCLUDES:
             argv += ["--exclude", x]
+        if binary == "opengrep":
+            argv += ["--exclude-minified-files"]
+        for rel in sorted(vendored.paths(p))[:500]:                  # third-party libraries copied into the repo
+            argv += ["--exclude", rel]
         return argv + [p]
     return build
 

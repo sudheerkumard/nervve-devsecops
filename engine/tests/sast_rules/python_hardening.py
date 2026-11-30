@@ -32,3 +32,22 @@ def shuffle_cards(cards):
 ctx = ssl.SSLContext(ssl.PROTOCOL_TLSv1)
 # ruleid: nervve.python.bind-all-interfaces
 sock.bind(("0.0.0.0", 8080))
+
+
+@mcp.tool()
+def disk_usage(path: str) -> str:
+    # ruleid: nervve.python.mcp-tool-shell-command
+    return subprocess.run(f"du -sh {path}", shell=True, capture_output=True, text=True).stdout
+
+
+@mcp.tool()
+async def grep_logs(pattern: str) -> str:
+    # ruleid: nervve.python.mcp-tool-shell-command
+    os.system("grep " + pattern + " /var/log/app.log")
+    # ok: nervve.python.mcp-tool-shell-command
+    return subprocess.run(["grep", "--", pattern, "/var/log/app.log"], capture_output=True, text=True).stdout
+
+
+def not_a_tool(path):
+    # ok: nervve.python.mcp-tool-shell-command
+    return subprocess.run(f"du -sh {path}", shell=True).returncode

@@ -242,7 +242,7 @@ def assess(root: str, findings: list[dict] | None = None, repo_meta: dict | None
         "minimum release age configured" if not cool else "no minimum release age",
         "Set npm `min-release-age`, pnpm `minimumReleaseAge` or Yarn `npmMinimalAgeGate`.", [], applicable=js)
     # 19 AI agent guardrails
-    agent_issues = has("NM-AI-028", "NM-AI-029", "NM-AI-030", "NM-AI-031", "NM-AI-032")
+    agent_issues = has("NM-AI-028", "NM-AI-029", "NM-AI-030", "NM-AI-031", "NM-AI-032", "NM-AI-033", "NM-AI-034", "NM-AI-035")
     agent_files = _find(files, r"(^|/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|copilot-instructions\.md|"
                                r"\.claude/settings(\.local)?\.json|\.vscode/settings\.json|mcp\.json)$")
     add("ai-agent-guardrails", "AI coding agent guardrails", "high", 0 if agent_issues else 10,

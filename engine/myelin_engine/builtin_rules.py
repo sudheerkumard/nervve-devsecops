@@ -94,8 +94,21 @@ MINIFIED = (".min.js", ".bundle.js", ".min.css", "-min.js", ".pack.js")
 COMMENT = ("#", "//", "/*", "*", "<!--", "--")
 
 
+_SAST_RX = [(rid, re.compile(rx), title, sev, cwe, exts) for rid, rx, title, sev, cwe, exts in SAST]
+_IAC_RX = [(rid, re.compile(rx), title, sev, exts) for rid, rx, title, sev, exts in IAC]
+_AI_RX = [(rid, re.compile(rx), title, sev) for rid, rx, title, sev in AIBOM]
+_AI_OWASP = {"NM-AI-004": "LLM01", "NM-AI-005": "LLM06"}
+_AI_CWE = {"NM-AI-001": "CWE-1104", "NM-AI-002": "CWE-94", "NM-AI-003": "CWE-502", "NM-AI-004": "CWE-1427", "NM-AI-005": "CWE-250"}
+
+
+def _iac_applies(fn, exts):
+    return fn in exts or fn.endswith(tuple(e for e in exts if e.startswith(".")))
+
+
 def scan_path(root: str, repo: str = "local") -> list[dict]:
+    from . import vendored
     out = []
+    third_party = vendored.paths(root)
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP]
         for fn in filenames:
@@ -103,6 +116,14 @@ def scan_path(root: str, repo: str = "local") -> list[dict]:
                 continue
             p = os.path.join(dirpath, fn)
             rel = os.path.relpath(p, root)
+            # only the rules that apply to this file type; files no rule applies to are not read at all
+            sast = [r for r in _SAST_RX if fn.endswith(r[5])]
+            iac = [r for r in _IAC_RX if _iac_applies(fn, r[4])]
+            if fn.endswith((".yaml", ".yml")) and ".github" in rel:
+                iac = []
+            ai = _AI_RX if fn.endswith(".py") else []
+            if not (sast or iac or ai) or (sast and rel.replace(os.sep, "/") in third_party):
+                continue
             try:
                 if os.path.getsize(p) > 2_000_000:
                     continue
@@ -114,24 +135,21 @@ def scan_path(root: str, repo: str = "local") -> list[dict]:
                 if len(ln) > 600:                  # generated or minified code
                     continue
                 code = not ln.lstrip().startswith(COMMENT)
-                for rid, rx, title, sev, cwe, exts in SAST:
-                    if code and fn.endswith(exts) and (i, cwe) not in seen and re.search(rx, ln):
-                        seen.add((i, cwe))
-                        out.append({"engine": "sast", "rule_id": rid, "title": title, "severity": sev, "cwe": cwe,
-                                    "file": rel, "line": i, "repo": repo, "evidence": ln.strip()[:160],
-                                    "reachable": True, "exposure": "internet", "autofix": rid in {"NM-SAST-001", "NM-SAST-004", "NM-SAST-006"}})
-                for rid, rx, title, sev, exts in IAC:
-                    if (fn in exts or fn.endswith(tuple(e for e in exts if e.startswith(".")))) and re.search(rx, ln):
-                        if fn.endswith((".yaml", ".yml")) and ".github" in rel:
-                            continue
+                if code:
+                    for rid, rx, title, sev, cwe, _ in sast:
+                        if (i, cwe) not in seen and rx.search(ln):
+                            seen.add((i, cwe))
+                            out.append({"engine": "sast", "rule_id": rid, "title": title, "severity": sev, "cwe": cwe,
+                                        "file": rel, "line": i, "repo": repo, "evidence": ln.strip()[:160],
+                                        "reachable": True, "exposure": "internet",
+                                        "autofix": rid in {"NM-SAST-001", "NM-SAST-004", "NM-SAST-006"}})
+                for rid, rx, title, sev, _ in iac:
+                    if rx.search(ln):
                         out.append({"engine": "iac", "rule_id": rid, "title": title, "severity": sev, "file": rel,
                                     "line": i, "repo": repo, "evidence": ln.strip()[:160], "exposure": "internet"})
-                if fn.endswith(".py"):
-                    for rid, rx, title, sev in AIBOM:
-                        if re.search(rx, ln):
-                            out.append({"engine": "aibom", "rule_id": rid, "title": title, "severity": sev, "file": rel,
-                                        "line": i, "repo": repo, "evidence": ln.strip()[:160],
-                                        "owasp_llm": {"NM-AI-004": "LLM01", "NM-AI-005": "LLM06"}.get(rid, "LLM03"),
-                                        "cwe": {"NM-AI-001": "CWE-1104", "NM-AI-002": "CWE-94", "NM-AI-003": "CWE-502",
-                                                "NM-AI-004": "CWE-1427", "NM-AI-005": "CWE-250"}.get(rid)})
+                for rid, rx, title, sev in ai:
+                    if rx.search(ln):
+                        out.append({"engine": "aibom", "rule_id": rid, "title": title, "severity": sev, "file": rel,
+                                    "line": i, "repo": repo, "evidence": ln.strip()[:160],
+                                    "owasp_llm": _AI_OWASP.get(rid, "LLM03"), "cwe": _AI_CWE.get(rid)})
     return out

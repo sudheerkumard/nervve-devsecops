@@ -74,6 +74,7 @@ PATTERNS = [
      r"(?i:authorization)['\"]?\s*[:=]\s*['\"](?i:bearer|basic)\s+[A-Za-z0-9._~+/=-]{24,}['\"]|https?://[^\s:/@\"']{2,64}:[^\s@/\"'$]{6,64}@(?!example\.|localhost)[\w.-]+\.[a-z]{2,}", "high"),
     ("NM-SEC-060", "AI provider key (Groq, Mistral, Cohere, Replicate, Perplexity, xAI)",
      r"\bgsk_[A-Za-z0-9]{52}\b|\br8_[A-Za-z0-9]{37}\b|\bpplx-[A-Za-z0-9]{48}\b|\bxai-[A-Za-z0-9]{80}\b", "critical"),
+    ("NM-SEC-061", "Cloudflare Access service token secret", r"\bcfast_[A-Za-z0-9]{48}\b", "critical"),
     ("NM-SEC-009", "JWT", r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b", "medium"),
     ("NM-SEC-010", "Generic credential assignment",
      r"(?i)\b(password|passwd|secret|api[_-]?key|token)\b\s*[:=]\s*['\"]([^'\"\s]{8,})['\"]", "high"),

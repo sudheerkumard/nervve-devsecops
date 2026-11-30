@@ -132,6 +132,11 @@
    "line": 5
   },
   {
+   "rule": "NM-AI-033",
+   "file": ".vscode/mcp.json",
+   "line": 5
+  },
+  {
    "rule": "NM-SEC-002",
    "file": ".vscode/mcp.json",
    "line": 6

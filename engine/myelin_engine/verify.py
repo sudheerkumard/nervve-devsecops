@@ -138,7 +138,8 @@ def annotate(findings: list[dict]) -> None:
 def summary(findings: list[dict]) -> dict:
     out = {v: 0 for v, _ in LEVELS}
     for f in findings:
-        v = (f.get("verification") or {}).get("verdict")
+        ver = f.get("verification")
+        v = ver.get("verdict") if isinstance(ver, dict) else None
         if v:
             out[v] += 1
     return out

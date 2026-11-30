@@ -1204,7 +1204,7 @@ def licence_policy_report(repo: str | None = None, c: Ctx = Depends(ctx("finding
 
 # ─── supply-chain defence, repository posture, cryptography (CBOM / PQC), EU CRA ──────────────────────────────────
 CI_HARDENING = {"NM-CICD-001", "NM-CICD-013", "NM-CICD-014", "NM-CICD-015", "NM-CICD-016", "NM-CICD-017", "NM-CICD-018",
-                "NM-CICD-019", "NM-CICD-020", "NM-CICD-021", "NM-AI-023", "NM-AI-031"}
+                "NM-CICD-019", "NM-CICD-020", "NM-CICD-021", "NM-CICD-022", "NM-AI-023", "NM-AI-031", "NM-AI-033"}
 
 
 def _public_sbom(doc):
@@ -1234,7 +1234,8 @@ def supply_chain_defence(c: Ctx = Depends(ctx("findings:read"))):
     sup = [f for f in o if f["engine"] == "supply"]
     hard = [f for f in o if f.get("rule_id") in CI_HARDENING]
     titles = {**{k: v[0] for k, v in SC.RULES.items()}, **{k: v[0] for k, v in CP.RULES.items()},
-              "NM-AI-023": "MCP server runs an unpinned package", "NM-AI-031": "AI agent in CI acts on untrusted text"}
+              "NM-AI-023": "MCP server runs an unpinned package", "NM-AI-031": "AI agent in CI acts on untrusted text",
+              "NM-AI-033": "MCP server uses an archived, unmaintained package"}
     rules = Counter(f["rule_id"] for f in sup + hard)
     repos = defaultdict(lambda: {"supply": 0, "hardening": 0, "critical": 0})
     for f in sup + hard:

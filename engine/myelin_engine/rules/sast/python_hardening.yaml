@@ -95,3 +95,26 @@ rules:
     pattern-either:
       - pattern: $S.bind(("0.0.0.0", $P))
       - pattern: $S.bind(("", $P))
+  - id: nervve.python.mcp-tool-shell-command
+    languages: [python]
+    severity: ERROR
+    message: >-
+      An MCP tool function passes its arguments to a shell. Tool arguments are chosen by the model, and a
+      prompt-injected document, issue or web page can make it pass "$(...)" or ";" so the command runs on the host.
+      Call subprocess.run with an argument list and shell=False, and allow-list the values.
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: high, category: injection}
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              @$MCP.tool(...)
+              def $F(..., $P, ...):
+                  ...
+          - pattern-inside: |
+              @$MCP.tool(...)
+              async def $F(..., $P, ...):
+                  ...
+      - pattern-either:
+          - pattern: os.system(<... $P ...>)
+          - pattern: os.popen(<... $P ...>, ...)
+          - pattern: subprocess.$FN(<... $P ...>, ..., shell=True, ...)
+          - pattern: asyncio.create_subprocess_shell(<... $P ...>, ...)

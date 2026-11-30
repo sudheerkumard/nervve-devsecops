@@ -72,3 +72,23 @@ rules:
           - pattern: $SB.bypassSecurityTrustUrl($X)
       - pattern-not: '<$E dangerouslySetInnerHTML={{__html: DOMPurify.sanitize(...)}} />'
       - pattern-not: '<$E dangerouslySetInnerHTML={{__html: "..."}} />'
+  - id: nervve.js.mcp-tool-shell-command
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      An MCP tool handler builds a shell command from its arguments. Tool arguments are chosen by the model, and a
+      prompt-injected document, issue or web page can make it pass "$(...)" or ";" so the command runs on the host.
+      Quoting inside the string does not help. Use execFile/spawn with a fixed program and an argument array.
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: high, category: injection}
+    patterns:
+      - pattern-either:
+          - pattern-inside: $SERVER.tool($NAME, ..., ($ARGS) => { ... })
+          - pattern-inside: $SERVER.tool($NAME, ..., async ($ARGS) => { ... })
+          - pattern-inside: $SERVER.registerTool($NAME, $CFG, ($ARGS) => { ... })
+          - pattern-inside: $SERVER.registerTool($NAME, $CFG, async ($ARGS) => { ... })
+      - pattern-either:
+          - pattern: $EXEC(`...${$X}...`, ...)
+          - pattern: $CP.$EXEC(`...${$X}...`, ...)
+          - pattern: $EXEC("..." + $X, ...)
+          - pattern: $CP.$EXEC("..." + $X, ...)
+      - metavariable-regex: {metavariable: $EXEC, regex: ^(exec|execSync)$}

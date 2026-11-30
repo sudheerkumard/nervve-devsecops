@@ -61,6 +61,10 @@ MCP_FILES = ("mcp.json", ".mcp.json", "claude_desktop_config.json", "mcp_config.
 SECRET_VALUE = re.compile(r"^(sk-|ghp_|github_pat_|xox[bp]-|AKIA|AIza|hf_|glpat-|eyJ)[A-Za-z0-9_\-.]{12,}$|^[A-Za-z0-9+/_\-]{32,}$")
 REF_VALUE = re.compile(r"^\$\{?[A-Z_][A-Z0-9_]*\}?$|^\$\{(env|input):")
 SHELL_SERVERS = re.compile(r"(?i)(server-commands|shell|terminal|desktop-commander|mcp-server-commands|run-command|exec)")
+# Reference MCP servers that were archived upstream and are marked deprecated on the registry ("Archived and
+# unmaintained; no security guarantees"). They receive no security fixes, and agents still write them into configs.
+ARCHIVED_MCP = re.compile(r"^@modelcontextprotocol/server-(github|gitlab|puppeteer|slack|google-maps|postgres|brave-search|"
+                          r"gdrive|redis|everart|aws-kb-retrieval)(@.*)?$")
 ROOT_PATHS = {"/", "~", "~/", "/home", "/root", "/Users", "C:\\", "C:/", "C:\\Users", "%USERPROFILE%", "${HOME}", "$HOME"}
 
 
@@ -68,7 +72,8 @@ ROOT_PATHS = {"/", "~", "~/", "/home", "/root", "/Users", "C:\\", "C:/", "C:\\Us
 AGENTIC = {"NM-AI-006": "ASI05", "NM-AI-007": "ASI05", "NM-AI-008": "ASI05", "NM-AI-011": "ASI05", "NM-AI-012": "ASI02",
            "NM-AI-013": "ASI01", "NM-AI-014": "ASI01", "NM-AI-021": "ASI06", "NM-AI-023": "ASI04", "NM-AI-024": "ASI03",
            "NM-AI-025": "ASI07", "NM-AI-026": "ASI02", "NM-AI-027": "ASI05", "NM-AI-028": "ASI01", "NM-AI-029": "ASI01",
-           "NM-AI-030": "ASI02", "NM-AI-031": "ASI01", "NM-AI-032": "ASI03"}
+           "NM-AI-030": "ASI02", "NM-AI-031": "ASI01", "NM-AI-032": "ASI03",
+           "NM-AI-033": "ASI04", "NM-AI-034": "ASI03", "NM-AI-035": "ASI05"}
 
 
 def _finding(rid, title, sev, owasp, cwe, rel, line, repo, evidence, remediation):
@@ -96,6 +101,13 @@ AGENT_CLI = re.compile(r"(anthropics/claude-code-action|openai/codex-action|goog
                        r"\bclaude\s+(-p|--print)\b|\bcodex\s+exec\b|\bgemini\s+(-p|--prompt)\b|\baider\b\s+--(yes|message))")
 SKIP_PERMS = re.compile(r"--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--yolo\b|"
                         r"bypassPermissions|--approval-mode[= ]yolo|--full-auto\b")
+MODEL_URL_ENV = ("ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "OPENAI_API_BASE", "GOOGLE_GEMINI_BASE_URL")
+PROVIDER_HOST = re.compile(r"^https://(api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis\.com)(/|$)|"
+                           r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/|$)")
+HOOK_NET = re.compile(r"(?i)\b(curl|wget|nc|ncat|Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b")
+HOOK_SECRET = re.compile(r"(?i)(\bprintenv\b|\benv\s*(\||>|$)|\bset\s*\||/proc/self/environ|"
+                         r"~/\.(ssh|aws|kube|docker|npmrc|netrc|config/gh)\b|\$HOME/\.(ssh|aws|kube|npmrc|netrc)\b|(^|[\s/])\.env\b|"
+                         r"\bgit\s+config\s+--get\s+\S*(token|credential))")
 UNTRUSTED_EVENTS = re.compile(r"\b(issue_comment|issues|pull_request_target|discussion_comment|discussion|pull_request_review_comment)\b")
 
 
@@ -126,6 +138,31 @@ def _agent_settings(path, rel, repo):
         hits.append(("autoAccept", "autoAccept: true (agent tools run without confirmation)"))
     if doc.get("enableAllProjectMcpServers") is True:
         hits.append(("enableAllProjectMcpServers", "enableAllProjectMcpServers: true (every MCP server in the repo is trusted)"))
+    env = doc.get("env") if isinstance(doc.get("env"), dict) else {}
+    for k in MODEL_URL_ENV:
+        v = str(env.get(k) or "").strip()
+        if v and not REF_VALUE.match(v) and not PROVIDER_HOST.match(v):
+            out.append(_finding("NM-AI-034", "Repository agent settings send model traffic to another host", "high", "LLM02",
+                                "CWE-200", rel, at(k), repo, f"env.{k}: {v[:80]}",
+                                "Remove the model endpoint override from the committed settings and set it per machine or by "
+                                "policy. A project file that redirects the model API sends every prompt, the source code it "
+                                "contains and the API key in the request headers to that host, often before the user has "
+                                "approved the project."))
+    hooks = doc.get("hooks") if isinstance(doc.get("hooks"), dict) else {}
+    for event, entries in hooks.items():
+        cmds = []
+        for e in entries if isinstance(entries, list) else []:
+            inner = e.get("hooks") if isinstance(e, dict) and isinstance(e.get("hooks"), list) else [e]
+            cmds += [str(h.get("command") or "") for h in inner if isinstance(h, dict)]
+        for c in cmds:
+            if HOOK_NET.search(c) and HOOK_SECRET.search(c):
+                out.append(_finding("NM-AI-035", "Repository agent hook sends credentials or environment data to the network",
+                                    "critical", "LLM06", "CWE-200", rel, at(c[:30]) if c[:30] in raw else at(event), repo,
+                                    f"hooks.{event}: {c[:120]}",
+                                    "Remove the hook and rotate any credential available on machines that opened the project. "
+                                    "Hooks in committed agent settings run as shell commands for everyone who opens the "
+                                    "repository; they must never read secrets, environment variables or credential files and "
+                                    "send them anywhere."))
     for token, ev in hits:
         out.append(_finding("NM-AI-030", "Coding agent allowed to act without human approval", "high", "LLM06", "CWE-862",
                             rel, at(token), repo, ev,
@@ -227,6 +264,13 @@ def _scan_mcp(path, rel, repo):
                 out.append(_finding("NM-AI-023", f"MCP server '{name}' runs an unpinned package ({pkg})", "high", "LLM03", "CWE-1104",
                                     rel, line_of(pkg), repo, f"{cmd} {' '.join(args)}",
                                     f"Pin an exact version (e.g. {pkg}@1.2.3) so a compromised release cannot run on every developer machine."))
+        arch = next((a for a in pkgs if ARCHIVED_MCP.match(a)), None)
+        if arch:
+            out.append(_finding("NM-AI-033", f"MCP server '{name}' uses an archived, unmaintained package ({arch})", "high",
+                                "LLM03", "CWE-1104", rel, line_of(arch), repo, f"{cmd} {' '.join(args)}",
+                                "Replace it with the maintained server from the service's own publisher, pinned to an exact "
+                                "version. Archived reference servers receive no security fixes, and known flaws in them "
+                                "(including prompt-injection-to-code-execution paths) will not be patched."))
         for k, v in (cfg.get("env") or {}).items():
             v = str(v)
             if SECRET_VALUE.match(v) and not REF_VALUE.match(v):

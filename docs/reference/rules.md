@@ -2,7 +2,7 @@
 
 # Detection rules
 
-RAT Flea DevSec ships **739 built-in rules** across 17 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
+RAT Flea DevSec ships **743 built-in rules** across 17 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
 
 <div class="grid cards" markdown>
 
@@ -16,13 +16,13 @@ RAT Flea DevSec ships **739 built-in rules** across 17 rule sets. Runtime detect
 
     ---
 
-    181 rules · [jump](#sast-taint)
+    183 rules · [jump](#sast-taint)
 
 -   **Secrets**
 
     ---
 
-    59 rules · [jump](#secrets)
+    60 rules · [jump](#secrets)
 
 -   **Infrastructure as Code**
 
@@ -58,7 +58,7 @@ RAT Flea DevSec ships **739 built-in rules** across 17 rule sets. Runtime detect
 
     ---
 
-    21 rules · [jump](#cicd)
+    22 rules · [jump](#cicd)
 
 -   **CD / GitOps posture**
 
@@ -279,6 +279,7 @@ RAT Flea DevSec ships **739 built-in rules** across 17 rule sets. Runtime detect
 | `nervve.js.electron-insecure-webpreferences` | The Electron window gives web content Node.js access or turns off isolation; any XSS becomes code execution on the desktop. | :material-alert:{ .high } high | CWE-94 |
 | `nervve.js.insecure-tls-version` | TLS 1.0/1.1 is allowed. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
 | `nervve.js.disabled-html-escaping` | Raw HTML is rendered from a variable; if it contains user input this is cross-site scripting. | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.js.mcp-tool-shell-command` | An MCP tool handler builds a shell command from its arguments. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.kotlin.sql-injection` | SQL built by string concatenation or a string template. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.kotlin.command-injection` | A process is started from a command string built at run time. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.kotlin.webview-javascript-bridge` | A JavaScript bridge exposes app code to every page the WebView loads; any page (or injected script) | :material-alert-circle-outline:{ .med } medium | CWE-749 |
@@ -325,6 +326,7 @@ RAT Flea DevSec ships **739 built-in rules** across 17 rule sets. Runtime detect
 | `nervve.python.weak-random-token` | The random module is predictable; use secrets.token_urlsafe / secrets.choice for tokens, passwords and keys. | :material-alert-circle-outline:{ .med } medium | CWE-338 |
 | `nervve.python.insecure-tls-version` | TLS 1.0/1.1 or SSLv3 is allowed. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
 | `nervve.python.bind-all-interfaces` | The server listens on every network interface. | :material-information-outline:{ .low } low | CWE-1327 |
+| `nervve.python.mcp-tool-shell-command` | An MCP tool function passes its arguments to a shell. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.ruby.sql-injection` | SQL fragment built from request parameters. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.ruby.command-injection` | Shell command built from request parameters. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.ruby.code-injection` | Request data is evaluated as Ruby code or used to pick a method or class (eval, instance_eval, send, constantize). | :material-alert:{ .high } high | CWE-94 |
@@ -417,6 +419,7 @@ RAT Flea DevSec ships **739 built-in rules** across 17 rule sets. Runtime detect
 | `NM-SEC-058` | Package registry credentials file | :material-alert:{ .high } high | CWE-798 |
 | `NM-SEC-059` | Generic bearer / basic credential in a URL or header | :material-alert:{ .high } high | CWE-798 |
 | `NM-SEC-060` | AI provider key (Groq, Mistral, Cohere, Replicate, Perplexity, xAI) | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-SEC-061` | Cloudflare Access service token secret | :material-alert-octagon:{ .crit } critical | CWE-798 |
 | `NM-SEC-009` | JWT | :material-alert-circle-outline:{ .med } medium | CWE-798 |
 | `NM-SEC-010` | Generic credential assignment | :material-alert:{ .high } high | CWE-798 |
 
@@ -710,6 +713,7 @@ RAT Flea DevSec ships **739 built-in rules** across 17 rule sets. Runtime detect
 | `NM-CICD-019` | Cloud identity token (OIDC) available to a workflow run by untrusted events | :material-alert:{ .high } high | CICD-SEC-2 |
 | `NM-CICD-020` | Artifacts from an untrusted run are downloaded into a privileged workflow | :material-alert:{ .high } high | CICD-SEC-4 |
 | `NM-CICD-021` | Package published with a long-lived registry token and no provenance | :material-alert-circle-outline:{ .med } medium | CICD-SEC-9 |
+| `NM-CICD-022` | Privileged workflow fetches pull-request code outside the checkout guard | :material-alert-octagon:{ .crit } critical | CICD-SEC-4 |
 
 ## CD / GitOps posture { #cd }
 

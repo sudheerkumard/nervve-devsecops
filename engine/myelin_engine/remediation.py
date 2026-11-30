@@ -60,7 +60,8 @@ def enrich_finding(finding: dict) -> dict:
     existing = str(finding.get("remediation") or "").strip()
     finding["remediation"] = existing if len(existing) >= 40 else action
     finding["remediation_steps"] = [s.strip() for s in finding["remediation"].split(". ") if s.strip()]
-    finding["verification"] = finding.get("verification") or verify
+    # How to check the fix. Kept apart from "verification", which holds the finding's confidence and verdict.
+    finding["fix_verification"] = finding.get("fix_verification") or verify
     finding["remediation_source"] = "scanner" if len(existing) >= 40 else ("CWE" if cwe in CWE_GUIDANCE else "engine-guidance")
     finding["remediation_version"] = "1"
     return finding
