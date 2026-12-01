@@ -128,6 +128,13 @@ nav a{display:flex;align-items:center;gap:10px;color:var(--side-tx);padding:8px 
 nav a:hover{background:var(--side-hov);color:var(--side-on)}
 nav a.on{background:linear-gradient(90deg,var(--navon),transparent);color:var(--side-on);box-shadow:inset 3px 0 0 #f5a524}
 nav a .ct{margin-left:auto;font-size:11px;background:var(--side-hov);color:var(--side-tx);padding:1px 7px;border-radius:9px}
+nav a .ct.ent{background:rgba(232,163,58,.16);color:#f0b75a;font-size:9.5px;font-weight:800;letter-spacing:.06em}
+.entbadge{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.08em;padding:3px 8px;border-radius:6px;background:rgba(232,163,58,.15);color:#d18b1f;border:1px solid rgba(232,163,58,.4)}
+.entprev{position:relative;border:1px dashed var(--line2);border-radius:12px;padding:14px;background:var(--panel2,rgba(127,127,127,.04))}
+.entprev .lbl{position:absolute;top:-10px;left:12px;font-size:10.5px;font-weight:700;letter-spacing:.08em;background:var(--panel);padding:0 6px;color:var(--tx2)}
+.bubble{border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.5;max-width:92%}
+.bubble.me{background:rgba(43,92,240,.10);margin-left:auto}
+.bubble.ai{background:var(--panel);border:1px solid var(--line)}
 nav svg{width:16px;height:16px;flex:none;opacity:.85}
 .tenant{margin:10px;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);font-size:12px;color:var(--tx2)}
 .tenant b{color:var(--tx);display:block;font-size:13px}
@@ -505,7 +512,7 @@ function snapshotSupplyGraph() {
 }
 
 /* ───────── navigation ───────── */
-const ICON = {tokens: '<path d="M15 7a4 4 0 1 1-3.9 4.9L3 20v-3l2-2v-2h2l1.1-1.1A4 4 0 0 1 15 7z"/><circle cx="16" cy="10" r="1"/>',
+const ICON = {eeai: '<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>', eereports: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', eeedition: '<rect x="3" y="4" width="8" height="16" rx="2"/><rect x="13" y="4" width="8" height="16" rx="2"/>',tokens: '<path d="M15 7a4 4 0 1 1-3.9 4.9L3 20v-3l2-2v-2h2l1.1-1.1A4 4 0 0 1 15 7z"/><circle cx="16" cy="10" r="1"/>',
   welcome:'<path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M9 22V12h6v10"/>',
   overview:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
   releases:'<path d="M4 12h4l3-7 4 14 3-7h2"/>',
@@ -545,13 +552,16 @@ const NAV = [
   ["Cloud & runtime", [["cnapp", "Cloud overview"], ["cloud", "Cloud posture"], ["kubernetes", "Kubernetes posture"], ["identities", "Identities & entitlements"], ["runtime", "Runtime protection"]]],
   ["Demo", [["live", "Live scan"]]],
   ["Governance", [["compliance", "Compliance"], ["cra", "EU CRA readiness"], ["policies", "Policy as code"], ["policyLifecycle", "Policy lifecycle"], ["exceptions", "Exception register"], ["memory", "Triage memory"], ["audit", "Audit log"], ["tokens", "Access tokens"], ["integrations", "Integrations"]]],
+  ["Enterprise", [["eeai", "AI assistant access"], ["eereports", "Reports & escalation"], ["eeedition", "Community vs Enterprise"]]],
   ["About", [["why", "Why RAT Flea DevSec"]]]
 ];
-const TITLES = {cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
+/* Enterprise pages a Community console shows as previews; an Enterprise build replaces them with the working pages. */
+const ENT_LOCKED = new Set(["eeai", "eereports"]);
+const TITLES = {eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
 function renderNav(cur) {
   const ct = {findings: S.api["/api/summary"].kpis.open_findings, pipelines: S.api["/api/summary"].kpis.blocked_24h};
   $("#nav").innerHTML = NAV.map(([g, items]) => `<div class="grp">${g}</div>` + items.map(([id, l]) =>
-    `<a href="#${id}" class="${id === cur ? "on" : ""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[id] || ICON.audit}</svg>${l}${ct[id] ? `<span class="ct">${ct[id]}</span>` : ""}</a>`).join("")).join("");
+    `<a href="#${id}" class="${id === cur ? "on" : ""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[id] || ICON.audit}</svg>${l}${ct[id] ? `<span class="ct">${ct[id]}</span>` : ""}${ENT_LOCKED.has(id) ? '<span class="ct ent">ENT</span>' : ""}</a>`).join("")).join("");
 }
 function go(v) { location.hash = v; }
 window.addEventListener("hashchange", route);
@@ -2351,6 +2361,70 @@ function ticketForm() {
   };
 }
 
+
+/* ───────── Enterprise edition previews (Community console) ───────── */
+const eeCTA = (cmp = true) => `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+  <a class="btn pri" href="https://github.com/sudheerkumard/nervve-devsecops" target="_blank" rel="noopener">Request the Enterprise edition</a>${cmp ? '<a class="btn" href="#eeedition">Compare editions</a>' : ""}</div>
+  <p class="muted small" style="margin-top:10px">Upgrading keeps your data, configuration and pipelines — a licence switches these features on. Nothing to reinstall.</p>`;
+const eeList = items => `<ul style="margin:6px 0 0 18px;line-height:1.75">${items.map(x => `<li>${x}</li>`).join("")}</ul>`;
+
+VIEWS.eeai = async () => {
+  $("#view").innerHTML = `<div class="hero"><span class="entbadge">ENTERPRISE EDITION</span>
+    <h2 style="margin-top:10px">Ask your security platform anything — from the AI assistant your team already uses.</h2>
+    <div class="muted">Connect Claude, GitHub Copilot, Cursor or any MCP client. Release managers, developers and leadership get answers from your own RAT Flea DevSec data, with their own permissions — no new tool to learn.</div>${eeCTA()}</div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><div class="entprev"><span class="lbl">PREVIEW · IN CLAUDE</span>
+      <div class="bubble me">What is blocking today's payments-api release to production?</div>
+      <div class="bubble ai"><b>2 checks are failing for commit 4f1c2e9:</b><br>• 1 high finding — SQL injection in <span class="mono">orders/search.py:88</span> (reachable, P1, SLA 7 days)<br>• Penetration test for this release not yet recorded<br><span class="muted">QA approval is in place. Fix the finding and record the pen test, then request production approval.</span></div>
+      <div class="bubble me">Raise a Jira ticket for the SQL injection and assign it to the payments team.</div>
+      <div class="bubble ai">Done — <b>PAY-1423</b> created and linked to the finding. It will close automatically when the next scan verifies the fix.</div></div></div>
+    <div class="card"><h3>Why teams turn it on</h3>${eeList([
+      "<b>Answers in seconds</b> — what blocks a release, which findings to fix first and how, where a compliance control stands.",
+      "<b>Action where people work</b> — triage, raise tickets, re-scan or request a promotion, when the organisation allows it.",
+      "<b>Executive briefings on demand</b> — posture, trend and top risks in plain language.",
+      "<b>Nothing to install for users</b> — a personal token or one sign-in on your own RAT Flea DevSec page."])}
+      <h3 style="margin-top:14px">Built for control</h3>${eeList([
+      "Off by default; switched on per organisation, read-only unless changes are allowed.",
+      "Every person acts as themselves: same roles, tenant isolation and audit as the console.",
+      "Approvals, exceptions, risk acceptance, keys and settings are never available to an assistant.",
+      "Secrets scrubbed from answers; every call in the audit log with usage per tool and per person."])}</div></div>`;
+};
+
+VIEWS.eereports = async () => {
+  $("#view").innerHTML = `<div class="hero"><span class="entbadge">ENTERPRISE EDITION</span>
+    <h2 style="margin-top:10px">The right report to the right people — and no overdue finding forgotten.</h2>
+    <div class="muted">Security digests, SLA breaches, release status and new critical findings delivered on schedule to Microsoft Teams, Slack, any webhook or email. Overdue findings escalate automatically from the team to the security lead to leadership.</div>${eeCTA()}</div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><div class="entprev"><span class="lbl">PREVIEW · WEEKLY DIGEST IN MICROSOFT TEAMS</span>
+      <div style="font-weight:700;margin:6px 0 4px">RAT Flea DevSec — weekly security digest · Payments business unit</div>
+      <div class="small" style="line-height:1.7">Posture score <b>82</b> (▲ 4 this week) · Open P0/P1 <b>6</b> (▼ 3)<br>Fixed this week <b>41</b> · Mean time to remediate <b>5.2 days</b><br>
+      Releases: <b>9</b> promoted, <b>2</b> blocked at the production gate<br><span style="color:var(--crit)">SLA breaches: 3 — escalated to the security lead</span><br>
+      <span class="muted">New known-exploited vulnerability in 1 dependency (2 repositories)</span></div></div>
+      <div class="entprev" style="margin-top:16px"><span class="lbl">PREVIEW · ESCALATION LADDER</span>
+      <div class="small" style="line-height:1.9">Day 0 — SLA missed → <b>owning team</b><br>Day 7 overdue → <b>security lead</b><br>Day 14 overdue → <b>leadership</b> · each finding escalated once per level; fixed findings drop out</div></div></div>
+    <div class="card"><h3>What you get</h3>${eeList([
+      "<b>Four ready reports</b> — weekly security digest, SLA breaches, release status, new critical and known-exploited findings.",
+      "<b>Daily or weekly</b>, in each team's time zone, optionally for one business unit only.",
+      "<b>Channels you already use</b> — Teams, Slack, webhooks or email; webhook addresses stay in your vault.",
+      "<b>Preview and send now</b> from the console before scheduling.",
+      "<b>Governance without chasing</b> — SLA escalation replaces the weekly spreadsheet of overdue items."])}</div></div>`;
+};
+
+VIEWS.eeedition = async () => {
+  const Y = '<span class="chip ok">Included</span>', E = '<span class="entbadge">ENTERPRISE</span>';
+  const rows = [["All engines, the scan CLI and this console", Y, Y], ["Policy as code, release gates and approvals for every stage", Y, Y],
+    ["Verification, reachability, triage memory, risk score and SSVC", Y, Y], ["Cloud, Kubernetes, identity and runtime posture, attack paths", Y, Y],
+    ["Reports, SBOM, VEX, compliance mapping, audit trail", Y, Y], ["Single sign-on with MFA, roles, tenant isolation, secrets vault", Y, Y],
+    ["Offline intelligence and air-gapped operation", Y, Y], ["Personal access tokens; local MCP server for coding assistants", Y, Y],
+    ["<b>AI assistant access to the whole platform</b>", "—", E], ["<b>Scheduled reports</b> to Teams, Slack, webhooks or email", "—", E],
+    ["<b>SLA escalation</b> of overdue findings", "—", E], ["Licence", "GNU AGPL-3.0", "Commercial, without the AGPL's obligations"],
+    ["Deployment", "Self-hosted: Compose, Helm, air-gapped", "Also hosted SaaS, dedicated and sovereign in-country"],
+    ["Support", "Documentation and community", "Support with service levels and a named contact"]];
+  $("#view").innerHTML = `<div class="hero"><h2>Same engines, same results — Enterprise adds automation and assurance.</h2>
+    <div class="muted">${ENT_LOCKED.size ? "You are using the Community edition: free, open source, with every engine and the release gates included. " : "This console includes the Enterprise pages; each capability is switched on per organisation by its administrator and its licence. "}Enterprise adds AI assistant access, scheduled reports and SLA escalation, a commercial licence and supported deployments.</div>${ENT_LOCKED.size ? eeCTA(false) : ""}</div>
+    <div class="card" style="padding:0;margin-top:14px"><table><tr><th>Capability</th><th>Community</th><th>Enterprise</th></tr>
+    ${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table></div>`;
+};
 
 VIEWS.why = async () => {
   const D = [["Pipeline Posture Management", "Scans the CI/CD system itself — GitHub Actions, GitLab, Azure Pipelines, Jenkins — for poisoned-pipeline execution, script injection, unpinned actions, over-privileged tokens and unsigned artifacts, mapped to the OWASP Top 10 CI/CD risks."],
