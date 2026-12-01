@@ -39,6 +39,15 @@ class DemoStore:
         self.db["tenant"]["name"] = name
         return self.db["tenant"]
 
+    def tenant_settings(self):
+        return copy.deepcopy(self.db["tenant"].get("settings") or {})
+
+    def update_tenant_settings(self, key, value, actor, event):
+        """Set one top-level settings key (enterprise feature configuration) and record who changed it."""
+        self.db["tenant"].setdefault("settings", {})[key] = copy.deepcopy(value)
+        self.audit_event(event, actor, {"setting": key})
+        return self.tenant_settings()
+
     def findings(self):
         return self.db["findings"]
 
@@ -521,6 +530,26 @@ class PgStore:
         with self._tx() as s:
             s.execute(update(Tenant).values(name=name))        # RLS (tenant_self) limits this to the caller's tenant
         return self.tenant()
+
+    def tenant_settings(self):
+        """Tenant settings (read-only here) overlaid with feature configuration (tenant_feature_settings)."""
+        from .db.models import TenantFeatureSetting
+        with self._tx() as s:
+            out = dict(s.scalars(select(Tenant)).one().settings or {})
+            out.update({r.key: r.value for r in s.scalars(select(TenantFeatureSetting))})
+            return out
+
+    def update_tenant_settings(self, key, value, actor, event):
+        from .db.models import TenantFeatureSetting
+        with self._tx() as s:
+            r = s.get(TenantFeatureSetting, (self.tid, key))  # RLS limits this to the caller's tenant
+            v = json.loads(json.dumps(value, default=str))
+            if r is None:
+                s.add(TenantFeatureSetting(tenant_id=self.tid, key=key, value=v, updated_by=actor))
+            else:
+                r.value, r.updated_by, r.updated_at = v, actor, datetime.now(timezone.utc)
+            audit_log.append(s, self.tid, actor, event, {"setting": key})
+        return self.tenant_settings()
 
     def findings(self):
         with self._tx() as s:

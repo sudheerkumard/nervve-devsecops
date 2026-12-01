@@ -7,6 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 template = (ROOT / "console" / "console.template.html").read_text(encoding="utf-8")
+_ent = ROOT / "backend" / "app" / "enterprise" / "console_views.js"      # Enterprise pages (absent in the Community edition)
+template = template.replace("/*__ENTERPRISE_VIEWS__*/", f"/*ENT-START*/\n{_ent.read_text(encoding='utf-8')}\n/*ENT-END*/" if _ent.exists() else "", 1)
 config = json.loads((ROOT / "config" / "frontend" / "console.config.json").read_text(encoding="utf-8"))
 config["api"] = {**config.get("api", {}), "demoApiKey": ""}
 config["defaultCustomer"] = {"customer": "Your Organisation", "industry": "Technology", "devs": 0, "presenter": ""}

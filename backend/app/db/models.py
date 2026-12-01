@@ -153,6 +153,17 @@ class TriageMemory(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
+class TenantFeatureSetting(Base):
+    """Feature configuration per tenant (AI assistant access, scheduled reports, …). Separate from tenants.settings,
+    which holds security settings the API login cannot change."""
+    __tablename__ = "tenant_feature_settings"
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True)
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    updated_by: Mapped[str | None] = mapped_column(String(200))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 class ReleaseRecord(Base):
     """Release promotion data: stage rules, quality and penetration-test evidence, and promotion requests."""
     __tablename__ = "release_records"
@@ -435,4 +446,4 @@ class RuntimeEvent(Base):
 
 
 TENANT_TABLES = ["users", "api_keys", "web_sessions", "repos", "scans", "findings", "connectors", "dast_targets", "evidence",
-                 "evidence_reviews", "provenance_manifests", "intelligence_documents", "advisory_records", "import_jobs", "policy_versions", "policy_approval_requests", "policy_exceptions", "policy_bindings", "cloud_accounts", "cloud_inventories", "runtime_events", "triage_memories", "release_records", "audit_log"]
+                 "evidence_reviews", "provenance_manifests", "intelligence_documents", "advisory_records", "import_jobs", "policy_versions", "policy_approval_requests", "policy_exceptions", "policy_bindings", "cloud_accounts", "cloud_inventories", "runtime_events", "triage_memories", "release_records", "tenant_feature_settings", "audit_log"]

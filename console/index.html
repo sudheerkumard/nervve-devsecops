@@ -594,6 +594,7 @@ const mrsCell = v => `<div class="mrs"><span class="mono" style="width:30px">${v
 
 /* ───────── views ───────── */
 const VIEWS = {};
+
 /* ───────── role-based dashboards (leadership · security · DevOps) ───────── */
 const SEVS = ["critical", "high", "medium", "low"];
 let DASH_TAB = (() => { try { return localStorage.getItem("myelin.dash") || "lead"; } catch (e) { return "lead"; } })();

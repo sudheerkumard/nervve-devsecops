@@ -52,6 +52,8 @@ def ent():
            "MYELIN_CORS": "https://testserver", "MYELIN_DEMO_OPEN": "false", "MYELIN_ENV_FILE": "/nonexistent"}
     old = {k: os.environ.get(k) for k in env}
     os.environ.update(env)
+    from app import secrets as _sm
+    _sm.clear_cache()                       # secret values (the licence) are cached; each module's stack has its own
     import app.config, app.connectors.api, app.main
     importlib.reload(app.config)
     importlib.reload(app.connectors.api)
@@ -229,7 +231,7 @@ def test_connectors_least_privilege_and_isolation(ent):
 
 def test_readiness_and_metrics(ent):
     r = ent["c"].get("/readyz").json()
-    assert r["status"] == "ready" and r["checks"]["database"] == "ok" and r["checks"]["schema"] == "0014"
+    assert r["status"] == "ready" and r["checks"]["database"] == "ok" and r["checks"]["schema"] == "0015"
     assert "myelin_http_requests_total" in ent["c"].get("/metrics").text
     h = ent["c"].get("/api/health").headers
     assert h["x-frame-options"] == "DENY" and "max-age" in h["strict-transport-security"] and h["cache-control"] == "no-store"

@@ -37,6 +37,11 @@ FEATURES = {
     "self_hosted": "Self-hosted / air-gapped deployment",
     "sovereign": "Sovereign / in-country deployment with keys held in your own vault",
     "dedicated_csm": "Named customer success contact and priority support",
+    "mcp_gateway": "AI assistant access (MCP): the whole platform as tools for Claude, GitHub Copilot, Cursor and other "
+                   "MCP clients, with each user's own permissions; off by default, switched on per organisation",
+    "scheduled_reports": "Scheduled reports: weekly security digest, SLA breaches, release status and new criticals to "
+                         "Microsoft Teams, Slack, webhooks or email",
+    "sla_escalation": "SLA escalation: overdue findings escalated level by level to the team, the security lead and leadership",
 }
 
 PLANS = [

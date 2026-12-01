@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **133 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **144 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -204,6 +204,22 @@ The platform exposes **133 operations**. The live, interactive OpenAPI document 
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/v1/pqc` | Post-quantum readiness: where quantum-vulnerable and broken cryptography is used, across repositories. |
+
+## Releases · `releases`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/releases/evidence` | Release Evidence |
+| `GET` | `/api/v1/releases/gate` | Stage gate, called by the pipeline right before deploying: allow only an approved promotion whose checks still |
+| `POST` | `/api/v1/releases/pentests` | A penetration test result (manual or automated) for a repository, with open findings by severity. Its findings |
+| `GET` | `/api/v1/releases/promotions` | List Promotions |
+| `POST` | `/api/v1/releases/promotions` | Ask to promote repo@commit to a stage. Every check is evaluated now; the result says what passes, what fails |
+| `GET` | `/api/v1/releases/promotions/{pid}` | Get Promotion |
+| `POST` | `/api/v1/releases/promotions/{pid}/evaluate` | Check again, for example after new test results, a fix or a pen-test report. |
+| `POST` | `/api/v1/releases/promotions/{pid}/review` | Approve or reject a promotion. Never the requester, one approval per person, roles and MFA as the stage requires. |
+| `POST` | `/api/v1/releases/quality` | Test results and code coverage for a commit, uploaded by the pipeline (`myelin quality`). |
+| `GET` | `/api/v1/releases/stages` | The ordered stages and the rules a build must meet to be promoted to each. |
+| `PUT` | `/api/v1/releases/stages` | Set Release Stages |
 
 ## Remediation · `remediation`
 

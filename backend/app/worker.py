@@ -56,11 +56,21 @@ def main() -> int:
     log.info("worker started id=%s tenant_count=%d lease_seconds=%d",
              worker_id, len(stores), settings.worker_lease_seconds)
 
+    enterprise_tick = getattr(platform.app.state, "enterprise_tick", None)   # Enterprise edition: reports, escalation
+    next_tick = {}
     while not _STOP:
         claimed = False
         for tenant_id, store in stores:
             if _STOP:
                 break
+            if enterprise_tick and time.monotonic() >= next_tick.get(tenant_id, 0):
+                next_tick[tenant_id] = time.monotonic() + 300
+                try:
+                    r = enterprise_tick(store, tenant_id)
+                    if r.get("sent") or r.get("escalated"):
+                        log.info("reports sent=%d escalated=%d tenant=%s", len(r["sent"]), r["escalated"], tenant_id)
+                except Exception:
+                    log.exception("scheduled reports failed tenant=%s", tenant_id)
             try:
                 n = platform.drain_advisory_jobs(store, tenant_id, worker_id, settings.worker_lease_seconds,
                                                  settings.worker_max_attempts, stop=lambda: _STOP)

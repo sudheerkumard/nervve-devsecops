@@ -66,7 +66,14 @@ for f in items:
         r = c.post(f"/api/findings/{f['id']}/autofix", headers=H)
         if r.status_code == 200:
             snap["autofix"][f["id"]] = r.json()
-tpl = open(os.path.join(ROOT, "console", "console.template.html")).read()
+def _enterprise_views(html):
+    """Enterprise edition console pages, between markers the Community export removes (absent there)."""
+    p = os.path.join(ROOT, "backend", "app", "enterprise", "console_views.js")
+    js = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+    return html.replace("/*__ENTERPRISE_VIEWS__*/", f"/*ENT-START*/\n{js}\n/*ENT-END*/" if js else "", 1)
+
+
+tpl = _enterprise_views(open(os.path.join(ROOT, "console", "console.template.html")).read())
 cfg = json.load(open(os.path.join(ROOT, "config", "frontend", "console.config.json")))
 sample_out = tpl.replace("/*__SNAPSHOT__*/null", json.dumps(snap, separators=(",", ":")).replace("</", "<\\/"))
 sample_out = sample_out.replace("/*__CONFIG__*/null", json.dumps(cfg, separators=(",", ":")).replace("</", "<\\/"))

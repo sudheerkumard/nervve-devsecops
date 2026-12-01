@@ -125,6 +125,8 @@ def api():
     spec = app.openapi()
     groups = {}
     for path, item in spec["paths"].items():
+        if path.startswith("/api/v1/enterprise/"):          # Enterprise edition: documented in docs/enterprise/
+            continue
         for method, op in item.items():
             if method not in ("get", "post", "put", "patch", "delete"):
                 continue
@@ -244,7 +246,8 @@ def configuration():
         rows.append((f"`{key}`", f"`{default}`" if default else "", DESCRIPTIONS.get(key) or comment))
     for k in sorted(set(re.findall(r'MYELIN_[A-Z_]+', "".join(open(os.path.join(dp, f), encoding="utf-8", errors="ignore").read()
                                                        for base in ("backend/app", "engine/myelin_engine")
-                                                       for dp, _, fs in os.walk(os.path.join(ROOT, base)) for f in fs if f.endswith(".py"))))):
+                                                       for dp, _, fs in os.walk(os.path.join(ROOT, base)) for f in fs if f.endswith(".py")
+                                                       and "/enterprise" not in dp.replace(os.sep, "/"))))):   # Enterprise: own docs
         if k not in seen and not k.endswith("_REF") or (k.endswith("_REF") and k not in seen and k in DESCRIPTIONS):
             if k in seen:
                 continue

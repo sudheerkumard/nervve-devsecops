@@ -157,6 +157,78 @@ usage: myelin precommit [-h] [--policy POLICY] [--fail-on {block,warn}]
                         [files ...]
 ```
 
+## `myelin quality`
+
+upload test results and code coverage for a commit (quality gate evidence)
+
+| Option | Description |
+|---|---|
+| `--repo` |  |
+| `--commit` |  |
+| `--server` |  |
+| `--junit` | JUnit XML report(s); globs allowed; repeat for several |
+| `--coverage` | Cobertura / JaCoCo XML, LCOV, coverage.py JSON or Istanbul json-summary |
+| `--tests` | test count when there is no JUnit report |
+| `--failed` |  |
+| `--coverage-percent` | line coverage when there is no coverage report |
+
+```text
+usage: myelin quality [-h] --repo REPO [--commit COMMIT] [--server SERVER]
+                      [--junit JUNIT] [--coverage COVERAGE] [--tests TESTS]
+                      [--failed FAILED] [--coverage-percent COVERAGE_PERCENT]
+```
+
+## `myelin pentest`
+
+record a penetration test result (manual or automated) for a repository
+
+| Option | Description |
+|---|---|
+| `--repo` |  |
+| `--commit` |  |
+| `--version` |  |
+| `--server` |  |
+| `--tester` | person or firm that performed the test |
+| `--result` | (pass · fail) |
+| `--scope` |  |
+| `--critical` | open critical findings left after retest |
+| `--high` | open high findings left after retest |
+| `--medium` | open medium findings left after retest |
+| `--low` | open low findings left after retest |
+| `--date` | date performed (ISO 8601); default today |
+| `--report` | report file: only its SHA-256 is sent, as evidence of which report was reviewed |
+| `--report-url` | where the report is kept (document system link) |
+
+```text
+usage: myelin pentest [-h] --repo REPO [--commit COMMIT] [--version VERSION]
+                      [--server SERVER] --tester TESTER --result {pass,fail}
+                      [--scope SCOPE] [--critical CRITICAL] [--high HIGH]
+                      [--medium MEDIUM] [--low LOW] [--date DATE]
+                      [--report REPORT] [--report-url REPORT_URL]
+```
+
+## `myelin promote`
+
+promote a build to a stage through security, quality, pen-test and approval gates
+
+| Option | Description |
+|---|---|
+| `--repo` |  |
+| `--commit` |  |
+| `--server` |  |
+| `--stage` | stage name, e.g. qa or production |
+| `--dast-target` | DAST target that tested this build in the previous stage |
+| `--wait` | seconds to wait for approvals (0: do not wait) |
+| `--poll` | seconds between approval checks Default: `30`. |
+| `--note` | note for approvers |
+| `--dry-run` | check the gate without recording the deployment |
+
+```text
+usage: myelin promote [-h] --repo REPO [--commit COMMIT] [--server SERVER]
+                      --stage STAGE [--dast-target DAST_TARGET] [--wait WAIT]
+                      [--poll POLL] [--note NOTE] [--dry-run]
+```
+
 ## `myelin mcp`
 
 run the RAT Flea DevSec MCP server on stdio for AI coding assistants

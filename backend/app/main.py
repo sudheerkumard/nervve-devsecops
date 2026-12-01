@@ -4056,3 +4056,13 @@ def seed_cloud_demo():
 
 
 seed_cloud_demo()
+
+
+# ─── Enterprise edition capabilities (MCP gateway, scheduled reports, SLA escalation) ────────────────────────────
+try:   # the package is not part of the Community edition
+    from .enterprise import register as _register_enterprise
+except ImportError:
+    _register_enterprise = None
+if _register_enterprise:
+    import sys as _sys
+    _register_enterprise(app, _sys.modules[__name__])

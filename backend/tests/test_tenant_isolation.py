@@ -285,3 +285,15 @@ def test_release_records_in_postgres_are_tenant_isolated(env):
     p = R.refresh(a, R.get(a, p["id"]), "dev", security_gate=ok)             # update in place
     assert len(a.release_records("promotion")) == 1 and b.release_records("promotion") == []
     assert b.release_records("quality") == [] and a.release_records("quality")[0]["coverage"] == 90
+
+
+def test_tenant_settings_in_postgres_are_tenant_isolated(env):
+    from app.store import PgStore
+    a = PgStore(env["urls"]["app"], env["a"])
+    b = PgStore(env["urls"]["app"], env["b"])
+    a.update_tenant_settings("mcp", {"enabled": True, "mode": "read_only"}, "admin", "mcp.settings.updated")
+    assert a.tenant_settings()["mcp"]["enabled"] is True and "mcp" not in b.tenant_settings()
+    a.update_tenant_settings("notifications", {"schedules": []}, "admin", "notifications.updated")
+    assert a.tenant_settings()["mcp"]["mode"] == "read_only"                 # other keys kept
+    assert any(e["event"] == "mcp.settings.updated" for e in a.audit()) and not any(
+        e["event"] == "mcp.settings.updated" for e in b.audit())
