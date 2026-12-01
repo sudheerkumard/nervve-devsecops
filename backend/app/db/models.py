@@ -73,6 +73,10 @@ class ApiKey(Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default="service", server_default="service")  # service | personal
+    owner_issuer: Mapped[str | None] = mapped_column(String(512))       # personal tokens: the person they act as
+    owner_subject: Mapped[str | None] = mapped_column(String(256))
+    owner_email: Mapped[str | None] = mapped_column(String(320))
 
 
 class WebSession(Base):

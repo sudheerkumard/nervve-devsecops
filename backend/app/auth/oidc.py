@@ -67,6 +67,8 @@ class IdP:
     client_secret_ref: str | None = None     # confidential client (console BFF); a secret reference, never a value
     scopes: str = "openid profile email"
     display_name: str = ""                   # label on the console sign-in button
+    allowed_clients: list[str] = field(default_factory=list)   # extra OAuth clients (azp) whose tokens are accepted,
+                                                               # e.g. the public MCP client; the audience rule still applies
 
     def __post_init__(self):
         p = PRESETS.get(self.type, PRESETS["generic"])
@@ -155,7 +157,7 @@ class TokenVerifier:
             raise AuthError("token expired") from None
         except jwt.PyJWTError as e:
             raise AuthError(f"invalid token: {type(e).__name__}") from None
-        if claims.get("azp") and claims["azp"] not in idp.audiences:
+        if claims.get("azp") and claims["azp"] not in idp.audiences and claims["azp"] not in idp.allowed_clients:
             raise AuthError("authorized party not allowed")
         if time.time() - float(claims["iat"]) > idp.max_token_age:
             raise AuthError("token too old")

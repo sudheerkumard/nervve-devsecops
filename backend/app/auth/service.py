@@ -77,6 +77,18 @@ class AuthService:
             if not row or not apikeys.verify(self.pepper, secret, row.secret_hash):
                 raise AuthError("invalid API key")
             row.last_used_at = datetime.now(timezone.utc)
+            if row.kind == "personal":
+                # Acts as the person who created it, never with more than they hold today: the user record is
+                # refreshed at every sign-in, so a person who loses a role loses it on their tokens too.
+                u = s.scalars(select(User).where(User.issuer == row.owner_issuer, User.subject == row.owner_subject)).first()
+                if not u:
+                    raise AuthError("invalid API key")
+                roles = frozenset(row.roles) & frozenset(u.roles or [])
+                if not roles:
+                    raise AuthError("this token's owner no longer holds its roles", 403)
+                return Principal(tenant_id=tenant, subject=row.owner_subject, issuer=row.owner_issuer, roles=roles,
+                                 email=u.email or row.owner_email or "", name=u.display_name or "",
+                                 method="personal_token", mfa=False)
             return Principal(tenant_id=tenant, subject=f"apikey:{key_id}", issuer="myelin", roles=frozenset(row.roles),
                              name=row.name, method="api_key", mfa=False)
 
@@ -108,6 +120,49 @@ class AuthService:
             s.add(ApiKey(id=key_id, tenant_id=p.tenant_id, name=name, secret_hash=apikeys.hash_secret(self.pepper, secret),
                          roles=roles, created_by=p.actor, expires_at=apikeys.default_expiry(days)))
         return full
+
+    # ------------------------------------------------------------------ personal access tokens
+    PERSONAL_MAX_DAYS = 365
+
+    def create_personal_token(self, p: Principal, name: str, roles: list[str] | None, days: int = 90) -> tuple[str, dict]:
+        """Issue a token that acts as the signed-in person. Only a real sign-in may create one (not another token),
+        and its roles are a subset of the person's own."""
+        if p.method not in {"session", "oidc"}:
+            raise AuthError("personal access tokens can only be created by a signed-in person", 403)
+        mine = set(p.roles)
+        want = set(roles) if roles else mine
+        if not want or not want <= mine:
+            raise AuthError("a token cannot hold roles you do not have", 400)
+        days = max(1, min(int(days), self.PERSONAL_MAX_DAYS))
+        full, key_id, secret = apikeys.generate()
+        with tenant_tx(self.db, p.tenant_id) as s:
+            u = s.scalars(select(User).where(User.issuer == p.issuer, User.subject == p.subject)).first()
+            if not u:                                              # first contact through an IdP bearer token
+                u = User(tenant_id=p.tenant_id, issuer=p.issuer, subject=p.subject)
+                s.add(u)
+            u.email, u.display_name, u.roles = p.email, p.name, sorted(p.roles)     # fresh from this sign-in
+            row = ApiKey(id=key_id, tenant_id=p.tenant_id, name=name, secret_hash=apikeys.hash_secret(self.pepper, secret),
+                         roles=sorted(want), created_by=p.actor, expires_at=apikeys.default_expiry(days), kind="personal",
+                         owner_issuer=p.issuer, owner_subject=p.subject, owner_email=p.email or None)
+            s.add(row)
+            s.flush()
+            return full, _token_view(row)
+
+    def list_tokens(self, p: Principal, everyone: bool = False) -> list[dict]:
+        with tenant_tx(self.db, p.tenant_id) as s:
+            q = select(ApiKey).order_by(ApiKey.created_at.desc())
+            if not everyone:
+                q = q.where(ApiKey.kind == "personal", ApiKey.owner_issuer == p.issuer, ApiKey.owner_subject == p.subject)
+            return [_token_view(r) for r in s.scalars(q).all()]
+
+    def revoke_token(self, p: Principal, key_id: str, any_owner: bool = False) -> dict | None:
+        with tenant_tx(self.db, p.tenant_id) as s:
+            r = s.get(ApiKey, key_id)
+            if not r or (not any_owner and (r.kind != "personal" or r.owner_issuer != p.issuer or r.owner_subject != p.subject)):
+                return None
+            if not r.revoked_at:
+                r.revoked_at = datetime.now(timezone.utc)
+            return _token_view(r)
 
     # ------------------------------------------------------------------ console login (BFF)
     def router(self) -> APIRouter:
@@ -267,3 +322,14 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
 def demo_principal(tenant_id: uuid.UUID, admin: bool) -> Principal:
     return Principal(tenant_id=tenant_id, subject="demo", issuer="demo", method="demo", mfa=False,
                      roles=frozenset({"tenant_admin"} if admin else {"viewer"}))
+
+
+def _token_view(r: ApiKey) -> dict:
+    """What a token looks like in lists: never the secret or its hash."""
+    now = datetime.now(timezone.utc)
+    state = "revoked" if r.revoked_at else ("expired" if r.expires_at and r.expires_at <= now else "active")
+    iso = lambda d: d.isoformat() if d else None  # noqa: E731
+    return {"id": r.id, "name": r.name, "kind": r.kind or "service", "roles": list(r.roles or []),
+            "owner": r.owner_email or r.owner_subject or None, "created_by": r.created_by,
+            "created_at": iso(r.created_at), "expires_at": iso(r.expires_at), "last_used_at": iso(r.last_used_at),
+            "revoked_at": iso(r.revoked_at), "state": state}

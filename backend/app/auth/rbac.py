@@ -12,8 +12,9 @@ PERMISSIONS = {
     "audit:read", "users:manage", "apikeys:manage", "settings:manage", "plans:read",
     "dast:read", "dast:manage", "dast:run",
     "releases:read", "releases:request", "releases:approve", "releases:attest",
+    "tokens:self",
 }
-_VIEW = {"findings:read", "policies:read", "plans:read", "releases:read"}
+_VIEW = {"findings:read", "policies:read", "plans:read", "releases:read", "tokens:self"}   # tokens:self = own personal tokens
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "viewer": _VIEW,
     "developer": _VIEW | {"findings:fix", "dast:read", "releases:request"},
@@ -37,7 +38,7 @@ class Principal:
     roles: frozenset = field(default_factory=frozenset)
     email: str = ""
     name: str = ""
-    method: str = "oidc"            # oidc | session | api_key | demo
+    method: str = "oidc"            # oidc | session | api_key | personal_token | demo
     mfa: bool = False
 
     @property

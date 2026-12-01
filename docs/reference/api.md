@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **144 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **149 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -28,7 +28,9 @@ The platform exposes **144 operations**. The live, interactive OpenAPI document 
 
 | Method | Path | Purpose |
 |---|---|---|
+| `GET` | `/api/v1/api-keys` | Every service key and personal token in the tenant (never the secrets), so an admin can see and revoke them. |
 | `POST` | `/api/v1/api-keys` | Create Api Key |
+| `DELETE` | `/api/v1/api-keys/{key_id}` | Revoke Api Key |
 
 ## Audit · `audit`
 
@@ -143,6 +145,14 @@ The platform exposes **144 operations**. The live, interactive OpenAPI document 
 | `GET` | `/api/v1/dast/targets/{tid}/result` | Dast Result |
 | `POST` | `/api/v1/dast/targets/{tid}/run` | Dast Run |
 | `POST` | `/api/v1/dast/targets/{tid}/verify` | Dast Verify |
+
+## Me · `me`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/me/tokens` | My Tokens |
+| `POST` | `/api/v1/me/tokens` | Create My Token |
+| `DELETE` | `/api/v1/me/tokens/{key_id}` | Revoke My Token |
 
 ## Organisation · `organisation`
 

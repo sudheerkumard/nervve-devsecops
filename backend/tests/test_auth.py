@@ -49,6 +49,19 @@ def test_rejections(claims, msg):
         verifier(fake).verify(fake.token(**claims))
 
 
+def test_mcp_client_accepted_only_when_allowed_and_audience_matches():
+    fake = FakeIdP()
+    v = verifier(fake, audiences=["myelin-console", "myelin-api"], allowed_clients=["myelin-mcp"])
+    p, _ = v.verify(fake.token(azp="myelin-mcp", aud=["myelin-api", "account"]))
+    assert p.roles == {"security_lead"}
+    with pytest.raises(AuthError, match="authorized party"):
+        v.verify(fake.token(azp="other-client", aud="myelin-api"))
+    with pytest.raises(AuthError, match="invalid token"):              # allowed client but wrong audience
+        v.verify(fake.token(azp="myelin-mcp", aud="myelin-mcp"))
+    with pytest.raises(AuthError, match="authorized party"):           # not allowed unless configured
+        verifier(fake, audiences=["myelin-console", "myelin-api"]).verify(fake.token(azp="myelin-mcp", aud="myelin-api"))
+
+
 def test_mfa_failure_requests_step_up():
     fake = FakeIdP()
     with pytest.raises(AuthError) as e:

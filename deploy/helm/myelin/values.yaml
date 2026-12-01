@@ -26,6 +26,7 @@ identityProviders:
       client_id: myelin-console
       client_secret_ref: env://MYELIN_OIDC_CLIENT_SECRET
       audiences: [myelin-console, myelin-api]
+      allowed_clients: [myelin-mcp]          # AI assistants signing in through the MCP gateway
       tenant_claim: tenant
       require_mfa: true
       role_mapping:

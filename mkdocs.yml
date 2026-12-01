@@ -107,6 +107,7 @@ nav:
           - Source providers: SOURCE-PROVIDERS.md
           - CD pipelines & deployment gate: CD-PIPELINE-SECURITY.md
           - Release gates and approvals: RELEASE-GATES.md
+          - Personal access tokens: ACCESS-TOKENS.md
           - Supply-chain defence: SUPPLY-CHAIN-DEFENCE.md
           - SBOM analysis: SBOM-ANALYSIS.md
           - Developer tools: DEVELOPER-TOOLS.md

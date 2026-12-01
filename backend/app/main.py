@@ -2073,6 +2073,60 @@ def create_api_key(body: ApiKeyIn, c: Ctx = Depends(ctx("apikeys:manage"))):
     return {"api_key": key, "note": "Shown once. Store it in your CI secret store."}
 
 
+@app.get("/api/v1/api-keys")
+def list_api_keys(c: Ctx = Depends(ctx("apikeys:manage"))):
+    """Every service key and personal token in the tenant (never the secrets), so an admin can see and revoke them."""
+    return {"keys": AUTH.list_tokens(c.p, everyone=True) if ENTERPRISE else []}
+
+
+@app.delete("/api/v1/api-keys/{key_id}")
+def revoke_api_key(key_id: str, c: Ctx = Depends(ctx("apikeys:manage"))):
+    if not ENTERPRISE:
+        raise HTTPException(400, "API keys are managed in enterprise mode")
+    r = AUTH.revoke_token(c.p, key_id[:32], any_owner=True)
+    if not r:
+        raise HTTPException(404, "no such key")
+    c.store.audit_event("apikey.revoked", c.p.actor, {"text": f"key '{r['name']}' revoked", "id": r["id"], "owner": r["owner"]})
+    return r
+
+
+# ─── personal access tokens (each person, their own) ─────────────────────────
+class PersonalTokenIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    days: int = Field(90, ge=1, le=365)
+    roles: list[str] | None = None            # default: all of your roles; may only narrow them
+
+
+@app.get("/api/v1/me/tokens")
+def my_tokens(c: Ctx = Depends(ctx("tokens:self"))):
+    return {"available": ENTERPRISE, "max_days": 365, "tokens": AUTH.list_tokens(c.p) if ENTERPRISE else []}
+
+
+@app.post("/api/v1/me/tokens")
+def create_my_token(body: PersonalTokenIn, c: Ctx = Depends(ctx("tokens:self"))):
+    if not ENTERPRISE:
+        raise HTTPException(400, "Personal access tokens need sign-in through your identity provider")
+    from .auth.oidc import AuthError as _AE
+    try:
+        key, view = AUTH.create_personal_token(c.p, body.name.strip(), body.roles, body.days)
+    except _AE as e:
+        raise HTTPException(e.status, str(e)) from None
+    c.store.audit_event("token.created", c.p.actor, {"text": f"personal token '{view['name']}' created", "id": view["id"],
+                                                    "roles": view["roles"], "expires_at": view["expires_at"]})
+    return {"token": key, **view, "note": "Shown once. Paste it into your AI assistant or tool; it acts as you."}
+
+
+@app.delete("/api/v1/me/tokens/{key_id}")
+def revoke_my_token(key_id: str, c: Ctx = Depends(ctx("tokens:self"))):
+    if not ENTERPRISE:
+        raise HTTPException(400, "Personal access tokens need sign-in through your identity provider")
+    r = AUTH.revoke_token(c.p, key_id[:32])
+    if not r:
+        raise HTTPException(404, "no such token")
+    c.store.audit_event("token.revoked", c.p.actor, {"text": f"personal token '{r['name']}' revoked", "id": r["id"]})
+    return r
+
+
 # ─── live application testing (online) ───────────────────────────────────────
 from . import dast_targets as DT  # noqa: E402
 
