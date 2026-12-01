@@ -2,7 +2,7 @@
 
 ## Securing the whole software delivery chain: code, dependencies, pipelines, cloud, Kubernetes, runtime and AI
 
-**Technical white paper · Version 2.0 · November 2026 · describes release 1.10**
+**Technical white paper · Version 2.1 · December 2026 · describes release 1.10 · Community and Enterprise editions**
 RAT Flea DevSec Product designed and developed by Sudheer Kumar · <https://github.com/sudheerkumard/nervve-devsecops>
 Documentation: <https://sudheerkumard.github.io/nervve-devsecops/> · Designed edition: [laid-out HTML](designed/index.html), print-ready (A4)
 
@@ -159,6 +159,46 @@ Every result, from any engine or import, becomes the same finding record, with:
 - reachability (function called, imported, not imported, transitive)
 - CWE, CVE and the framework references
 - the exact location: a link to the file and line at the scanned commit, or the package and version
+
+### Editions: Community and Enterprise
+
+Both editions are built from the same source and run the same engines, so a scan gives the same findings in either.
+The **Community edition** is free and open source with no licence key. The **Enterprise edition** adds capabilities for
+organisations that run security at scale, a commercial licence and supported deployment models. Enterprise capabilities
+are off by default and switched on per organisation; moving from Community to Enterprise keeps the same data,
+configuration and pipelines.
+
+| Capability | Community | Enterprise |
+|---|---|---|
+| All seventeen engines, the scan CLI and the console | Included | Included |
+| Policy as code, release gates and approvals for every stage | Included | Included |
+| Verification, reachability, triage memory, risk score and SSVC | Included | Included |
+| Cloud, Kubernetes, identity and runtime posture, attack paths | Included | Included |
+| Reports, SBOM, VEX, CBOM, compliance mapping, hash-chained audit trail | Included | Included |
+| Single sign-on with MFA, roles, tenant isolation, secrets vault | Included | Included |
+| Offline intelligence and air-gapped operation | Included | Included |
+| Personal access tokens; MCP server for AI coding assistants on the developer's machine | Included | Included |
+| **AI assistant access to the whole platform** (MCP gateway) | — | Enterprise |
+| **Scheduled reports** to Microsoft Teams, Slack, webhooks or email | — | Enterprise |
+| **SLA escalation** of overdue findings, level by level | — | Enterprise |
+| Licence | GNU AGPL-3.0 | Commercial, without the AGPL's obligations |
+| Deployment | Self-hosted: Docker Compose, Helm, air-gapped | Also hosted SaaS, dedicated single-tenant and sovereign in-country |
+| Support | Documentation and community | Support with service levels and a named contact |
+
+**AI assistant access (Enterprise).** The platform is published as Model Context Protocol tools, so people can work
+with it from Claude (desktop, web and Claude Code), GitHub Copilot in VS Code, Cursor and other MCP clients: ask what
+blocks a release, which findings to fix first and how, or where a control stands, and — when the organisation allows it —
+triage, raise tickets, re-scan or request a promotion. Each person connects as themselves, with the same roles, tenant
+isolation and audit as in the console. Approving releases, exceptions and policies, accepting risk, keys, settings and
+deletion are never available as tools. Tools that take a header use a personal access token pasted once; assistants that
+sign in with OAuth use the organisation's own RAT Flea DevSec sign-in page, which completes without a prompt when a
+console session exists. Questions are sent to the assistant's model provider, so organisations that must keep data in
+their network can leave the feature off or use an assistant backed by a model they host.
+
+**Scheduled reports and SLA escalation (Enterprise).** A weekly security digest, SLA breaches, release status and new
+critical findings are delivered to Microsoft Teams, Slack, any webhook or email, per time zone and business unit.
+Findings past their remediation deadline are escalated step by step from the owning team to the security lead and to
+leadership, once per level.
 
 ---
 
@@ -349,6 +389,18 @@ pipeline gate. Proven, known-exploited, critical and live-credential findings ar
 
 Ready-made gate templates exist for GitHub Actions protected environments, Azure Pipelines environments, GitLab manual production jobs, and an Argo CD PreSync hook that stops a sync.
 
+**Release promotion: QA, then production.** Every build — a repository at an exact commit — is promoted through
+stages, by default QA and then production, and each stage has its own gates and approvals:
+- **Security gate:** the scan of this exact commit, the required engines, the policy decision and open findings by severity.
+- **Quality gate:** test results and code coverage reported from the pipeline (JUnit; Cobertura, JaCoCo, LCOV and others).
+- **Live application testing** of the build running in QA, and a recorded **penetration test** for production.
+- **Approvals:** one independent approver for QA; two different people with MFA for production. Nobody approves their
+  own request, approvals expire, and approval is possible only while every automated check passes.
+- **Checked again at deployment:** a critical finding discovered after approval still stops the release.
+
+`myelin quality`, `myelin promote` and `myelin pentest` connect any CI system; ready-made release pipelines exist for
+GitHub Actions, GitLab CI and Azure Pipelines. Stages can be added and every check tuned per organisation.
+
 **Policy governance.** Policies are versioned and immutable, identified by a content digest, and published only after independent (four-eyes) approval by a policy approver. They are bound at organisation, project or repository level with deterministic inheritance. Each policy runs in audit, warn or enforce mode. Rollback is staged as a new draft.
 
 **Exceptions.** Exceptions are time-boxed and exactly scoped, and need independent approval with MFA. The requester cannot approve their own exception, and expired exceptions stop applying automatically.
@@ -520,7 +572,8 @@ All four AI features work with a built-in security knowledge base (also air-gapp
 | Control | Implementation |
 |---|---|
 | Identity | OIDC single sign-on (Keycloak, Microsoft Entra ID, Okta), MFA enforcement with step-up, backend-for-frontend sessions with CSRF protection |
-| Authorisation | Role-based permissions (viewer, developer, security lead, auditor, tenant admin, integration) on every endpoint |
+| Authorisation | Role-based permissions (viewer, developer, security lead, auditor, policy approver, tenant admin, integration) on every endpoint |
+| Tokens | Service keys for CI, and personal access tokens that act as their owner and never hold more than the owner's role; only a hash is stored; expiry and revocation by the owner or an administrator |
 | Tenant isolation | PostgreSQL forced row-level security; API keys and sessions bound to one tenant; tenant headers ignored |
 | Secrets | Vault-held source, ITSM and test-identity credentials; nothing secret in reports. Detected credentials are reported as live only after an opt-in, read-only check with the issuing provider |
 | Audit | Append-only, hash-chained audit trail |
@@ -580,7 +633,7 @@ every figure links to the findings behind it.
 The RAT Flea DevSec Community edition is free and open-source software, licensed under the GNU Affero General Public License v3.0, with every feature included and no licence key required.
 - **Your data.** You own your source code, scan results and reports, and may share reports with your customers and auditors.
 - **Modifications.** If you modify RAT Flea DevSec and let others use it over a network, the AGPL requires you to offer them your modified source.
-- **Commercial options.** Commercial licences (without the AGPL's obligations), support and enterprise editions are available from the author.
+- **Enterprise edition.** AI assistant access, scheduled reports and SLA escalation, under a commercial licence (without the AGPL's obligations) with support and service levels, are available from the author.
 
 Full terms are in `LICENSE` and `NOTICE.md`; commercial terms are in `docs/legal/`. Third-party components are listed in `THIRD-PARTY-NOTICES.md`.
 
