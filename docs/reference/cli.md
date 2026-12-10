@@ -171,11 +171,13 @@ upload test results and code coverage for a commit (quality gate evidence)
 | `--tests` | test count when there is no JUnit report |
 | `--failed` |  |
 | `--coverage-percent` | line coverage when there is no coverage report |
+| `--sonar-status` | Sonar quality gate status JSON (GET api/qualitygates/project_status) |
 
 ```text
 usage: myelin quality [-h] --repo REPO [--commit COMMIT] [--server SERVER]
                       [--junit JUNIT] [--coverage COVERAGE] [--tests TESTS]
                       [--failed FAILED] [--coverage-percent COVERAGE_PERCENT]
+                      [--sonar-status SONAR_STATUS]
 ```
 
 ## `myelin pentest`
@@ -222,11 +224,36 @@ promote a build to a stage through security, quality, pen-test and approval gate
 | `--poll` | seconds between approval checks Default: `30`. |
 | `--note` | note for approvers |
 | `--dry-run` | check the gate without recording the deployment |
+| `--hotfix` | expedited route for a production incident: every check runs, the stage's hotfix approvals apply |
+| `--hotfix-reason` | incident or emergency change reference (required with --hotfix) |
 
 ```text
 usage: myelin promote [-h] --repo REPO [--commit COMMIT] [--server SERVER]
                       --stage STAGE [--dast-target DAST_TARGET] [--wait WAIT]
-                      [--poll POLL] [--note NOTE] [--dry-run]
+                      [--poll POLL] [--note NOTE] [--dry-run] [--hotfix]
+                      [--hotfix-reason HOTFIX_REASON]
+```
+
+## `myelin deployed`
+
+report a deployment's outcome after post-deploy checks (DORA metrics, change closure)
+
+| Option | Description |
+|---|---|
+| `--repo` |  |
+| `--commit` |  |
+| `--server` |  |
+| `--stage` |  |
+| `--environment` | target, e.g. prod-azure or prod-onprem |
+| `--outcome` | (success · failure · rolled_back) |
+| `--run-url` | link to the pipeline run (default: the GitHub Actions run) |
+| `--note` |  |
+
+```text
+usage: myelin deployed [-h] --repo REPO [--commit COMMIT] [--server SERVER]
+                       --stage STAGE [--environment ENVIRONMENT]
+                       --outcome {success,failure,rolled_back}
+                       [--run-url RUN_URL] [--note NOTE]
 ```
 
 ## `myelin mcp`

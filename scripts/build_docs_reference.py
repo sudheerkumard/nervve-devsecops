@@ -125,7 +125,7 @@ def api():
     spec = app.openapi()
     groups = {}
     for path, item in spec["paths"].items():
-        if path.startswith("/api/v1/enterprise/"):          # Enterprise edition: documented in docs/enterprise/
+        if path.startswith("/api/v1/enterprise/") or path.startswith("/api/v1/hooks/"):          # Enterprise edition: documented in docs/enterprise/
             continue
         for method, op in item.items():
             if method not in ("get", "post", "put", "patch", "delete"):

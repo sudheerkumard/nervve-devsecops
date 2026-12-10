@@ -42,6 +42,8 @@ FEATURES = {
     "scheduled_reports": "Scheduled reports: weekly security digest, SLA breaches, release status and new criticals to "
                          "Microsoft Teams, Slack, webhooks or email",
     "sla_escalation": "SLA escalation: overdue findings escalated level by level to the team, the security lead and leadership",
+    "change_control": "Change control: GitHub deployment protection rule held by the release gate, change requests with "
+                      "evidence created in ServiceNow or your ITSM, and the CAB decision as the production approval",
 }
 
 PLANS = [

@@ -8,6 +8,8 @@ policy gate, ticketing, reporting and VEX as RAT Flea DevSec's own engines. Supp
   SARIF 2.1.0 (any SARIF producer, e.g. CodeQL or Semgrep)
   CycloneDX 1.4+ JSON (vulnerabilities section; a plain SBOM is matched against RAT Flea DevSec's vulnerability intelligence)
   Trivy JSON · Grype JSON · Semgrep JSON · Gitleaks JSON · Checkov JSON · Bandit JSON · OWASP ZAP JSON
+  Sonar (server or cloud) issues and security hotspots JSON (security issues only: vulnerabilities and hotspots)
+  Burp Suite issues XML export (Burp Suite Professional / DAST "Report selected issues" → XML)
 """
 import json
 import re
@@ -53,7 +55,12 @@ def detect(doc, filename: str = "") -> str:
         return "bandit"
     if "site" in doc and ("@version" in doc or "@programName" in doc or "@generated" in doc):
         return "zap"
-    raise ImportError_("unrecognised format: supported are SARIF, CycloneDX, Trivy, Grype, Semgrep, Gitleaks, Checkov, Bandit, ZAP")
+    if ("issues" in doc or "hotspots" in doc) and ("paging" in doc or "total" in doc) and \
+            all(isinstance(i, dict) and ("rule" in i or "ruleKey" in i or "securityCategory" in i)
+                for i in (doc.get("issues") or doc.get("hotspots") or [])[:5]):
+        return "sonar"
+    raise ImportError_("unrecognised format: supported are SARIF, CycloneDX, Trivy, Grype, Semgrep, Gitleaks, Checkov, Bandit, "
+                       "ZAP, Sonar and Burp Suite XML")
 
 
 def sarif(doc: dict, repo: str) -> list[dict]:
@@ -148,14 +155,99 @@ def zap(doc: dict, repo: str) -> list[dict]:
     return out
 
 
+SONAR_SEV = {"BLOCKER": "critical", "CRITICAL": "high", "MAJOR": "medium", "MINOR": "low", "INFO": "info",
+             "HIGH": "high", "MEDIUM": "medium", "LOW": "low", "INFO_": "info"}
+SONAR_HOTSPOT = {"HIGH": "high", "MEDIUM": "medium", "LOW": "low"}
+
+
+def _sonar_file(component: str) -> str:
+    return component.split(":", 1)[1] if ":" in (component or "") else (component or "")
+
+
+def sonar(doc: dict, repo: str) -> list[dict]:
+    """Sonar (server or cloud) Web API output: /api/issues/search (only vulnerabilities and issues with a security
+    impact; code smells and bugs stay in Sonar) and /api/hotspots/search (security hotspots to review)."""
+    out = []
+    for i in doc.get("issues") or []:
+        sec = [m for m in i.get("impacts") or [] if m.get("softwareQuality") == "SECURITY"]
+        if i.get("type") != "VULNERABILITY" and not sec:
+            continue
+        if str(i.get("status") or "").upper() in ("CLOSED", "RESOLVED") or i.get("resolution"):
+            continue
+        sev = SONAR_SEV.get(str(sec[0]["severity"]).upper()) if sec else SONAR_SEV.get(str(i.get("severity") or "").upper())
+        tags = " ".join(i.get("tags") or [])
+        cwe = CWE_RX.search(tags + " " + str(i.get("message") or ""))
+        out.append({"engine": "sast", "rule_id": f"SONAR-{i.get('rule')}", "title": i.get("message") or i.get("rule"),
+                    "severity": sev or "medium", "file": _sonar_file(i.get("component", "")), "line": i.get("line"),
+                    "cwe": f"CWE-{cwe.group(1)}" if cwe else None, "repo": repo, "source_tool": "sonar",
+                    "external_id": i.get("key")})
+    for h in doc.get("hotspots") or []:
+        if str(h.get("status") or "").upper() == "REVIEWED" and str(h.get("resolution") or "").upper() in ("SAFE", "FIXED"):
+            continue
+        out.append({"engine": "sast", "rule_id": f"SONAR-{h.get('ruleKey') or h.get('securityCategory')}",
+                    "title": f"Security hotspot: {h.get('message') or h.get('securityCategory')}",
+                    "severity": SONAR_HOTSPOT.get(str(h.get("vulnerabilityProbability") or "").upper(), "medium"),
+                    "file": _sonar_file(h.get("component", "")), "line": h.get("line"), "repo": repo,
+                    "source_tool": "sonar", "external_id": h.get("key"), "confidence": "low"})
+    return out
+
+
+BURP_SEV = {"high": "high", "medium": "medium", "low": "low", "information": "info", "info": "info"}
+
+
+def _xml_safe(text: str):
+    """Parse an XML export without entity expansion: an internal DTD (Burp writes one) is removed unless it declares
+    entities, which are refused."""
+    import xml.etree.ElementTree as ET
+    if re.search(r"<!ENTITY", text, re.I):
+        raise ImportError_("XML with entity declarations is refused")
+    text = re.sub(r"<!DOCTYPE[^\[>]*(\[.*?\])?\s*>", "", text, count=1, flags=re.S)
+    try:
+        return ET.fromstring(text)
+    except ET.ParseError as e:
+        raise ImportError_(f"not valid XML ({e})") from None
+
+
+def burp(root, repo: str) -> list[dict]:
+    """Burp Suite issues XML: <issues><issue>… name, host, path, severity, confidence, vulnerabilityClassifications."""
+    out = []
+    for it in root.iter("issue"):
+        g = lambda tag: (it.findtext(tag) or "").strip()  # noqa: E731
+        if g("confidence").lower() == "false positive":
+            continue
+        host, path = g("host"), g("path")
+        cwe = CWE_RX.search(g("vulnerabilityClassifications"))
+        clean = lambda t: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t)).strip()  # noqa: E731
+        out.append({"engine": "dast", "rule_id": f"BURP-{g('type') or g('name')}", "title": g("name"),
+                    "severity": BURP_SEV.get(g("severity").lower(), "medium"), "file": f"{host}{path}" or g("location"),
+                    "url": f"{host}{path}" or None, "cwe": f"CWE-{cwe.group(1)}" if cwe else None,
+                    "confidence": {"certain": "high", "firm": "medium", "tentative": "low"}.get(g("confidence").lower()),
+                    "remediation": clean(g("remediationBackground") or g("remediationDetail"))[:500], "repo": repo,
+                    "source_tool": "burp", "external_id": g("serialNumber") or None})
+    return out
+
+
 PARSERS = {"sarif": sarif, "cyclonedx": cyclonedx, "zap": zap, "trivy": normalize.trivy, "grype": normalize.grype,
-           "semgrep": normalize.semgrep, "gitleaks": normalize.gitleaks, "checkov": normalize.checkov, "bandit": normalize.bandit}
+           "semgrep": normalize.semgrep, "gitleaks": normalize.gitleaks, "checkov": normalize.checkov, "bandit": normalize.bandit,
+           "sonar": sonar}
+XML_PARSERS = {"burp": burp}
 
 
 def parse(content: bytes | str, repo: str, filename: str = "", fmt: str = "auto") -> tuple[str, list[dict]]:
     """Returns (format, findings). Raises ImportError_ with a readable message for anything it cannot read."""
     if isinstance(content, bytes):
         content = content.decode("utf-8-sig", errors="replace")
+    if content.lstrip().startswith("<") or fmt in XML_PARSERS:
+        root = _xml_safe(content)
+        fmt = fmt if fmt in XML_PARSERS else ("burp" if root.tag == "issues" else "")
+        if fmt not in XML_PARSERS:
+            raise ImportError_("unrecognised XML: supported is the Burp Suite issues export")
+        found = XML_PARSERS[fmt](root, repo)
+        for f in found:
+            f.setdefault("repo", repo)
+            f.setdefault("source_tool", fmt)
+            f["imported"] = True
+        return fmt, [f for f in found if f.get("rule_id") or f.get("title")]
     try:
         doc = json.loads(content)
     except json.JSONDecodeError as e:

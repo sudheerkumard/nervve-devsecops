@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **149 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **152 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -219,6 +219,9 @@ The platform exposes **149 operations**. The live, interactive OpenAPI document 
 
 | Method | Path | Purpose |
 |---|---|---|
+| `GET` | `/api/v1/releases/deployments` | List Deployments |
+| `POST` | `/api/v1/releases/deployments` | The outcome of a deployment after its post-deploy checks (`myelin deployed`): success, failure or rolled_back. |
+| `GET` | `/api/v1/releases/dora` | DORA's four keys from recorded deployments: deployment frequency, lead time for changes, change failure rate and |
 | `GET` | `/api/v1/releases/evidence` | Release Evidence |
 | `GET` | `/api/v1/releases/gate` | Stage gate, called by the pipeline right before deploying: allow only an approved promotion whose checks still |
 | `POST` | `/api/v1/releases/pentests` | A penetration test result (manual or automated) for a repository, with open findings by severity. Its findings |
@@ -305,7 +308,7 @@ The platform exposes **149 operations**. The live, interactive OpenAPI document 
 |---|---|---|
 | `POST` | `/api/scans` | Ingest results from `myelin scan --server` (any CI). |
 | `POST` | `/api/scans/live` | Run the engine server-side against a path inside the deployment (used for the live demo). |
-| `POST` | `/api/v1/scans/import` | Bring your own scanner: SARIF, CycloneDX, Trivy, Grype, Semgrep, Gitleaks, Checkov, Bandit or ZAP results become |
+| `POST` | `/api/v1/scans/import` | Bring your own scanner: SARIF, CycloneDX, Trivy, Grype, Semgrep, Gitleaks, Checkov, Bandit, ZAP, Sonar or Burp results become |
 
 ## Summary · `summary`
 

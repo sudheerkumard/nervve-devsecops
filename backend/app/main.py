@@ -905,6 +905,7 @@ class QualityIn(BaseModel):
     tests: dict = Field(default_factory=dict)
     coverage: float | None = None
     source: str = Field("", max_length=200)
+    sonar: dict | None = None                 # Sonar quality gate status (api/qualitygates/project_status)
 
 
 @app.post("/api/v1/releases/quality")
@@ -948,6 +949,8 @@ class PromotionIn(BaseModel):
     stage: str = Field(min_length=1, max_length=40)
     dast_target: str | None = Field(None, max_length=200)
     note: str = Field("", max_length=1000)
+    hotfix: bool = False                                   # expedited route: all checks, the stage's hotfix approvals
+    hotfix_reason: str | None = Field(None, max_length=500)
 
 
 @app.post("/api/v1/releases/promotions")
@@ -996,6 +999,39 @@ def release_gate(repo: str = Query(min_length=1, max_length=300), commit: str = 
     """Stage gate, called by the pipeline right before deploying: allow only an approved promotion whose checks still
     pass. Allowed deployments are recorded (the next stage depends on it). Anything else blocks."""
     return _rel_call(lambda R: R.gate(c.store, repo, commit, stage, c.p.actor, security_gate=_security_gate(c), record=record))
+
+
+class DeploymentIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    commit: str = Field(min_length=7, max_length=64)
+    stage: str = Field(min_length=1, max_length=40)
+    outcome: str = Field(pattern="^(success|failure|rolled_back)$")
+    environment: str | None = Field(None, max_length=100)
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    run_url: str | None = Field(None, max_length=500)
+    note: str = Field("", max_length=1000)
+
+
+@app.post("/api/v1/releases/deployments", status_code=201)
+def record_deployment(body: DeploymentIn, c: Ctx = Depends(ctx("scans:write"))):
+    """The outcome of a deployment after its post-deploy checks (`myelin deployed`): success, failure or rolled_back.
+    Feeds the DORA metrics and, in the Enterprise edition, closes or updates the change request."""
+    return _rel_call(lambda R: R.record_deployment(c.store, {**body.model_dump(mode="json"), "source": "pipeline"}, c.p.actor))
+
+
+@app.get("/api/v1/releases/deployments")
+def list_deployments(repo: str | None = None, stage: str | None = None, c: Ctx = Depends(ctx("releases:read"))):
+    items = [d for d in c.store.release_records("deployment") if (not repo or d["repo"] == repo) and (not stage or d["stage"] == stage)]
+    return {"items": sorted(items, key=lambda d: d.get("finished_at") or "", reverse=True)[:500]}
+
+
+@app.get("/api/v1/releases/dora")
+def dora_metrics(days: int = Query(30, ge=1, le=365), stage: str = Query("production", max_length=40), repo_prefix: str = "",
+                 c: Ctx = Depends(ctx("releases:read"))):
+    """DORA's four keys from recorded deployments: deployment frequency, lead time for changes, change failure rate and
+    time to restore."""
+    return _rel_call(lambda R: R.dora(c.store, days, stage, repo_prefix))
 
 
 @app.get("/api/repos")
@@ -1968,7 +2004,7 @@ class ScanImportIn(BaseModel):
 
 @app.post("/api/v1/scans/import")
 def import_scan(body: ScanImportIn, c: Ctx = Depends(ctx("scans:write"))):
-    """Bring your own scanner: SARIF, CycloneDX, Trivy, Grype, Semgrep, Gitleaks, Checkov, Bandit or ZAP results become
+    """Bring your own scanner: SARIF, CycloneDX, Trivy, Grype, Semgrep, Gitleaks, Checkov, Bandit, ZAP, Sonar or Burp results become
     RAT Flea DevSec findings (de-duplicated, risk-scored, gated, ticketed, reported). Imports never auto-close other findings."""
     from myelin_engine import importers
     try:

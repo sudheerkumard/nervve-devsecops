@@ -44,12 +44,57 @@ Complete pipelines: `ci-templates/release/github-actions.yml`, `gitlab-ci.yml` a
 system's own environment approvals (GitHub environments, GitLab protected environments, Azure DevOps environments) can
 be kept on top.
 
+## Hotfix route
+
+For production incidents a stage can allow an expedited route. Enable it per stage (`hotfix.enabled`) and set its
+approvals, for example one senior reviewer with MFA. **No check is skipped**: the scan of the commit, the policy, tests,
+coverage, the live test of QA and the penetration test are all still required; only the approvals are replaced.
+
+```bash
+myelin promote --repo shop --stage production --hotfix --hotfix-reason "INC0012345" --wait 7200
+```
+
+A hotfix needs a reason (the incident or emergency change number), is marked HOTFIX in the console and the audit log,
+and is counted separately in the DORA metrics.
+
+## Approval by the change advisory board (CAB)
+
+A stage's approvals have a mode: `people` (default: named roles approve in RAT Flea DevSec), `change` (the change
+request's CAB decision in your ITSM is the approval) or `both`. The CAB modes need the Enterprise change-control
+integration, which raises the change request with the evidence and receives the CAB decision.
+
+## Deployment outcomes and DORA metrics
+
+After the post-deploy checks, report the outcome:
+
+```bash
+myelin deployed --repo shop --stage production --environment prod-azure --outcome success   # or failure / rolled_back
+```
+
+From these records **Releases & approvals** shows DORA's four keys for production over the last 30 days: deployment
+frequency, lead time for changes (first pipeline run of the commit to its successful deployment), change failure rate
+(failures and rollbacks) and time to restore (a failed deployment to the next successful one), each with its DORA
+performance band. `GET /api/v1/releases/dora?days=30&stage=production` returns the same.
+
+## Code-quality gate
+
+Upload your code-quality server's quality gate status with the test results and require it per stage
+(`quality.require_sonar`):
+
+```bash
+curl -s -u "$SONAR_TOKEN:" "$SONAR_URL/api/qualitygates/project_status?projectKey=shop&analysisId=$ANALYSIS" > sonar-gate.json
+myelin quality --repo shop --junit "**/TEST-*.xml" --coverage "**/coverage.cobertura.xml" --sonar-status sonar-gate.json
+```
+
+The code-quality server's security issues and hotspots (`api/issues/search?types=VULNERABILITY`, `api/hotspots/search`)
+can be imported as findings with `myelin import`, like Burp Suite's XML issue export.
+
 ## Penetration tests
 
 Record each test, manual or automated, with `myelin pentest` or `POST /api/v1/releases/pentests`: tester, scope,
 result, open findings by severity after retest, and the report's SHA-256 (the report itself stays in your document
-system). Recording needs the security-lead role. Import the test's findings as SARIF (`myelin import`) to track them
-with everything else.
+system). Recording needs the security-lead role. Import the test's findings (SARIF, or Burp Suite's XML issue export)
+with `myelin import` to track them with everything else.
 
 ## API
 
@@ -62,3 +107,5 @@ with everything else.
 | POST | `/api/v1/releases/promotions/{id}/evaluate` | developer, CI, security lead |
 | POST | `/api/v1/releases/promotions/{id}/review` | security lead, policy approver, admin |
 | GET | `/api/v1/releases/gate?repo=&commit=&stage=` | CI |
+| POST | `/api/v1/releases/deployments` | CI |
+| GET | `/api/v1/releases/deployments`, `/api/v1/releases/dora` | everyone |

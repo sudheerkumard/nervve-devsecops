@@ -9,6 +9,8 @@
 # Copy to .github/workflows/release.yml. Pin every `uses:` to a commit SHA in your organisation.
 # Variables: MYELIN_SERVER, MYELIN_CLI_PACKAGE, QA_URL, ACR_NAME; secret: MYELIN_API_KEY (an "integration" API key).
 # The GitHub environments qa and production can add GitHub's own reviewers on top of RAT Flea DevSec approvals.
+# Enterprise edition: install your GitHub App as a deployment protection rule on these environments instead, and the
+# deploy jobs themselves wait for the release gate (no promote steps needed); see docs/enterprise/CHANGE-CONTROL.md.
 name: secure-release
 on:
   push:
@@ -112,3 +114,11 @@ jobs:
     environment: production
     steps:
       - run: echo "deploy ${{ needs.image.outputs.digest }} to production"
+      # post-deploy verification (health checks, smoke tests), then report the outcome: DORA metrics, change closure
+      - uses: actions/setup-python@v5
+        if: always()
+        with: { python-version: "3.12" }
+      - if: always()
+        run: |
+          pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+          myelin deployed --repo "$APP" --stage production --environment production --outcome ${{ job.status == 'success' && 'success' || 'failure' }}

@@ -14,8 +14,13 @@ own rules (set per tenant):
   pentest     a recorded penetration test (manual or automated) for this commit or recent enough, passed, with no
               more open findings than allowed
   approvals   N approvals by people holding the listed roles; never the requester; distinct people; MFA if required;
-              approvals expire after a number of days
+              approvals expire after a number of days. With mode "change" the approval of the change request in the
+              organisation's ITSM (the CAB decision) is the approval; with "both" people and the CAB must approve
+  hotfix      an expedited route for production incidents: every check still runs, only the approvals are replaced
+              by the stage's hotfix approvals (for example one senior reviewer, or the emergency CAB)
   after       stages this build must already have been promoted to (QA before production)
+
+Deployment outcomes (success, failure, rollback) reported after each deployment give the DORA metrics.
 
 The pipeline asks for a promotion, people approve it, and the stage gate is called right before the deployment: it
 checks everything again (fail closed) and records the promotion. Nothing here deploys anything.
@@ -36,15 +41,24 @@ DEFAULT_STAGES = [
      "quality": {"required": True, "max_failed": 0, "min_coverage": 60, "max_age_days": 7},
      "dast": {"required": False, "max_open": {"critical": 0, "high": 0}, "max_age_days": 7},
      "pentest": {"required": False, "same_commit": False, "max_age_days": 365, "max_open": {"critical": 0, "high": 0}},
-     "approvals": {"count": 1, "roles": list(APPROVER_ROLES), "mfa": False, "valid_days": 7}},
+     "approvals": {"count": 1, "roles": list(APPROVER_ROLES), "mfa": False, "valid_days": 7, "mode": "people"},
+     "hotfix": {"enabled": False, "approvals": {"count": 1, "roles": list(APPROVER_ROLES), "mfa": False, "valid_days": 1, "mode": "people"}}},
     {"name": "production", "label": "Production", "after": ["qa"],
      "security": {"scope": "all", "required_engines": ["sast", "sca", "secrets", "iac", "cicd", "supply"],
                   "allow_warn": False, "max_open": {"critical": 0, "high": 0}},
      "quality": {"required": True, "max_failed": 0, "min_coverage": 70, "max_age_days": 7},
      "dast": {"required": True, "max_open": {"critical": 0, "high": 0}, "max_age_days": 7},
      "pentest": {"required": True, "same_commit": False, "max_age_days": 365, "max_open": {"critical": 0, "high": 0}},
-     "approvals": {"count": 2, "roles": ["security_lead", "policy_approver", "tenant_admin"], "mfa": True, "valid_days": 3}},
+     "approvals": {"count": 2, "roles": ["security_lead", "policy_approver", "tenant_admin"], "mfa": True, "valid_days": 3,
+                   "mode": "people"},
+     "hotfix": {"enabled": False, "approvals": {"count": 1, "roles": ["security_lead", "policy_approver", "tenant_admin"],
+                                                "mfa": True, "valid_days": 1, "mode": "people"}}},
 ]
+APPROVAL_MODES = ("people", "change", "both")
+OUTCOMES = ("success", "failure", "rolled_back")
+# Hooks run after a promotion is saved (the Enterprise change-control integration registers here): fn(store, p, actor).
+# A hook never changes the outcome of a request; its errors are logged and kept on the promotion.
+AFTER_SAVE = []
 
 
 class ReleaseError(ValueError):
@@ -94,7 +108,7 @@ def validate_stages(stages) -> list[dict]:
             raise ReleaseError(f"stage '{name}' is listed twice")
         base = copy.deepcopy(next((s for s in DEFAULT_STAGES if s["name"] == name), DEFAULT_STAGES[0]))
         s = {"name": name, "label": str(raw.get("label") or name.title())[:60], "after": list(raw.get("after") or [])}
-        for part in ("security", "quality", "dast", "pentest", "approvals"):
+        for part in ("security", "quality", "dast", "pentest", "approvals", "hotfix"):
             merged = {**base[part], **(raw.get(part) or {})}
             if "max_open" in merged:
                 mo = merged["max_open"] or {}
@@ -105,11 +119,16 @@ def validate_stages(stages) -> list[dict]:
         for a in s["after"]:
             if a not in names:
                 raise ReleaseError(f"stage '{name}' comes after '{a}', which must be listed before it")
-        ap = s["approvals"]
-        if not isinstance(ap.get("count"), int) or ap["count"] < 0 or ap["count"] > 10:
-            raise ReleaseError(f"{name}.approvals.count must be 0–10")
-        if set(ap.get("roles") or []) - set(APPROVER_ROLES):
-            raise ReleaseError(f"{name}.approvals.roles may only be {', '.join(APPROVER_ROLES)}")
+        hf = s["hotfix"]
+        hf["approvals"] = {**base["hotfix"]["approvals"], **(hf.get("approvals") or {})}
+        for label, ap in ((f"{name}.approvals", s["approvals"]), (f"{name}.hotfix.approvals", hf["approvals"])):
+            if not isinstance(ap.get("count"), int) or ap["count"] < 0 or ap["count"] > 10:
+                raise ReleaseError(f"{label}.count must be 0–10")
+            if set(ap.get("roles") or []) - set(APPROVER_ROLES):
+                raise ReleaseError(f"{label}.roles may only be {', '.join(APPROVER_ROLES)}")
+            ap.setdefault("mode", "people")
+            if ap["mode"] not in APPROVAL_MODES:
+                raise ReleaseError(f"{label}.mode must be people, change (the CAB decision in your ITSM) or both")
         q = s["quality"]
         if q.get("min_coverage") is not None and not 0 <= float(q["min_coverage"]) <= 100:
             raise ReleaseError(f"{name}.quality.min_coverage must be 0–100")
@@ -152,6 +171,14 @@ def record_quality(store, body: dict, actor: str) -> dict:
             "tests": {"total": total, "failed": failed, "skipped": int(tests.get("skipped") or 0)},
             "coverage": None if cov is None else round(float(cov), 2), "source": str(body.get("source") or "")[:200],
             "recorded_by": actor, "recorded_at": _iso(now())}
+    sonar = body.get("sonar")
+    if sonar:
+        st = str((sonar.get("projectStatus") or sonar).get("status") or "").upper()
+        conds = (sonar.get("projectStatus") or sonar).get("conditions") or []
+        if st not in ("OK", "WARN", "ERROR", "NONE"):
+            raise ReleaseError("sonar must be the Sonar quality gate status (api/qualitygates/project_status)")
+        item["sonar"] = {"status": st, "failed": [f"{c.get('metricKey')} {c.get('actualValue')} (limit {c.get('errorThreshold')})"
+                                                   for c in conds if str(c.get("status")).upper() == "ERROR"][:20]}
     return store.save_release_record("quality", item, actor, "release.quality.recorded")
 
 
@@ -232,6 +259,11 @@ def evaluate(store, repo: str, commit: str, st: dict, *, security_gate, dast_tar
             out.append(_check("quality.tests", "Automated tests passed", ok,
                               f"{tt['total']} tests, {tt['failed']} failed, {tt['skipped']} skipped"
                               + ("" if fresh else " · results are too old") + (" · no tests ran" if tt["total"] == 0 else "")))
+            if q.get("require_sonar"):
+                sq = r.get("sonar")
+                out.append(_check("quality.sonar", "Sonar quality gate passed", bool(sq) and sq["status"] in ("OK", "WARN"),
+                                  "no Sonar quality gate status uploaded for this commit" if not sq else
+                                  sq["status"] + ("" if not sq["failed"] else " · " + "; ".join(sq["failed"]))))
             mc = q.get("min_coverage")
             if mc is not None:
                 cov = r.get("coverage")
@@ -285,14 +317,33 @@ def evaluate(store, repo: str, commit: str, st: dict, *, security_gate, dast_tar
 
 
 # --------------------------------------------------------------------------- promotions
+def approval_rules(p, st) -> dict:
+    """The approvals this promotion needs: the stage's, or its hotfix approvals for an approved hotfix request."""
+    if p.get("hotfix") and (st.get("hotfix") or {}).get("enabled"):
+        return st["hotfix"]["approvals"]
+    return st["approvals"]
+
+
 def _approvals_check(p, st):
-    need = st["approvals"]["count"]
+    rules = approval_rules(p, st)
+    mode, valid = rules.get("mode") or "people", rules.get("valid_days") or 30
+    fresh_at = now() - timedelta(days=valid)
     got = [a for a in p.get("approvals") or [] if a["decision"] == "approved"]
-    valid = st["approvals"].get("valid_days") or 30
-    fresh = [a for a in got if (_dt(a["at"]) or now()) > now() - timedelta(days=valid)]
-    detail = (", ".join(f"{a['by']} ({a['at'][:16]})" for a in fresh) or "none yet") \
-        + (f" · {len(got) - len(fresh)} expired" if len(got) > len(fresh) else "")
-    return _check("approvals", f"{need} approval(s)" if need else "No approval required", len(fresh) >= need, detail, pending=True)
+    people = [a for a in got if a.get("source") != "change" and (_dt(a["at"]) or now()) > fresh_at]
+    cab = [a for a in got if a.get("source") == "change" and (_dt(a["at"]) or now()) > fresh_at]
+    expired = len(got) - len(people) - len(cab)
+    need = rules["count"] if mode in ("people", "both") else 0
+    ok = len(people) >= need and (mode == "people" or bool(cab))
+    parts = [f"{a['by']} ({a['at'][:16]})" for a in people] + [f"CAB: {a['by']} on change {a.get('change_id', '')} ({a['at'][:16]})" for a in cab]
+    waiting = [] if ok else ([f"{need - len(people)} more approver(s)"] if len(people) < need else []) + \
+        (["the change request's CAB approval"] if mode != "people" and not cab else [])
+    detail = (", ".join(parts) or "none yet") + (f" · {expired} expired" if expired else "") + \
+        (" · waiting for " + " and ".join(waiting) if waiting else "")
+    label = {"people": f"{need} approval(s)" if need else "No approval required",
+             "change": "Change request approved (CAB)", "both": f"{need} approval(s) and CAB approval"}[mode]
+    if p.get("hotfix"):
+        label = "Hotfix: " + label
+    return _check("approvals", label, ok, detail, pending=True)
 
 
 def _status(p, checks, st):
@@ -314,6 +365,13 @@ def request(store, body: dict, actor: str, *, security_gate) -> dict:
                   "requested_at": _iso(now()), "approvals": [], "status": "blocked"}
     p["dast_target"] = body.get("dast_target") or p.get("dast_target")
     p["note"] = str(body.get("note") or p.get("note") or "")[:1000]
+    if body.get("hotfix"):
+        if not (st.get("hotfix") or {}).get("enabled"):
+            raise ReleaseError(f"the hotfix route is not enabled for {st['label']}", 409)
+        reason = str(body.get("hotfix_reason") or "").strip()
+        if len(reason) < 5:
+            raise ReleaseError("a hotfix needs a reason, for example the incident number")
+        p["hotfix"], p["hotfix_reason"] = True, reason[:500]
     return refresh(store, p, actor, security_gate=security_gate, event="release.promotion.requested" if not open_ else "release.promotion.evaluated")
 
 
@@ -323,9 +381,21 @@ def refresh(store, p: dict, actor: str, *, security_gate, event="release.promoti
     checks.append(_approvals_check(p, st))
     p["checks"], p["evaluated_at"] = checks, _iso(now())
     p["status"] = _status(p, checks, st)
-    p["rules"] = {"approvals": st["approvals"]["count"], "mfa": bool(st["approvals"].get("mfa")),
-                  "roles": st["approvals"].get("roles"), "stage_label": st["label"]}
-    return store.save_release_record("promotion", p, actor, event)
+    rules = approval_rules(p, st)
+    p["rules"] = {"approvals": rules["count"], "mfa": bool(rules.get("mfa")), "roles": rules.get("roles"),
+                  "mode": rules.get("mode") or "people", "stage_label": st["label"], "hotfix": bool(p.get("hotfix"))}
+    return _saved(store, p, actor, event)
+
+
+def _saved(store, p, actor, event):
+    p = store.save_release_record("promotion", p, actor, event)
+    for hook in AFTER_SAVE:
+        try:
+            hook(store, p, actor)
+        except Exception:  # noqa: BLE001 - an integration never changes the decision
+            import logging
+            logging.getLogger("myelin.releases").exception("release hook failed for promotion %s", p.get("id"))
+    return p
 
 
 def get(store, pid: str) -> dict:
@@ -341,11 +411,14 @@ def review(store, pid: str, decision: str, note: str, principal, *, security_gat
     if p["status"] in ("promoted", "rejected"):
         raise ReleaseError(f"this promotion is already {p['status']}", 409)
     actor = principal.actor
+    rules = approval_rules(p, st)
     if actor == p["requested_by"]:
         raise ReleaseError("the person who asked for a promotion cannot approve or reject it", 403)
-    if not set(principal.roles) & set(st["approvals"].get("roles") or APPROVER_ROLES):
-        raise ReleaseError(f"approving {st['label']} needs one of these roles: {', '.join(st['approvals'].get('roles') or [])}", 403)
-    if st["approvals"].get("mfa") and not mfa_ok:
+    if rules.get("mode") == "change" and decision == "approved":
+        raise ReleaseError(f"{st['label']} is approved through the change request (CAB) in your ITSM, not in RAT Flea", 409)
+    if not set(principal.roles) & set(rules.get("roles") or APPROVER_ROLES):
+        raise ReleaseError(f"approving {st['label']} needs one of these roles: {', '.join(rules.get('roles') or [])}", 403)
+    if rules.get("mfa") and not mfa_ok:
         raise ReleaseError(f"approving {st['label']} needs a sign-in with multi-factor authentication", 403)
     if any(a["by"] == actor and a["decision"] == "approved" for a in p.get("approvals") or []):
         raise ReleaseError("you have already approved this promotion; another person must approve it", 409)
@@ -355,8 +428,29 @@ def review(store, pid: str, decision: str, note: str, principal, *, security_gat
     if decision == "rejected":
         p["status"] = "rejected"
         p["rejected_by"] = actor
-        return store.save_release_record("promotion", p, actor, "release.promotion.rejected")
+        return _saved(store, p, actor, "release.promotion.rejected")
     return refresh(store, p, actor, security_gate=security_gate, event="release.promotion.approved")
+
+
+def change_decision(store, pid: str, decision: str, approver: str, change_id: str, note: str, *, security_gate) -> dict:
+    """The CAB decision on a promotion's change request, reported by the organisation's ITSM (Enterprise change
+    control). Counts only for stages whose approvals mode is change or both."""
+    p = get(store, pid)
+    st = stage(store, p["stage"])
+    if p["status"] in ("promoted", "rejected"):
+        return p
+    if (approval_rules(p, st).get("mode") or "people") == "people":
+        raise ReleaseError(f"{st['label']} is not approved through change requests", 409)
+    approver = (str(approver or "").strip() or "CAB")[:200]
+    if approver.lower() == str(p.get("requested_by") or "").lower():
+        raise ReleaseError("the person who asked for a promotion cannot approve its change request", 403)
+    actor = f"change:{change_id}"
+    p.setdefault("approvals", []).append({"by": approver, "decision": decision, "note": str(note or "")[:1000], "at": _iso(now()),
+                                          "source": "change", "change_id": str(change_id)[:100]})
+    if decision == "rejected":
+        p["status"], p["rejected_by"] = "rejected", f"CAB ({approver})"
+        return _saved(store, p, actor, "release.change.rejected")
+    return refresh(store, p, actor, security_gate=security_gate, event="release.change.approved")
 
 
 def gate(store, repo: str, commit: str, stage_name: str, actor: str, *, security_gate, record: bool = True) -> dict:
@@ -378,5 +472,104 @@ def gate(store, repo: str, commit: str, stage_name: str, actor: str, *, security
                 "reason": "; ".join(failing) or p["status"], "checks": p["checks"]}
     if record:
         p["status"], p["promoted_at"], p["promoted_by"] = "promoted", _iso(now()), actor
-        p = store.save_release_record("promotion", p, actor, "release.promoted")
+        p = _saved(store, p, actor, "release.promoted")
     return {"decision": "allow", "stage": st["name"], "promotion_id": p["id"], "status": p["status"], "checks": p["checks"]}
+
+
+# --------------------------------------------------------------------------- deployments and DORA metrics
+def record_deployment(store, body: dict, actor: str) -> dict:
+    """The outcome of a deployment, reported by the pipeline after its post-deploy checks (or by GitHub deployment
+    statuses): success, failure, or rolled_back. These records give the DORA metrics."""
+    st = stage(store, body["stage"])
+    if body.get("outcome") not in OUTCOMES:
+        raise ReleaseError("outcome must be success, failure or rolled_back")
+    commit = str(body.get("commit") or "")
+    if len(commit) < 7:
+        raise ReleaseError("give the full commit SHA (at least 7 characters)")
+    finished = _dt(body.get("finished_at")) or now()
+    if finished > now() + timedelta(hours=1):
+        raise ReleaseError("finished_at is in the future")
+    promo = next((x for x in sorted(store.release_records("promotion"), key=lambda x: x["requested_at"], reverse=True)
+                  if x["repo"] == body["repo"] and same_commit(x["commit"], commit) and x["stage"] == st["name"]), None)
+    item = {"id": str(uuid.uuid4()), "repo": body["repo"], "commit": commit, "stage": st["name"], "status": body["outcome"],
+            "outcome": body["outcome"], "environment": str(body.get("environment") or "")[:100] or None,
+            "started_at": _iso(_dt(body.get("started_at")) or finished), "finished_at": _iso(finished),
+            "run_url": str(body.get("run_url") or "")[:500] or None, "note": str(body.get("note") or "")[:1000],
+            "source": str(body.get("source") or "pipeline")[:40], "promotion_id": promo["id"] if promo else None,
+            "hotfix": bool(promo and promo.get("hotfix")), "recorded_by": actor, "recorded_at": _iso(now())}
+    rec = store.save_release_record("deployment", item, actor, f"release.deployment.{item['outcome']}")
+    if promo:
+        promo.setdefault("deployments", []).append({"id": item["id"], "outcome": item["outcome"], "at": item["finished_at"],
+                                                    "environment": item["environment"]})
+        _saved(store, promo, actor, "release.deployment.recorded")
+    return rec
+
+
+def _first_seen(store, repo, commit):
+    """When this commit first entered the pipeline: its earliest scan, quality upload or promotion request."""
+    times = [_dt(s.get("started")) for s in store.pipelines() if s.get("repo") == repo and same_commit(s.get("commit"), commit)]
+    times += [_dt(r["recorded_at"]) for r in store.release_records("quality") if r["repo"] == repo and same_commit(r["commit"], commit)]
+    times += [_dt(p["requested_at"]) for p in store.release_records("promotion") if p["repo"] == repo and same_commit(p["commit"], commit)]
+    times = [t for t in times if t]
+    return min(times) if times else None
+
+
+def _median(xs):
+    xs = sorted(xs)
+    if not xs:
+        return None
+    m = len(xs) // 2
+    return xs[m] if len(xs) % 2 else (xs[m - 1] + xs[m]) / 2
+
+
+def dora(store, days: int = 30, stage_name: str = "production", repo_prefix: str = "") -> dict:
+    """DORA's four keys for one stage over a window: deployment frequency, lead time for changes (first pipeline run
+    of the commit to its successful deployment), change failure rate and time to restore (failed deployment to the
+    next successful one of the same repository)."""
+    days = max(1, min(int(days), 365))
+    start = now() - timedelta(days=days)
+    deps = [d for d in store.release_records("deployment") if d["stage"] == stage_name and (_dt(d["finished_at"]) or now()) >= start
+            and d["repo"].startswith(repo_prefix or "")]
+    deps.sort(key=lambda d: d["finished_at"])
+    ok = [d for d in deps if d["outcome"] == "success"]
+    bad = [d for d in deps if d["outcome"] != "success"]
+    lead = []
+    for d in ok:
+        first = _first_seen(store, d["repo"], d["commit"])
+        if first:
+            lead.append(max(0.0, ((_dt(d["finished_at"]) or now()) - first).total_seconds() / 3600))
+    restore = []
+    for d in bad:
+        nxt = next((x for x in ok if x["repo"] == d["repo"] and x["finished_at"] > d["finished_at"]), None)
+        if nxt:
+            restore.append(((_dt(nxt["finished_at"]) or now()) - (_dt(d["finished_at"]) or now())).total_seconds() / 3600)
+    per_day = len(ok) / days
+    lt, tr = _median(lead), _median(restore)
+    cfr = round(100 * len(bad) / len(deps), 1) if deps else None
+
+    def band_freq(x):
+        return "elite" if x >= 1 else "high" if x >= 1 / 7 else "medium" if x >= 1 / 30 else "low"
+
+    def band_hours(x, elite, high, medium):
+        return None if x is None else "elite" if x < elite else "high" if x < high else "medium" if x < medium else "low"
+    return {"stage": stage_name, "days": days, "deployments": len(deps), "successful": len(ok), "failed": len(bad),
+            "hotfixes": sum(1 for d in deps if d.get("hotfix")),
+            "deployment_frequency": {"per_day": round(per_day, 3), "per_week": round(per_day * 7, 2),
+                                     "band": band_freq(per_day) if deps else None},
+            "lead_time_hours": {"median": None if lt is None else round(lt, 1), "samples": len(lead),
+                                "band": band_hours(lt, 24, 24 * 7, 24 * 30)},
+            "change_failure_rate": {"percent": cfr, "band": None if cfr is None else
+                                    "elite" if cfr <= 5 else "high" if cfr <= 10 else "medium" if cfr <= 15 else "low"},
+            "time_to_restore_hours": {"median": None if tr is None else round(tr, 1), "samples": len(restore),
+                                      "band": band_hours(tr, 1, 24, 24 * 7)},
+            "by_repo": _by_repo(deps)}
+
+
+def _by_repo(deps):
+    out = {}
+    for d in deps:
+        r = out.setdefault(d["repo"], {"repo": d["repo"], "deployments": 0, "failed": 0, "last": None})
+        r["deployments"] += 1
+        r["failed"] += d["outcome"] != "success"
+        r["last"] = d["finished_at"]
+    return sorted(out.values(), key=lambda r: -r["deployments"])[:50]

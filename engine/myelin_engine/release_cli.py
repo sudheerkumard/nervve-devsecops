@@ -7,6 +7,8 @@ stage through the platform's security, quality and approval gates.
   myelin pentest --repo shop --tester "Acme Red Team" --result pass --high 0 --critical 0 --report report.pdf
   myelin promote --repo shop --stage qa                          # request, then pass the stage gate (exit 0) or block (1)
   myelin promote --repo shop --stage production --dast-target shop-qa --wait 86400   # wait up to a day for approvals
+  myelin promote --repo shop --stage production --hotfix --hotfix-reason "INC0012345"  # expedited approvals, all checks
+  myelin deployed --repo shop --stage production --outcome success                    # after post-deploy checks (DORA)
 
 The commit defaults to the CI's commit variable. Needs MYELIN_SERVER and MYELIN_API_KEY.
 """
@@ -136,6 +138,9 @@ def cmd_quality(a):
     if len(body["commit"]) < 7:
         print("myelin quality: give --commit (no CI commit variable found)", file=sys.stderr)
         return 2
+    if a.sonar_status:
+        with open(a.sonar_status, encoding="utf-8") as fh:
+            body["sonar"] = json.load(fh)
     _api(_server(a), "POST", "/api/v1/releases/quality", body)
     print(f"myelin quality: {tests['total']} tests, {tests['failed']} failed, {tests['skipped']} skipped"
           + (f", {coverage:g}% line coverage" if coverage is not None else ", no coverage report") + f" recorded for {a.repo}@{body['commit'][:12]}")
@@ -168,7 +173,8 @@ def cmd_promote(a):
         print("myelin promote: give --commit (no CI commit variable found)", file=sys.stderr)
         return 2
     p = _api(server, "POST", "/api/v1/releases/promotions",
-             {"repo": a.repo, "commit": commit, "stage": a.stage, "dast_target": a.dast_target, "note": a.note or ""})
+             {"repo": a.repo, "commit": commit, "stage": a.stage, "dast_target": a.dast_target, "note": a.note or "",
+              "hotfix": bool(a.hotfix), "hotfix_reason": a.hotfix_reason})
     _print_checks(p)
     deadline = time.time() + (a.wait or 0)
     while p["status"] == "awaiting_approval" and time.time() < deadline:
@@ -191,6 +197,21 @@ def cmd_promote(a):
     return 0
 
 
+def cmd_deployed(a):
+    commit = _commit(a)
+    if len(commit) < 7:
+        print("myelin deployed: give --commit (no CI commit variable found)", file=sys.stderr)
+        return 2
+    run_url = a.run_url
+    if not run_url and os.getenv("GITHUB_RUN_ID"):
+        run_url = f"{os.getenv('GITHUB_SERVER_URL', 'https://github.com')}/{os.getenv('GITHUB_REPOSITORY')}/actions/runs/{os.getenv('GITHUB_RUN_ID')}"
+    r = _api(_server(a), "POST", "/api/v1/releases/deployments",
+             {"repo": a.repo, "commit": commit, "stage": a.stage, "outcome": a.outcome, "environment": a.environment,
+              "run_url": run_url, "note": a.note or ""})
+    print(f"myelin deployed: {a.outcome} recorded for {a.repo}@{commit[:12]} in {a.stage} (id {r['id']})")
+    return 0
+
+
 def add_arguments(sub):
     q = sub.add_parser("quality", help="upload test results and code coverage for a commit (quality gate evidence)")
     q.add_argument("--repo", required=True); q.add_argument("--commit"); q.add_argument("--server")
@@ -198,6 +219,7 @@ def add_arguments(sub):
     q.add_argument("--coverage", action="append", help="Cobertura / JaCoCo XML, LCOV, coverage.py JSON or Istanbul json-summary")
     q.add_argument("--tests", type=int, help="test count when there is no JUnit report"); q.add_argument("--failed", type=int)
     q.add_argument("--coverage-percent", type=float, help="line coverage when there is no coverage report")
+    q.add_argument("--sonar-status", help="Sonar quality gate status JSON (GET api/qualitygates/project_status)")
     t = sub.add_parser("pentest", help="record a penetration test result (manual or automated) for a repository")
     t.add_argument("--repo", required=True); t.add_argument("--commit"); t.add_argument("--version"); t.add_argument("--server")
     t.add_argument("--tester", required=True, help="person or firm that performed the test")
@@ -215,6 +237,14 @@ def add_arguments(sub):
     p.add_argument("--poll", type=int, default=30, help="seconds between approval checks")
     p.add_argument("--note", help="note for approvers")
     p.add_argument("--dry-run", action="store_true", help="check the gate without recording the deployment")
+    p.add_argument("--hotfix", action="store_true", help="expedited route for a production incident: every check runs, "
+                                                         "the stage's hotfix approvals apply")
+    p.add_argument("--hotfix-reason", help="incident or emergency change reference (required with --hotfix)")
+    d = sub.add_parser("deployed", help="report a deployment's outcome after post-deploy checks (DORA metrics, change closure)")
+    d.add_argument("--repo", required=True); d.add_argument("--commit"); d.add_argument("--server")
+    d.add_argument("--stage", required=True); d.add_argument("--environment", help="target, e.g. prod-azure or prod-onprem")
+    d.add_argument("--outcome", required=True, choices=["success", "failure", "rolled_back"])
+    d.add_argument("--run-url", help="link to the pipeline run (default: the GitHub Actions run)"); d.add_argument("--note")
 
 
-COMMANDS = {"quality": cmd_quality, "pentest": cmd_pentest, "promote": cmd_promote}
+COMMANDS = {"quality": cmd_quality, "pentest": cmd_pentest, "promote": cmd_promote, "deployed": cmd_deployed}
