@@ -118,6 +118,13 @@ if (-not (Test-Path $LicTool)) {
     throw "Local licence generation requires $VPy. Run scripts\windows\setup-myelin.ps1 to create this checkout's .venv."
   }
   Step "Licence"
+  # the licence tool needs the cryptography package; a CLI-only .venv does not have it
+  $ErrorActionPreference = "Continue"; & $VPy -c "import cryptography" 2>$null; $hasCrypto = ($LASTEXITCODE -eq 0); $ErrorActionPreference = "Stop"
+  if (-not $hasCrypto) {
+    & $VPy -m pip install --quiet "cryptography>=42"
+    if ($LASTEXITCODE -ne 0) { throw "could not install the cryptography package into $VPy (pip install cryptography)" }
+    Ok "installed the cryptography package into .venv"
+  }
   $KeyDir = Join-Path $HOME "nerve-keys"
   $existing = Get-ChildItem $KeyDir -Filter "*.key" -ErrorAction SilentlyContinue | Select-Object -First 1
   if (-not $existing) {
@@ -128,8 +135,14 @@ if (-not (Test-Path $LicTool)) {
     Warn "Your vendor signing key is $($existing.FullName) - back it up; it is NOT in the repository."
   } else {
     $kid = $existing.BaseName
-    if (-not (Test-Path (Join-Path $KeysDir "$kid.pem"))) {
-      throw "Found $($existing.FullName) but its public key backend\app\licensing_keys\$kid.pem is missing. Copy it back or delete the key file to create a new one."
+    $pem = Join-Path $KeysDir "$kid.pem"
+    if (-not (Test-Path $pem)) {
+      # a fresh checkout does not carry the laptop's public key: derive it again from the private key
+      $env:MYELIN_KEY_IN = $existing.FullName; $env:MYELIN_PEM_OUT = $pem
+      & $VPy -c "import os; from cryptography.hazmat.primitives import serialization as s; k = s.load_pem_private_key(open(os.environ['MYELIN_KEY_IN'], 'rb').read(), (os.environ.get('NERVE_LICENSE_KEY_PASSPHRASE') or '').encode() or None); open(os.environ['MYELIN_PEM_OUT'], 'wb').write(k.public_key().public_bytes(s.Encoding.PEM, s.PublicFormat.SubjectPublicKeyInfo))"
+      Remove-Item Env:MYELIN_KEY_IN, Env:MYELIN_PEM_OUT -ErrorAction SilentlyContinue
+      if ($LASTEXITCODE -ne 0 -or -not (Test-Path $pem)) { throw "could not rebuild $pem from $($existing.FullName)" }
+      Ok "public key $kid.pem rebuilt from your signing key (local only; not committed)"
     }
   }
   $lic = Join-Path $env:TEMP "myelin-local.lic"

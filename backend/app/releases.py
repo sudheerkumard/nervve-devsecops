@@ -522,14 +522,14 @@ def _median(xs):
     return xs[m] if len(xs) % 2 else (xs[m - 1] + xs[m]) / 2
 
 
-def dora(store, days: int = 30, stage_name: str = "production", repo_prefix: str = "") -> dict:
+def dora(store, days: int = 30, stage_name: str = "production", repo_prefix: str = "", repos=None) -> dict:
     """DORA's four keys for one stage over a window: deployment frequency, lead time for changes (first pipeline run
     of the commit to its successful deployment), change failure rate and time to restore (failed deployment to the
     next successful one of the same repository)."""
     days = max(1, min(int(days), 365))
     start = now() - timedelta(days=days)
     deps = [d for d in store.release_records("deployment") if d["stage"] == stage_name and (_dt(d["finished_at"]) or now()) >= start
-            and d["repo"].startswith(repo_prefix or "")]
+            and d["repo"].startswith(repo_prefix or "") and (repos is None or d["repo"] in repos)]
     deps.sort(key=lambda d: d["finished_at"])
     ok = [d for d in deps if d["outcome"] == "success"]
     bad = [d for d in deps if d["outcome"] != "success"]

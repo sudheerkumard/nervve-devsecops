@@ -129,6 +129,8 @@ nav a:hover{background:var(--side-hov);color:var(--side-on)}
 nav a.on{background:linear-gradient(90deg,var(--navon),transparent);color:var(--side-on);box-shadow:inset 3px 0 0 #f5a524}
 nav a .ct{margin-left:auto;font-size:11px;background:var(--side-hov);color:var(--side-tx);padding:1px 7px;border-radius:9px}
 nav a .ct.ent{background:rgba(232,163,58,.16);color:#f0b75a;font-size:9.5px;font-weight:800;letter-spacing:.06em}
+.segstrip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;padding:8px 12px;margin:0 0 12px;border:1px solid rgba(232,163,58,.35);border-radius:10px;background:rgba(232,163,58,.06);color:var(--tx2)}
+.segstrip a{font-weight:600}.segstrip .chip{text-decoration:none}
 .entbadge{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.08em;padding:3px 8px;border-radius:6px;background:rgba(232,163,58,.15);color:#d18b1f;border:1px solid rgba(232,163,58,.4)}
 .entprev{position:relative;border:1px dashed var(--line2);border-radius:12px;padding:14px;background:var(--panel2,rgba(127,127,127,.04))}
 .entprev .lbl{position:absolute;top:-10px;left:12px;font-size:10.5px;font-weight:700;letter-spacing:.08em;background:var(--panel);padding:0 6px;color:var(--tx2)}
@@ -512,7 +514,7 @@ function snapshotSupplyGraph() {
 }
 
 /* ───────── navigation ───────── */
-const ICON = {eeai: '<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>', eereports: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', eechange: '<path d="M4 7h11l-3-3M20 17H9l3 3"/><circle cx="18" cy="7" r="2"/><circle cx="6" cy="17" r="2"/>', eeedition: '<rect x="3" y="4" width="8" height="16" rx="2"/><rect x="13" y="4" width="8" height="16" rx="2"/>',tokens: '<path d="M15 7a4 4 0 1 1-3.9 4.9L3 20v-3l2-2v-2h2l1.1-1.1A4 4 0 0 1 15 7z"/><circle cx="16" cy="10" r="1"/>',
+const ICON = {eecc: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>', eeunits: '<path d="M3 21V8l9-5 9 5v13M9 21v-6h6v6M3 21h18"/>', eeai: '<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>', eereports: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', eechange: '<path d="M4 7h11l-3-3M20 17H9l3 3"/><circle cx="18" cy="7" r="2"/><circle cx="6" cy="17" r="2"/>', eeedition: '<rect x="3" y="4" width="8" height="16" rx="2"/><rect x="13" y="4" width="8" height="16" rx="2"/>',tokens: '<path d="M15 7a4 4 0 1 1-3.9 4.9L3 20v-3l2-2v-2h2l1.1-1.1A4 4 0 0 1 15 7z"/><circle cx="16" cy="10" r="1"/>',
   welcome:'<path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M9 22V12h6v10"/>',
   overview:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
   releases:'<path d="M4 12h4l3-7 4 14 3-7h2"/>',
@@ -552,12 +554,12 @@ const NAV = [
   ["Cloud & runtime", [["cnapp", "Cloud overview"], ["cloud", "Cloud posture"], ["kubernetes", "Kubernetes posture"], ["identities", "Identities & entitlements"], ["runtime", "Runtime protection"]]],
   ["Demo", [["live", "Live scan"]]],
   ["Governance", [["compliance", "Compliance"], ["cra", "EU CRA readiness"], ["policies", "Policy as code"], ["policyLifecycle", "Policy lifecycle"], ["exceptions", "Exception register"], ["memory", "Triage memory"], ["audit", "Audit log"], ["tokens", "Access tokens"], ["integrations", "Integrations"]]],
-  ["Enterprise", [["eeai", "AI assistant access"], ["eereports", "Reports & escalation"], ["eechange", "Change control"], ["eeedition", "Community vs Enterprise"]]],
+  ["Enterprise", [["eecc", "Command centre"], ["eeunits", "Business units"], ["eereports", "Reports & escalation"], ["eechange", "Change control"], ["eeai", "AI assistant access"], ["eeedition", "Community vs Enterprise"]]],
   ["About", [["why", "Why RAT Flea DevSec"]]]
 ];
 /* Enterprise pages a Community console shows as previews; an Enterprise build replaces them with the working pages. */
-const ENT_LOCKED = new Set(["eeai", "eereports", "eechange"]);
-const TITLES = {eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
+const ENT_LOCKED = new Set(["eecc", "eeunits", "eeai", "eereports", "eechange"]);
+const TITLES = {eecc:["Command centre","Enterprise edition — one page for leadership across every business unit"],eeunits:["Business units","Enterprise edition — repositories grouped by unit, with delegated administrators and SLA goals"],eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
 function renderNav(cur) {
   const ct = {findings: S.api["/api/summary"].kpis.open_findings, pipelines: S.api["/api/summary"].kpis.blocked_24h};
   $("#nav").innerHTML = NAV.map(([g, items]) => `<div class="grp">${g}</div>` + items.map(([id, l]) =>
@@ -566,13 +568,38 @@ function renderNav(cur) {
 function go(v) { location.hash = v; }
 window.addEventListener("hashchange", route);
 async function route() {
-  const v = (location.hash || "#welcome").slice(1).split("?")[0];
+  const v = (location.hash || "#" + (window.ENT_HOME && MODE === "live" ? window.ENT_HOME : "welcome")).slice(1).split("?")[0];
   renderNav(v); closeAll(); document.body.classList.remove("nav-open");
   if (v !== TOUR.view) clearHL();
   const [t, s] = TITLES[v] || TITLES.overview; $("#title").textContent = t; $("#subtitle").textContent = s;
   $("#view").innerHTML = '<div class="muted">Loading…</div>';
   try { await (VIEWS[v] || VIEWS.overview)(); } catch (e) { $("#view").innerHTML = `<div class="card">Error: ${esc(e.message)}</div>`; }
   $("#main").scrollTop = 0;
+  segmentStrip(v);
+}
+/* Every console segment says what the Enterprise edition adds to it (Community) or shows the Enterprise figures for it. */
+const SEGMENT_EE = {
+  "Start": ["eecc", "a command centre for leadership: every business unit's risk, SLA compliance, release gate pass rate, DORA metrics and audit readiness on one page, with a board pack"],
+  "Security": ["eeunits", "business units with their own owner, administrators and SLA goal, risk rolled up per unit, and digests and SLA escalation to Teams, Slack or email"],
+  "Cloud & runtime": ["eereports", "new critical and known-exploited findings, cloud and runtime included, pushed to Teams, Slack or email, and cloud posture available to AI assistants"],
+  "Demo": ["eeai", "scans requested and results explained from Claude, GitHub Copilot or Cursor, with each person's own permissions"],
+  "Governance": ["eecc", "audit readiness per business unit, a board pack to print or save as PDF, and change requests with evidence in ServiceNow or your ITSM with the CAB as the approval"],
+  "Commercial": ["eeedition", "a commercial licence, supported and sovereign deployments, and the automation pages marked ENT"]};
+const SEGMENT_PAGE_EE = {releases: ["eechange", "GitHub deployments held by this release gate, change requests raised with the evidence, and the CAB decision as the production approval"],
+  pipelines: ["eechange", "the same gate enforced inside GitHub through a deployment protection rule, with ITSM change requests"]};
+async function segmentStrip(v) {
+  const seg = (NAV.find(([, items]) => items.some(([id]) => id === v)) || [])[0];
+  if (!seg || seg === "Enterprise" || !$("#view")) return;
+  let html = "";
+  if (ENT_LOCKED.size) {
+    const [to, text] = SEGMENT_PAGE_EE[v] || SEGMENT_EE[seg] || [];
+    if (text) html = `<span class="entbadge">ENTERPRISE</span> <span>The Enterprise edition adds ${text}.</span> <a href="#${to}">See how →</a>`;
+  } else if (window.ENT_SEGMENT) {
+    try { const t = await window.ENT_SEGMENT(seg, v); if (t) { const x = t.replace(/^Enterprise( edition)? · /, ""); html = `<span class="entbadge">ENTERPRISE</span> <span>${x.charAt(0).toUpperCase() + x.slice(1)}</span>`; } } catch (e) { html = ""; }
+  }
+  if (!html || (location.hash.slice(1).split("?")[0] || "welcome") !== v && location.hash) return;
+  const el = document.createElement("div"); el.className = "segstrip"; el.innerHTML = html;
+  $("#view").prepend(el);
 }
 
 /* ───────── charts (pure SVG) ───────── */
@@ -2379,6 +2406,43 @@ const eeCTA = (cmp = true) => `<div style="display:flex;gap:10px;flex-wrap:wrap;
   <p class="muted small" style="margin-top:10px">Upgrading keeps your data, configuration and pipelines — a licence switches these features on. Nothing to reinstall.</p>`;
 const eeList = items => `<ul style="margin:6px 0 0 18px;line-height:1.75">${items.map(x => `<li>${x}</li>`).join("")}</ul>`;
 
+VIEWS.eecc = async () => {
+  const U = [["Payments", 3, 97, 95, 92, "4.1 d"], ["Retail Banking", 9, 69, 95, 71, "9.8 d"], ["Platform Engineering", 1, 98, 90, 88, "3.2 d"], ["Data & AI", 2, 91, 95, 84, "6.0 d"]];
+  $("#view").innerHTML = `<div class="hero"><span class="entbadge">ENTERPRISE EDITION</span>
+    <h2 style="margin-top:10px">One page for leadership: where risk sits, who owns it, and whether releases are safe.</h2>
+    <div class="muted">Every business unit's open risk, SLA compliance against its own goal, release gate pass rate, DORA delivery metrics and audit readiness — rolled up for the organisation, with a board pack ready to print or save as PDF. The signed-in Enterprise console opens here.</div>${eeCTA()}</div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><div class="entprev"><span class="lbl">PREVIEW · ILLUSTRATIVE FIGURES</span>
+      <table class="small"><tr><th>Business unit</th><th>P0</th><th>Within SLA / goal</th><th>Gate pass</th><th>MTTR</th></tr>
+      ${U.map(([n, p0, sla, goal, gate, mttr]) => `<tr><td><b>${n}</b></td><td>${p0}</td><td><span class="chip ${sla >= goal ? "ok" : "bad"}">${sla}% / ${goal}%</span></td><td>${gate}%</td><td>${mttr}</td></tr>`).join("")}</table>
+      <div class="small" style="margin-top:10px;line-height:1.8">Audit readiness <b>86%</b> · Deployments <b>14 / week</b> · Change failure rate <b>6%</b></div></div></div>
+    <div class="card"><h3>What you get</h3>${eeList([
+      "<b>Portfolio view</b> — every business unit side by side, sorted by what needs attention.",
+      "<b>SLA goals per unit</b> — each unit is measured against its own target, not a single global number.",
+      "<b>Delivery and security together</b> — release gate pass rate and DORA metrics next to open risk.",
+      "<b>Audit readiness</b> — scan coverage, SLA, independently approved exceptions and gate results as one score.",
+      "<b>Board pack</b> — a one-click page for leadership and auditors, computed from stored evidence only."])}
+      <p class="muted small">Community edition: the Executive overview covers the whole organisation as one portfolio.</p></div></div>`;
+};
+
+VIEWS.eeunits = async () => {
+  $("#view").innerHTML = `<div class="hero"><span class="entbadge">ENTERPRISE EDITION</span>
+    <h2 style="margin-top:10px">Run security like the organisation is actually structured.</h2>
+    <div class="muted">Group repositories into business units by name pattern. Each unit gets an accountable owner, its own administrators and an SLA goal; reports, escalations and the command centre can be focused on one unit.</div>${eeCTA()}</div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><div class="entprev"><span class="lbl">PREVIEW · BUSINESS UNIT</span>
+      <div class="small" style="line-height:1.9"><b>Payments</b> · 14 repositories · <span class="mono">payments-*</span>, <span class="mono">corp/cards/*</span><br>
+      Owner <b>head-of-payments@…</b> · Unit administrators <b>2</b> · SLA goal <b>95%</b><br>
+      Weekly digest for this unit → <b>#payments-security</b> (Teams), Monday 09:00<br>
+      <span class="muted">Unit administrators update their own owner, administrators and goal without tenant-wide admin rights.</span></div></div></div>
+    <div class="card"><h3>What you get</h3>${eeList([
+      "<b>Delegated administration</b> — unit leads manage their unit; tenant settings stay with the platform team.",
+      "<b>Accountability</b> — every finding, release and deployment rolls up to a unit with a named owner.",
+      "<b>Scoped reporting</b> — digests, SLA breaches and release status for one unit, to that unit's channel.",
+      "<b>Simple to set up</b> — repository name patterns or the business unit already recorded on each repository."])}
+      <p class="muted small">Community edition: one flat list of repositories for the whole organisation.</p></div></div>`;
+};
+
 VIEWS.eeai = async () => {
   $("#view").innerHTML = `<div class="hero"><span class="entbadge">ENTERPRISE EDITION</span>
     <h2 style="margin-top:10px">Ask your security platform anything — from the AI assistant your team already uses.</h2>
@@ -2416,7 +2480,7 @@ VIEWS.eereports = async () => {
     <div class="card"><h3>What you get</h3>${eeList([
       "<b>Four ready reports</b> — weekly security digest, SLA breaches, release status, new critical and known-exploited findings.",
       "<b>Daily or weekly</b>, in each team's time zone, optionally for one business unit only.",
-      "<b>Channels you already use</b> — Teams, Slack, webhooks or email; webhook addresses stay in your vault.",
+      "<b>Channels set up on the page</b> — add Teams, Slack, a webhook or an email list, send a test and a sample digest in a minute; addresses stay in your vault.",
       "<b>Preview and send now</b> from the console before scheduling.",
       "<b>Governance without chasing</b> — SLA escalation replaces the weekly spreadsheet of overdue items."])}</div></div>`;
 };
@@ -2448,14 +2512,16 @@ VIEWS.eeedition = async () => {
     ["Verification, reachability, triage memory, risk score and SSVC", Y, Y], ["Cloud, Kubernetes, identity and runtime posture, attack paths", Y, Y],
     ["Reports, SBOM, VEX, compliance mapping, audit trail", Y, Y], ["Single sign-on with MFA, roles, tenant isolation, secrets vault", Y, Y],
     ["Offline intelligence and air-gapped operation", Y, Y], ["Personal access tokens; local MCP server for coding assistants", Y, Y],
-    ["Hotfix route, deployment outcomes and DORA metrics", Y, Y],
-    ["<b>AI assistant access to the whole platform</b>", "—", E], ["<b>Scheduled reports</b> to Teams, Slack, webhooks or email", "—", E],
+    ["Hotfix route, deployment outcomes and DORA metrics", Y, Y], ["Ticketing integrations (Jira, ServiceNow, Azure Boards, webhooks)", Y, Y],
+    ["<b>Command centre</b> for leadership with a board pack", "Executive overview for the organisation", E],
+    ["<b>Business units</b> with delegated administrators and SLA goals", "One flat repository list", E],
+    ["<b>AI assistant access to the whole platform</b>", "—", E], ["<b>Scheduled reports</b> to Teams, Slack, webhooks or email, per business unit", "—", E],
     ["<b>SLA escalation</b> of overdue findings", "—", E],
     ["<b>Change control</b>: GitHub deployment protection rule, ITSM change requests, CAB approval", "—", E], ["Licence", "GNU AGPL-3.0", "Commercial, without the AGPL's obligations"],
     ["Deployment", "Self-hosted: Compose, Helm, air-gapped", "Also hosted SaaS, dedicated and sovereign in-country"],
     ["Support", "Documentation and community", "Support with service levels and a named contact"]];
   $("#view").innerHTML = `<div class="hero"><h2>Same engines, same results — Enterprise adds automation and assurance.</h2>
-    <div class="muted">${ENT_LOCKED.size ? "You are using the Community edition: free, open source, with every engine and the release gates included. " : "This console includes the Enterprise pages; each capability is switched on per organisation by its administrator and its licence. "}Enterprise adds AI assistant access, scheduled reports, SLA escalation and change control, a commercial licence and supported deployments.</div>${ENT_LOCKED.size ? eeCTA(false) : ""}</div>
+    <div class="muted">${ENT_LOCKED.size ? "You are using the Community edition: free, open source, with every engine and the release gates included. " : "This console includes the Enterprise pages; each capability is switched on per organisation by its administrator and its licence. "}Enterprise adds the command centre, business units, scheduled reports, SLA escalation, change control and AI assistant access, a commercial licence and supported deployments. Every console section shows what Enterprise adds to it.</div>${ENT_LOCKED.size ? eeCTA(false) : ""}</div>
     <div class="card" style="padding:0;margin-top:14px"><table><tr><th>Capability</th><th>Community</th><th>Enterprise</th></tr>
     ${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table></div>`;
 };
@@ -2538,7 +2604,7 @@ function applyCustomer() {
   } else {
     $("#cobrand").innerHTML = `<span class="lg">${esc(ini)}</span><div>Prepared for<br><b>${esc(CUST.customer)}</b></div>`;
     $("#tenantBox").innerHTML = `<b>${esc(CUST.customer)}</b> · ${esc(t.plan_detail.name)} plan · demo tenant · ${esc(CUST.industry)} · ${esc(t.region)} · SSO ${esc(t.sso)}`;
-    $("#modeBanner").textContent = (MODE === "live" ? "Connected to RAT Flea DevSec API — all actions are live." : "Interactive demo environment with representative sample data.") + ` Prepared for ${CUST.customer}. ${CFG.confidentialityNotice}`;
+    $("#modeBanner").textContent = (MODE === "live" ? "Connected to RAT Flea DevSec API — all actions are live." : "Interactive demo environment with representative sample data.") + ` Prepared for ${CUST.customer}. ${ENT_LOCKED.size ? CFG.confidentialityNotice : "RAT Flea DevSec Enterprise edition — designed and developed by Sudheer Kumar."}`;
   }
   const lic = (t && t.license) || {state: "demo"};
   if (!["demo", "valid", "community"].includes(lic.state)) {        // licence warnings for live enterprise installs

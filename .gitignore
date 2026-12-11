@@ -23,3 +23,6 @@ site/
 config/certs/*.crt
 config/certs/*.pem
 sales/whitepaper/RF-*/
+
+# laptop licence keys created by scripts/windows/start-enterprise.ps1 (never ship them in an image)
+backend/app/licensing_keys/nerve-local-*.pem
