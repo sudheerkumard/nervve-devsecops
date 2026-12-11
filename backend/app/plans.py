@@ -46,6 +46,9 @@ FEATURES = {
                       "evidence created in ServiceNow or your ITSM, and the CAB decision as the production approval",
     "event_alerts": "Instant pipeline alerts: approval waiting, gate blocked, change request raised or decided, deployment "
                     "failed or rolled back, sent to Teams, Slack, webhooks or email as they happen",
+    "scim": "SCIM 2.0 user provisioning from Entra ID or Okta: people and groups follow the identity provider, a deactivated person is locked out and their sessions and tokens are revoked at once",
+    "ticket_sync": "Two-way ticket sync: ticket state and assignee read back from Jira, ServiceNow, Azure Boards or myRequest; a ticket "
+                   "closed while the finding is still present is flagged or reopened, never taken as a fix",
     "command_centre": "Enterprise command centre: risk, SLA compliance, release gate pass rate, DORA metrics and audit "
                       "readiness for every business unit and the whole organisation, with a board pack",
     "business_units": "Business units with delegated administration: repositories grouped by unit, each with its own "

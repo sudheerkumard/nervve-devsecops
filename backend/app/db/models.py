@@ -286,6 +286,19 @@ class TicketIntegration(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
+class ScimObject(Base):
+    """A user or group provisioned by the identity provider through SCIM 2.0 (Enterprise). Isolated per tenant."""
+    __tablename__ = "scim_objects"
+    __table_args__ = (UniqueConstraint("tenant_id", "kind", "key", name="uq_scim_key"),)
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)             # User | Group
+    key: Mapped[str] = mapped_column(String(320), nullable=False)            # lower-cased userName or displayName
+    doc: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 class Evidence(Base):
     __tablename__ = "evidence"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

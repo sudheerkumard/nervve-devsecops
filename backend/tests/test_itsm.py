@@ -203,3 +203,14 @@ def test_routing_rules_first_match_wins():
     assert itsm.route(cfg, {"repo": "payments", "priority": "P0"}) == {"assignee": "a"}
     assert itsm.route(cfg, {"repo": "payments", "priority": "P3"}) == {"assignee": "b"}
     assert itsm.route(cfg, {"repo": "ledger", "priority": "P0"}) == {"assignee": "default"}
+
+
+def test_rest_kind_validation():
+    """The generic REST kind (myRequest and similar) needs https, absolute paths and a {key} placeholder."""
+    import pytest as _p
+    base = {"base_url": "https://myrequest.acme.com", "create_path": "/api/requests"}
+    ok = itsm.new_integration({"kind": "rest", "name": "myRequest", "config": base, "token": "Bearer x"}, "t")
+    assert ok["config"]["get_path"] == "/api/requests/{key}"
+    for bad in ({**base, "base_url": "http://x.com"}, {**base, "create_path": "api"}, {**base, "get_path": "/nokey"}):
+        with _p.raises(itsm.ItsmError):
+            itsm.new_integration({"kind": "rest", "name": "x", "config": bad, "token": "Bearer x"}, "t")

@@ -35,5 +35,5 @@ def test_catalogue_lists_only_shipped_integrations():
     items = c.get("/api/integrations", headers=H).json()
     assert items and all(i["status"] in ("connected", "available") for i in items)
     text = " ".join(plans.FEATURES.values())
-    for claim in ("SCIM", "30+ languages", "registry scanning", "OT/IoT", "auto-revoc"):
+    for claim in ("30+ languages", "registry scanning", "OT/IoT", "auto-revoc"):
         assert claim not in text, claim

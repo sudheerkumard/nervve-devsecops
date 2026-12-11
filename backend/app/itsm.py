@@ -40,6 +40,11 @@ KINDS = {
     "azure_boards": {"title": "Azure DevOps Boards",
                      "fields": ["organization", "project", "work_item_type", "area_path", "resolved_state"],
                      "credential": "Personal access token with Work Items: Read & write."},
+    "rest": {"title": "myRequest or any REST ticketing system",
+             "fields": ["base_url", "create_path", "get_path", "update_path", "method_update", "key_field", "url_field", "state_field",
+                        "assignee_field", "title_field", "description_field", "priority_field", "comment_field", "done_states",
+                        "resolve_body", "reopen_body"],
+             "credential": "Optional header, e.g. 'Authorization: Bearer <token>' or 'X-Api-Key: <key>'."},
     "webhook": {"title": "Webhook (Microsoft Teams, Slack, any HTTPS endpoint)", "fields": ["url"],
                 "credential": "Optional header, e.g. 'Authorization: Bearer <token>'."},
 }
@@ -110,8 +115,31 @@ def new_integration(body: dict, actor: str) -> dict:
                 raise ItsmError(f"{f} is required")
         cfg.setdefault("work_item_type", "Bug")
         cfg.setdefault("resolved_state", "Done")
+    elif kind == "rest":
+        cfg["base_url"] = _https(cfg.get("base_url"), "Ticketing system address")
+        if not str(cfg.get("create_path", "")).startswith("/"):
+            raise ItsmError("create_path is the address that creates a ticket, e.g. /api/requests")
+        for k, d in (("get_path", "/api/requests/{key}"), ("update_path", "/api/requests/{key}")):
+            cfg.setdefault(k, d)
+            if not str(cfg[k]).startswith("/") or "{key}" not in cfg[k]:
+                raise ItsmError(f"{k} must start with / and contain {{key}}")
+        for k, d in (("method_update", "PATCH"), ("key_field", "id"), ("url_field", "url"), ("state_field", "status"),
+                     ("assignee_field", "assignee"), ("title_field", "title"), ("description_field", "description"),
+                     ("priority_field", "priority"), ("comment_field", "comment")):
+            cfg.setdefault(k, d)
+        if cfg["method_update"] not in ("PATCH", "PUT", "POST"):
+            raise ItsmError("method_update must be PATCH, PUT or POST")
+        cfg["done_states"] = _states(cfg.get("done_states"), ["closed", "resolved", "done", "cancelled", "canceled"])
+        for k in ("resolve_body", "reopen_body"):
+            if cfg.get(k) and not isinstance(cfg[k], dict):
+                try:
+                    cfg[k] = json.loads(cfg[k])
+                except (TypeError, ValueError):
+                    raise ItsmError(f"{k} must be a JSON object, e.g. {{\"status\": \"Resolved\"}}") from None
     elif kind == "webhook":
         cfg["url"] = _https(cfg.get("url"), "Webhook address")
+    if kind in ("servicenow", "azure_boards"):
+        cfg["done_states"] = _states(cfg.get("done_states"), ["6", "7", "8"] if kind == "servicenow" else ["Closed", "Done", "Resolved", "Removed"])
     cfg["routing"] = _routing(body.get("routing") or cfg.get("routing") or [])
     auto = body.get("auto") or cfg.get("auto") or {}
     cfg["auto"] = {"enabled": bool(auto.get("enabled")), "min_priority": auto.get("min_priority", "P1"),
@@ -121,6 +149,29 @@ def new_integration(body: dict, actor: str) -> dict:
     name = (body.get("name") or KINDS[kind]["title"]).strip()[:200]
     return {"id": uuid.uuid4(), "name": name, "kind": kind, "config": cfg, "credential_ref": None, "enabled": True,
             "last_error": None, "created_by": actor, "created_at": now()}
+
+
+def _states(v, default):
+    items = v if isinstance(v, list) else str(v).split(",") if v else default
+    return [str(x).strip() for x in items if str(x).strip()][:30] or default
+
+
+def dotted(doc, path):
+    """Value at a dotted path of a JSON document ('data.status.name'); None when absent."""
+    for part in str(path or "").split("."):
+        if isinstance(doc, dict):
+            doc = doc.get(part)
+        elif isinstance(doc, list) and part.isdigit() and int(part) < len(doc):
+            doc = doc[int(part)]
+        else:
+            return None
+    return doc
+
+
+def _text(v):
+    if isinstance(v, dict):
+        v = v.get("displayName") or v.get("display_value") or v.get("name") or v.get("value") or v.get("uniqueName")
+    return str(v) if v not in (None, "") else None
 
 
 def _routing(rules):
@@ -195,7 +246,9 @@ class Client:
             return {"Authorization": "Basic " + base64.b64encode(f"{user}:{pw}".encode()).decode()}
         if k == "azure_boards":
             return {"Authorization": "Basic " + base64.b64encode(f":{c}".encode()).decode()}
-        if k == "webhook" and ":" in c:
+        if k == "rest" and c.lower().startswith("bearer "):
+            return {"Authorization": c}
+        if k in ("webhook", "rest") and ":" in c:
             name, _, val = c.partition(":")
             return {name.strip(): val.strip()}
         return {}
@@ -218,7 +271,7 @@ class Client:
                                                  j.get("message")]))
             except ValueError:
                 detail = r.text[:200]
-            raise ItsmError(f"HTTP {r.status_code}: {detail[:400]}", 502)
+            raise ItsmError(f"HTTP {r.status_code}: {detail[:400]}", 404 if r.status_code == 404 else 502)
         return r
 
     # ---- operations
@@ -235,6 +288,13 @@ class Client:
             p = self._req("GET", f"https://dev.azure.com/{c['organization']}/_apis/projects/{urllib.parse.quote(c['project'])}",
                           params={"api-version": "7.1"}).json()
             return f"connected; project {p.get('name')} found"
+        if k == "rest":
+            try:
+                self._req("GET", c["base_url"] + c["get_path"].replace("{key}", "0"))      # a 404 for ticket 0 still proves the address and credential
+            except ItsmError as e:
+                if e.status != 404:
+                    raise
+            return "connected; the credential was accepted"
         self._req("POST", c["url"], json={"text": "RAT Flea DevSec: test message — ticketing integration connected."})
         return "test message delivered"
 
@@ -291,6 +351,16 @@ class Client:
             return {"system": "azure_boards", "key": str(r["id"]),
                     "url": ((r.get("_links") or {}).get("html") or {}).get("href") or
                     f"https://dev.azure.com/{c['organization']}/{urllib.parse.quote(c['project'])}/_workitems/edit/{r['id']}"}
+        if k == "rest":
+            doc = {c["title_field"]: title, c["description_field"]: body, c["priority_field"]: f.get("priority")}
+            for fld, key in (("assignee_field", "assignee"),):
+                if assign.get(key):
+                    doc[c[fld]] = assign[key]
+            res = self._req(c.get("create_method", "POST"), c["base_url"] + c["create_path"], json=doc).json()
+            key = dotted(res, c["key_field"])
+            if key in (None, ""):
+                raise ItsmError(f"the ticketing system's reply has no '{c['key_field']}' (set key_field)", 502)
+            return {"system": "rest", "key": str(key), "url": dotted(res, c["url_field"]) or None}
         self._req("POST", c["url"], json={"text": f"**{title}**\n\n{body}", "finding": {k2: f.get(k2) for k2 in (
             "id", "repo", "engine", "severity", "priority", "mrs", "cve", "cwe", "file", "line", "package", "version", "fixed_version")}})
         return {"system": "webhook", "key": f"notified-{f.get('id')}", "url": None}
@@ -329,7 +399,75 @@ class Client:
                           headers={"Content-Type": "application/json-patch+json"})
                 return True
             return False
+        if k == "rest":
+            patch = {c["comment_field"]: text}
+            if resolve and c.get("resolve_body"):
+                patch.update(c["resolve_body"])
+            self._req(c["method_update"], c["base_url"] + c["update_path"].replace("{key}", urllib.parse.quote(str(ticket["key"]))), json=patch)
+            return bool(resolve and c.get("resolve_body"))
         self._req("POST", c["url"], json={"text": text})
+        return False
+
+    def fetch(self, ticket: dict) -> dict:
+        """Where does the ticket stand now? {state, done, assignee, updated}. Raises ItsmError(status 404) when it no longer exists."""
+        k, c = self.i["kind"], self.cfg
+        if k == "jira":
+            j = self._req("GET", f"{c['base_url']}/rest/api/2/issue/{urllib.parse.quote(str(ticket['key']))}",
+                          params={"fields": "status,assignee,updated"}).json().get("fields") or {}
+            st = j.get("status") or {}
+            return {"state": st.get("name") or "", "done": (st.get("statusCategory") or {}).get("key") == "done",
+                    "assignee": _text(j.get("assignee")), "updated": j.get("updated")}
+        if k == "servicenow":
+            r = self._req("GET", f"{c['base_url']}/api/now/table/{c['table']}/{ticket['sys_id']}",
+                          params={"sysparm_display_value": "all", "sysparm_fields": "state,assigned_to,sys_updated_on"}).json().get("result") or {}
+            raw, shown = (r.get("state") or {}).get("value"), (r.get("state") or {}).get("display_value")
+            return {"state": shown or str(raw or ""), "done": str(raw) in c.get("done_states", ["6", "7", "8"]),
+                    "assignee": _text(r.get("assigned_to")), "updated": (r.get("sys_updated_on") or {}).get("value")}
+        if k == "azure_boards":
+            j = self._req("GET", f"https://dev.azure.com/{c['organization']}/{urllib.parse.quote(c['project'])}/_apis/wit/workitems/{ticket['key']}",
+                          params={"api-version": "7.1", "fields": "System.State,System.AssignedTo,System.ChangedDate"}).json().get("fields") or {}
+            state = str(j.get("System.State") or "")
+            return {"state": state, "done": state.lower() in [x.lower() for x in c.get("done_states", [])],
+                    "assignee": _text(j.get("System.AssignedTo")), "updated": j.get("System.ChangedDate")}
+        if k == "rest":
+            j = self._req("GET", c["base_url"] + c["get_path"].replace("{key}", urllib.parse.quote(str(ticket["key"])))).json()
+            state = _text(dotted(j, c["state_field"])) or ""
+            return {"state": state, "done": state.lower() in [x.lower() for x in c["done_states"]],
+                    "assignee": _text(dotted(j, c["assignee_field"])), "updated": None}
+        raise ItsmError("this kind of integration has no tickets to read back")
+
+    def reopen(self, ticket: dict, text: str) -> bool:
+        """The ticket was closed but the finding is still there: put it back to work, with a comment. True if it was reopened."""
+        k, c = self.i["kind"], self.cfg
+        if k == "jira":
+            self._req("POST", f"{c['base_url']}/rest/api/2/issue/{ticket['key']}/comment", json={"body": text})
+            name = (c.get("reopen_transition") or "Reopen").lower()
+            ts = self._req("GET", f"{c['base_url']}/rest/api/2/issue/{ticket['key']}/transitions").json().get("transitions") or []
+            t = next((t for t in ts if t.get("name", "").lower() == name or (t.get("to") or {}).get("name", "").lower() == name), None)
+            if t:
+                self._req("POST", f"{c['base_url']}/rest/api/2/issue/{ticket['key']}/transitions", json={"transition": {"id": t["id"]}})
+            return bool(t)
+        if k == "servicenow":
+            rf = c.get("reopen_fields")
+            if isinstance(rf, str):
+                try:
+                    rf = json.loads(rf)
+                except ValueError:
+                    rf = None
+            patch = {"work_notes": text, **(rf or ({"state": "2"} if c["table"] == "incident" else {}))}
+            self._req("PATCH", f"{c['base_url']}/api/now/table/{c['table']}/{ticket['sys_id']}", json=patch)
+            return bool(rf or c["table"] == "incident")
+        if k == "azure_boards":
+            base = f"https://dev.azure.com/{c['organization']}/{urllib.parse.quote(c['project'])}/_apis/wit/workItems/{ticket['key']}"
+            self._req("POST", f"{base}/comments", params={"api-version": "7.1-preview.4"}, json={"text": text})
+            self._req("PATCH", base.replace("/workItems/", "/workitems/"), params={"api-version": "7.1"},
+                      content=json.dumps([{"op": "add", "path": "/fields/System.State", "value": c.get("reopen_state") or "Active"}]),
+                      headers={"Content-Type": "application/json-patch+json"})
+            return True
+        if k == "rest":
+            patch = {c["comment_field"]: text, **(c.get("reopen_body") or {})}
+            self._req(c["method_update"], c["base_url"] + c["update_path"].replace("{key}", urllib.parse.quote(str(ticket["key"]))), json=patch)
+            return bool(c.get("reopen_body"))
         return False
 
 

@@ -45,9 +45,43 @@ class AuthService:
         self.by_name = {i.name: i for i in self.idps.values()}
         self.verifier = TokenVerifier(self.idps, lambda iss, v: resolve_tenant_binding(self.db, iss, v), jwks)
         self.http = http or httpx.Client(timeout=10)
+        self.post_auth: list = []          # Enterprise hooks: fn(principal) -> principal, or raises AuthError
+
+    def add_post_auth(self, fn) -> None:
+        self.post_auth.append(fn)
+
+    def revoke_person(self, tenant_id, email: str = "", subject: str = "") -> dict:
+        """Cut off everything a person holds: console sessions and personal tokens. Used when the identity
+        provider deprovisions them (SCIM). Service keys belong to no person and are left alone."""
+        email = (email or "").strip().lower()
+        now = datetime.now(timezone.utc)
+        out = {"sessions": 0, "tokens": 0}
+        if not email and not subject:
+            return out
+        with tenant_tx(self.db, tenant_id) as s:
+            for ws in s.scalars(select(WebSession).where(WebSession.revoked.is_(False))).all():
+                c = ws.claims or {}
+                if (email and (c.get("email") or "").strip().lower() == email) or (subject and c.get("sub") == subject):
+                    ws.revoked = True
+                    out["sessions"] += 1
+            q = select(ApiKey).where(ApiKey.kind == "personal", ApiKey.revoked_at.is_(None))
+            for r in s.scalars(q).all():
+                if (email and (r.owner_email or "").strip().lower() == email) or (subject and r.owner_subject == subject):
+                    r.revoked_at = now
+                    out["tokens"] += 1
+        return out
 
     # ------------------------------------------------------------------ request authentication
     def authenticate(self, request: Request) -> Principal:
+        p = self._authenticate(request)
+        try:
+            for fn in self.post_auth:
+                p = fn(p)
+        except AuthError as e:
+            raise HTTPException(e.status, str(e)) from None
+        return p
+
+    def _authenticate(self, request: Request) -> Principal:
         authz = request.headers.get("authorization", "")
         bearer = authz[7:].strip() if authz.lower().startswith("bearer ") else ""
         key = bearer if bearer.startswith("nm_") else request.headers.get("x-api-key", "")

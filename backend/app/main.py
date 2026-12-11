@@ -2838,7 +2838,7 @@ ITSM_TRANSPORT = None          # test hook: an httpx transport for the ticketing
 
 
 class IntegrationIn(BaseModel):
-    kind: str = Field(pattern="^(jira|servicenow|azure_boards|webhook)$")
+    kind: str = Field(pattern="^(jira|servicenow|azure_boards|rest|webhook)$")
     name: str | None = Field(default=None, max_length=200)
     config: dict = {}
     routing: list[dict] = Field(default=[], max_length=100)

@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **156 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **171 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -355,6 +355,26 @@ The platform exposes **156 operations**. The live, interactive OpenAPI document 
 | `DELETE` | `/api/v1/triage/memories/{mid}` | Delete Triage Memory |
 | `POST` | `/api/v1/triage/memories/{mid}/approve` | Activate a memory. mode=auto suppresses matching new findings (never proven, KEV or critical ones); suggest only |
 | `POST` | `/api/v1/triage/memories/{mid}/disable` | Disable Triage Memory |
+
+## V2 · `v2`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/scim/v2/{tenant_id}/Groups` | Wrapped |
+| `POST` | `/scim/v2/{tenant_id}/Groups` | Wrapped |
+| `DELETE` | `/scim/v2/{tenant_id}/Groups/{oid}` | Wrapped |
+| `GET` | `/scim/v2/{tenant_id}/Groups/{oid}` | Wrapped |
+| `PATCH` | `/scim/v2/{tenant_id}/Groups/{oid}` | Wrapped |
+| `PUT` | `/scim/v2/{tenant_id}/Groups/{oid}` | Wrapped |
+| `GET` | `/scim/v2/{tenant_id}/ResourceTypes` | Wrapped |
+| `GET` | `/scim/v2/{tenant_id}/Schemas` | Wrapped |
+| `GET` | `/scim/v2/{tenant_id}/ServiceProviderConfig` | Wrapped |
+| `GET` | `/scim/v2/{tenant_id}/Users` | Wrapped |
+| `POST` | `/scim/v2/{tenant_id}/Users` | Wrapped |
+| `DELETE` | `/scim/v2/{tenant_id}/Users/{oid}` | Wrapped |
+| `GET` | `/scim/v2/{tenant_id}/Users/{oid}` | Wrapped |
+| `PATCH` | `/scim/v2/{tenant_id}/Users/{oid}` | Wrapped |
+| `PUT` | `/scim/v2/{tenant_id}/Users/{oid}` | Wrapped |
 
 ## VEX · `vex`
 
