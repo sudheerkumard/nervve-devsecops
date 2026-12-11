@@ -1161,6 +1161,28 @@ def release_drift(c: Ctx = Depends(ctx("releases:read"))):
     return _rel_call(lambda R: R.drift_report(c.store))
 
 
+@app.get("/api/v1/releases/integrity")
+def release_integrity(c: Ctx = Depends(ctx("releases:read"))):
+    """One page of release integrity: sealed manifests, targets, drift, classification and break-glass (console)."""
+    def work(R):
+        latest = {}
+        for m in c.store.release_records("manifest"):
+            k = (m["repo"], m["commit"][:12])
+            if k not in latest or m.get("seq", 0) > latest[k].get("seq", 0):
+                latest[k] = m
+        mans = sorted(latest.values(), key=lambda m: m.get("created_at") or m.get("recorded_at") or "", reverse=True)[:50]
+        promos = sorted(c.store.release_records("promotion"), key=lambda p: p.get("requested_at") or "", reverse=True)
+        rollouts = [{"repo": p["repo"], "commit": p["commit"][:12], "stage": p["stage"], "rollout": p["rollout"]}
+                    for p in promos if p.get("rollout")][:30]
+        cls = {}
+        for r in c.store.release_records("classification"):
+            if r["repo"] not in cls or r.get("seq", 0) > cls[r["repo"]].get("seq", 0):
+                cls[r["repo"]] = r
+        return {"manifests": mans, "rollouts": rollouts, "drift": R.drift_report(c.store),
+                "classification": sorted(cls.values(), key=lambda r: r["repo"]), "emergency": R.emergency_report(c.store)}
+    return _rel_call(work)
+
+
 class ManifestItemIn(BaseModel):
     name: str = Field(min_length=1, max_length=300)
     sha256: str | None = Field(None, max_length=71)

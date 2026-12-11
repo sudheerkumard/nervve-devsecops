@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **181 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **182 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -233,6 +233,7 @@ The platform exposes **181 operations**. The live, interactive OpenAPI document 
 | `POST` | `/api/v1/releases/emergency/{emergency_id}/review` | Review Emergency |
 | `GET` | `/api/v1/releases/evidence` | Release Evidence |
 | `GET` | `/api/v1/releases/gate` | Stage gate, called by the pipeline right before deploying: allow only an approved promotion whose checks still |
+| `GET` | `/api/v1/releases/integrity` | One page of release integrity: sealed manifests, targets, drift, classification and break-glass (console). |
 | `GET` | `/api/v1/releases/last-good` | Rollback target: the last successful, healthy deployment of the repository to the stage, with the deployment gate's |
 | `GET` | `/api/v1/releases/manifests` | List Manifests |
 | `POST` | `/api/v1/releases/manifests` | Seal what a release consists of: application, database and infrastructure items with their digests |

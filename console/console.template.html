@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Copyright (c) 2026 Sudheer Kumar. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE. -->
-<html lang="en" data-theme="corporate">
+<html lang="en" data-theme="bright">
 <head>
 <!-- RAT Flea DevSec console. Copyright (c) 2026 Sudheer Kumar. Licensed under the GNU AGPL-3.0; see LICENSE.
      Navigation icons adapted from Feather (https://feathericons.com), MIT License, Copyright (c) 2013-2023 Cole Bemis.
@@ -34,6 +34,99 @@
 [data-theme=corporate] .tenant{background:rgba(255,255,255,.05);border-color:var(--side-line);color:var(--side-tx)}
 [data-theme=corporate] .tenant b{color:#fff}
 [data-theme=corporate] .dec.warn{color:#8a6200}
+
+/* ── bright theme: the default. Light, colourful, rounded; same variables so every page picks it up ── */
+[data-theme=bright]{
+  --bg:#f4f6ff;--bg2:#ffffff;--panel:#ffffff;--panel2:#eef1ff;--line:#e3e8f7;--line2:#cdd5f0;
+  --tx:#14183a;--tx2:#454c75;--tx3:#7c84ab;
+  --acc:#4f46e5;--acc2:#6d63ff;--acctx:#ffffff;--blue:#2563eb;--teal:#0ea5a4;--violet:#8b5cf6;
+  --crit:#e11d48;--high:#f97316;--med:#eab308;--low:#0ea5e9;--ok:#10b981;--info:#7c84ab;
+  --hdr:rgba(255,255,255,.82);--navon:rgba(255,255,255,.18);--hero-a:rgba(79,70,229,.14);--hero-b:rgba(14,165,164,.12);
+  --side:linear-gradient(180deg,#2a1b8f 0%,#3b1fa8 45%,#5b21b6 100%);--side-tx:#d9d6ff;--side-tx3:#a9a3f0;--side-hov:rgba(255,255,255,.12);--side-on:#ffffff;--side-line:rgba(255,255,255,.14);
+  --shadow:0 1px 2px rgba(40,40,120,.06),0 8px 24px rgba(60,60,160,.08);--r:14px;
+}
+[data-theme=bright] body{background:radial-gradient(1200px 500px at 85% -10%,rgba(139,92,246,.14),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(14,165,233,.13),transparent 60%),var(--bg);background-attachment:fixed}
+[data-theme=bright] aside{background:var(--side);box-shadow:4px 0 24px rgba(42,27,143,.18)}
+[data-theme=bright] .brand{border-bottom-color:var(--side-line)}
+[data-theme=bright] .brand b{letter-spacing:.06em;font-weight:800}
+[data-theme=bright] nav a{border-radius:10px;margin:2px 0;transition:background .15s,transform .15s}
+[data-theme=bright] nav a:hover{background:var(--side-hov);transform:translateX(2px)}
+[data-theme=bright] nav a.on{background:#fff;color:#2a1b8f;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.2);transform:none}
+[data-theme=bright] nav a.on svg{color:#4f46e5;opacity:1}
+[data-theme=bright] nav .grp{color:#c7c2ff;font-weight:700}
+[data-theme=bright] nav a .ct{background:rgba(255,255,255,.18);color:#fff}
+[data-theme=bright] nav a .ct.ent{background:linear-gradient(135deg,#fbbf24,#f97316);color:#3a1500}
+[data-theme=bright] header.top{background:var(--hdr);border-bottom:0;box-shadow:0 1px 0 var(--line),0 10px 30px rgba(79,70,229,.07)}
+[data-theme=bright] header.top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:linear-gradient(90deg,#4f46e5,#8b5cf6,#0ea5e9,#10b981)}
+[data-theme=bright] header.top h1{font-size:20px;font-weight:800;letter-spacing:-.01em;background:linear-gradient(90deg,#2a1b8f,#6d28d9);-webkit-background-clip:text;background-clip:text;color:transparent}
+[data-theme=bright] .card,[data-theme=bright] .plan,[data-theme=bright] .hero{border-radius:var(--r);box-shadow:var(--shadow);border-color:var(--line);transition:transform .18s,box-shadow .18s,border-color .18s}
+[data-theme=bright] .card:hover{box-shadow:0 2px 4px rgba(40,40,120,.06),0 14px 34px rgba(79,70,229,.14);border-color:var(--line2)}
+[data-theme=bright] .card h3{color:var(--tx);font-size:12.5px;letter-spacing:.07em}
+[data-theme=bright] .card h3::before{content:"";width:4px;height:14px;border-radius:3px;background:linear-gradient(180deg,#4f46e5,#0ea5e9);flex:none}
+[data-theme=bright] .tile2{background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 12%,#fff),#fff 62%);border-color:color-mix(in srgb,var(--tc) 22%,var(--line))}
+[data-theme=bright] .tile2::before{height:4px;background:linear-gradient(90deg,var(--tc),color-mix(in srgb,var(--tc) 55%,#fff))}
+[data-theme=bright] .tile2 .t-i{width:26px;height:26px;border-radius:8px;background:var(--tc);color:#fff;box-shadow:0 4px 10px color-mix(in srgb,var(--tc) 40%,transparent)}
+[data-theme=bright] .tile2 .t-v{color:color-mix(in srgb,var(--tc) 70%,#14183a)}
+[data-theme=bright] a.tl:hover .tile2,[data-theme=bright] .tile2:hover{transform:translateY(-3px);box-shadow:0 16px 34px color-mix(in srgb,var(--tc) 24%,transparent)}
+[data-theme=bright] .tile2{transition:transform .18s,box-shadow .18s}
+[data-theme=bright] .btn{border-radius:10px;background:#fff;border-color:var(--line2);font-weight:600;transition:transform .12s,box-shadow .15s,border-color .15s}
+[data-theme=bright] .btn:hover{border-color:var(--acc);box-shadow:0 6px 16px rgba(79,70,229,.16);transform:translateY(-1px)}
+[data-theme=bright] .btn.pri{background:linear-gradient(135deg,#4f46e5,#8b5cf6);border-color:transparent;box-shadow:0 8px 20px rgba(79,70,229,.32)}
+[data-theme=bright] .btn.pri:hover{background:linear-gradient(135deg,#5b52ff,#9b6dff)}
+[data-theme=bright] .dtab{background:#fff;border-radius:999px}
+[data-theme=bright] .dtab.on{background:linear-gradient(135deg,#4f46e5,#8b5cf6);border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(79,70,229,.3)}
+[data-theme=bright] table{border-collapse:separate;border-spacing:0}
+[data-theme=bright] table th{background:var(--panel2);color:var(--tx2);font-weight:700}
+[data-theme=bright] table tr{transition:background .12s}
+[data-theme=bright] table tr:hover td{background:color-mix(in srgb,var(--acc) 5%,#fff)}
+[data-theme=bright] .chip{border-radius:999px;font-weight:600}
+[data-theme=bright] .pill{background:#fff;border-color:var(--line2);box-shadow:var(--shadow)}
+[data-theme=bright] .segstrip{background:linear-gradient(90deg,rgba(251,191,36,.18),rgba(249,115,22,.10));border-color:rgba(249,115,22,.35);border-radius:12px}
+[data-theme=bright] .entbadge{background:linear-gradient(135deg,#fbbf24,#f97316);color:#3a1500}
+[data-theme=bright] #view>*{animation:br-in .38s cubic-bezier(.2,.8,.2,1) both}
+[data-theme=bright] #view>*:nth-child(2){animation-delay:.04s}[data-theme=bright] #view>*:nth-child(3){animation-delay:.08s}[data-theme=bright] #view>*:nth-child(4){animation-delay:.12s}
+@keyframes br-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){[data-theme=bright] #view>*{animation:none}[data-theme=bright] .card,[data-theme=bright] .tile2,[data-theme=bright] .btn{transition:none}}
+/* command centre in the bright theme: light panels, vivid accents */
+[data-theme=bright] .cc{--bg:#f4f6ff;--bg2:#fff;--panel:#fff;--panel2:#eef1ff;--line:#e3e8f7;--line2:#cdd5f0;--tx:#14183a;--tx2:#454c75;--tx3:#7c84ab;--acc:#4f46e5;--acc2:#6d63ff;--acctx:#fff;
+  --crit:#e11d48;--high:#f97316;--med:#eab308;--low:#0ea5e9;--ok:#10b981;--info:#7c84ab;--shadow:0 8px 24px rgba(60,60,160,.1);color:var(--tx);
+  background:radial-gradient(900px 420px at 0% 0%,rgba(14,165,233,.14),transparent 60%),radial-gradient(800px 480px at 100% 10%,rgba(139,92,246,.16),transparent 60%),#f4f6ff}
+[data-theme=bright] .cc:before{background-image:linear-gradient(rgba(79,70,229,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(79,70,229,.05) 1px,transparent 1px)}
+[data-theme=bright] .cc .card{background:#fff;backdrop-filter:none;box-shadow:var(--shadow)}
+[data-theme=bright] .cc .tile2{background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 12%,#fff),#fff 62%)}
+[data-theme=bright] .cc .tile2::before{height:4px;box-shadow:none}
+[data-theme=bright] .cc .tile2 .t-v{text-shadow:none}
+[data-theme=bright] .cc .dtab{background:#fff;color:var(--tx2)}
+[data-theme=bright] .cc .dtab.on{background:linear-gradient(135deg,#4f46e5,#8b5cf6);box-shadow:0 6px 16px rgba(79,70,229,.3)}
+[data-theme=bright] .cc .btn{background:#fff;color:var(--tx)}
+[data-theme=bright] .cc-hero{background:linear-gradient(120deg,#4f46e5,#8b5cf6 55%,#0ea5e9);border-color:transparent;box-shadow:0 16px 38px rgba(79,70,229,.3);color:#fff}
+[data-theme=bright] .cc-hero{--tx:#fff;--tx2:rgba(255,255,255,.9);--tx3:rgba(255,255,255,.75);--line:rgba(255,255,255,.28)}
+[data-theme=bright] .cc-hero{--crit:#ffe08a;--ok:#b8ffe3;--high:#ffd0a3;--acc:#fff}
+[data-theme=bright] .cc-hl h2,[data-theme=bright] .cc-k .n b{color:#fff}
+[data-theme=bright] .cc-eyebrow{color:#fff}
+[data-theme=bright] .cc-k{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);backdrop-filter:blur(6px)}
+[data-theme=bright] .cc-ring .v b{text-shadow:none;color:#fff}
+[data-theme=bright] .cc-threat .segs i{background:rgba(255,255,255,.28)}
+[data-theme=bright] .cc-meter{background:rgba(255,255,255,.3)}
+[data-theme=bright] header.top .btn,[data-theme=bright] header.top .pill{white-space:nowrap}
+[data-theme=bright] header.top .cobrand{flex-shrink:0}
+[data-theme=bright] header.top .sub{max-width:44ch}
+[data-theme=bright] input,[data-theme=bright] select,[data-theme=bright] textarea{border-radius:10px;border:1px solid var(--line2);background:#fff;color:var(--tx);padding:8px 11px;transition:border-color .15s,box-shadow .15s}
+[data-theme=bright] input:focus,[data-theme=bright] select:focus,[data-theme=bright] textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px rgba(79,70,229,.15)}
+[data-theme=bright] ::-webkit-scrollbar{width:10px;height:10px}[data-theme=bright] ::-webkit-scrollbar-thumb{background:#c9cff0;border-radius:8px}
+/* release integrity page */
+.ri-hero{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:18px 20px;border-radius:16px;margin-bottom:14px;color:#fff;background:linear-gradient(120deg,#4f46e5,#8b5cf6 55%,#0ea5e9);box-shadow:0 14px 34px rgba(79,70,229,.3)}
+.ri-hero h2{margin:0 0 4px;font-size:20px}.ri-hero p{margin:0;opacity:.92;max-width:62ch;font-size:13px}
+.ri-hero .ri-k{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.ri-hero .ri-k div{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:8px 14px;min-width:92px;backdrop-filter:blur(6px)}
+.ri-hero .ri-k b{display:block;font-size:24px;line-height:1.1}.ri-hero .ri-k span{font-size:11px;opacity:.9;letter-spacing:.04em;text-transform:uppercase}
+.ri-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.ri-row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.ri-row:last-child{border-bottom:0}
+.ri-ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;color:#fff;background:var(--tc,var(--acc))}
+.ri-hash{font-family:var(--mono);font-size:11.5px;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:2px 7px;color:var(--tx2)}
+.ri-bar{display:flex;height:8px;border-radius:6px;overflow:hidden;background:var(--panel2)}.ri-bar i{display:block}
+.ri-empty{text-align:center;padding:34px 12px;color:var(--tx3)}.ri-empty b{display:block;color:var(--tx);font-size:15px;margin-bottom:4px}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 .chip,.clk{white-space:nowrap}td.mono{white-space:nowrap}
 a.tl{display:block;color:inherit;text-decoration:none}a.tl .tile2{height:100%}a.tl:hover .tile2{border-color:var(--acc)}
@@ -405,9 +498,9 @@ svg text{fill:var(--tx3);font-size:10.5px;font-family:inherit}
 
 <script>
 const SNAPSHOT = /*__SNAPSHOT__*/null;
-const CFG = /*__CONFIG__*/null || {product: "RAT Flea DevSec", company: "RAT Flea Cyber", contact: {web: "https://github.com/sudheerkumard/nervve-devsecops", author: "Sudheer Kumar"}, confidentialityNotice: "Proprietary and confidential — RAT Flea DevSec, designed and developed by Sudheer Kumar; shown under NDA.", defaultTheme: "corporate", defaultCustomer: {customer: "Your Organisation", industry: "Technology", devs: 0, presenter: ""}, api: {baseUrl: "", demoApiKey: ""}};
+const CFG = /*__CONFIG__*/null || {product: "RAT Flea DevSec", company: "RAT Flea Cyber", contact: {web: "https://github.com/sudheerkumard/nervve-devsecops", author: "Sudheer Kumar"}, confidentialityNotice: "Proprietary and confidential — RAT Flea DevSec, designed and developed by Sudheer Kumar; shown under NDA.", defaultTheme: "bright", defaultCustomer: {customer: "Your Organisation", industry: "Technology", devs: 0, presenter: ""}, api: {baseUrl: "", demoApiKey: ""}};
 const API_KEY = CFG.api.demoApiKey, API_BASE = (CFG.api.baseUrl || "").replace(/\/$/, "");
-document.documentElement.dataset.theme = CFG.defaultTheme || "corporate";
+document.documentElement.dataset.theme = CFG.defaultTheme || "bright";
 let MODE = "snapshot", S = {}, AUTHMODE = "apikey", USER = null;   // AUTHMODE: apikey (demo) | session (enterprise SSO)
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -518,6 +611,7 @@ const ICON = {eecc: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14"
   welcome:'<path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M9 22V12h6v10"/>',
   overview:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
   releases:'<path d="M4 12h4l3-7 4 14 3-7h2"/>',
+  integrity:'<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/>',
   memory:'<path d="M9 2a5 5 0 00-5 5v1a4 4 0 000 8 5 5 0 0010 0V2z"/><path d="M15 2a5 5 0 015 5v1a4 4 0 010 8 5 5 0 01-10 0"/>',
   findings:'<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
   pipelines:'<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v3a3 3 0 003 3h6"/>',
@@ -550,7 +644,7 @@ const ICON = {eecc: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14"
 };
 const NAV = [
   ["Start", [["welcome", "Welcome"]]],
-  ["Security", [["overview", "Executive overview"], ["findings", "Findings"], ["pipelines", "Pipelines & posture"], ["releases", "Releases & approvals"], ["defence", "Supply-chain defence"], ["supply", "Artifact integrity"], ["posture", "Repository posture"], ["crypto", "Cryptography & PQC"], ["graph", "Risk graph"], ["intel", "Vulnerability intelligence"], ["licenses", "Licence governance"], ["sboms", "SBOM analysis"], ["campaigns", "Remediation campaigns"], ["vex", "VEX / CSAF intelligence"], ["scanners", "Scanner intake"], ["baseline", "Baseline gate"], ["repos", "Repositories"], ["apptest", "Live app testing"]]],
+  ["Security", [["overview", "Executive overview"], ["findings", "Findings"], ["pipelines", "Pipelines & posture"], ["releases", "Releases & approvals"], ["integrity", "Release integrity"], ["defence", "Supply-chain defence"], ["supply", "Artifact integrity"], ["posture", "Repository posture"], ["crypto", "Cryptography & PQC"], ["graph", "Risk graph"], ["intel", "Vulnerability intelligence"], ["licenses", "Licence governance"], ["sboms", "SBOM analysis"], ["campaigns", "Remediation campaigns"], ["vex", "VEX / CSAF intelligence"], ["scanners", "Scanner intake"], ["baseline", "Baseline gate"], ["repos", "Repositories"], ["apptest", "Live app testing"]]],
   ["Cloud & runtime", [["cnapp", "Cloud overview"], ["cloud", "Cloud posture"], ["kubernetes", "Kubernetes posture"], ["identities", "Identities & entitlements"], ["runtime", "Runtime protection"]]],
   ["Demo", [["live", "Live scan"]]],
   ["Governance", [["compliance", "Compliance"], ["cra", "EU CRA readiness"], ["policies", "Policy as code"], ["policyLifecycle", "Policy lifecycle"], ["exceptions", "Exception register"], ["memory", "Triage memory"], ["audit", "Audit log"], ["tokens", "Access tokens"], ["integrations", "Integrations"]]],
@@ -559,7 +653,7 @@ const NAV = [
 ];
 /* Enterprise pages a Community console shows as previews; an Enterprise build replaces them with the working pages. */
 const ENT_LOCKED = new Set(["eecc", "eeunits", "eeai", "eereports", "eechange"]);
-const TITLES = {eecc:["Command centre","Enterprise edition — one page for leadership across every business unit"],eeunits:["Business units","Enterprise edition — repositories grouped by unit, with delegated administrators and SLA goals"],eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
+const TITLES = {integrity:["Release integrity","Sealed manifests, per-target rollout, drift and unauthorised changes, classification and break-glass"],eecc:["Command centre","Enterprise edition — one page for leadership across every business unit"],eeunits:["Business units","Enterprise edition — repositories grouped by unit, with delegated administrators and SLA goals"],eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
 function renderNav(cur) {
   const ct = {findings: S.api["/api/summary"].kpis.open_findings, pipelines: S.api["/api/summary"].kpis.blocked_24h};
   $("#nav").innerHTML = NAV.map(([g, items]) => `<div class="grp">${g}</div>` + items.map(([id, l]) =>
@@ -2028,6 +2122,88 @@ VIEWS.releases = async () => {
   document.querySelectorAll("[data-ok]").forEach(b => b.onclick = () => { const n = prompt("Approval note (what you reviewed)"); if (n && n.trim().length >= 3) act(`/api/v1/releases/promotions/${b.dataset.ok}/review`, {decision: "approved", note: n.trim()}, "Approved"); });
   document.querySelectorAll("[data-no]").forEach(b => b.onclick = () => { const n = prompt("Reason for rejecting"); if (n && n.trim().length >= 3) act(`/api/v1/releases/promotions/${b.dataset.no}/review`, {decision: "rejected", note: n.trim()}, "Rejected"); });
 };
+/* ───────── release integrity: what ships, where it runs, who may bypass ───────── */
+const RI_SAMPLE = (() => {
+  const t = n => new Date(Date.now() - n * 3600e3).toISOString();
+  return {sample: true,
+    manifests: [
+      {repo: "shop-web", commit: "9f3c2a71b0de", version: "2.4.1", hash: "b7e1c04a52d9f3a8e6419c0d7b25a1f93e", created_at: t(5), created_by: "ci", items: [
+        {name: "Shop.Web.zip", role: "application", sha256: "3a91c7e0b2d4f518"}, {name: "Shop.Db.dacpac", role: "database", sha256: "c04e8d19a7f2b630"}, {name: "infra.bicep", role: "infrastructure", sha256: "e57b21d9c3a08f64"}]},
+      {repo: "payments-api", commit: "41d8e6c0aa19", version: "7.0.3", hash: "5d20a9e7c1b4f863a02de91c7b5f48a60c", created_at: t(26), created_by: "ci", items: [
+        {name: "payments-api@sha256", role: "application", sha256: "88f0a1d3c47e92b5"}, {name: "migrate.sql", role: "database", sha256: "12ab9c6e0d73f4a8"}]}],
+    rollouts: [
+      {repo: "shop-web", commit: "9f3c2a71b0de", stage: "production", rollout: {state: "partial", needs_recovery: ["prod-onprem"], targets: [
+        {name: "prod-azure", state: "deployed"}, {name: "prod-onprem", state: "failed"}]}},
+      {repo: "payments-api", commit: "41d8e6c0aa19", stage: "production", rollout: {state: "complete", needs_recovery: [], targets: [
+        {name: "prod-azure", state: "deployed"}, {name: "prod-dr", state: "deployed"}]}}],
+    drift: {counts: {in_sync: 3, drift: 1, unauthorised: 1, unknown: 0}, stale: [], items: [
+      {repo: "shop-web", environment: "prod-iis-02", stage: "production", status: "unauthorised", reason: "Running 7c1d90ee4b23, which never passed the release gate for production", observed_at: t(2), since: t(2)},
+      {repo: "shop-web", environment: "prod-iis-01", stage: "production", status: "drift", reason: "Files changed since the approved deployment (folder hash differs)", observed_at: t(3), since: t(30)},
+      {repo: "payments-api", environment: "prod-azure", stage: "production", status: "in_sync", reason: "Matches the last approved deployment", observed_at: t(1)}]},
+    classification: [
+      {repo: "payments-api", criticality: "critical", data_classification: "restricted", owner: "Payments team", threat_model: {reviewed_at: t(24 * 40), url: "https://wiki.example/payments-tm"}},
+      {repo: "shop-web", criticality: "high", data_classification: "confidential", owner: "Digital commerce", threat_model: {reviewed_at: null}}],
+    emergency: {open_reviews: 1, overdue: 0, items: [
+      {id: "sample", repo: "shop-web", stage_label: "Production", incident: "INC0012345", reason: "Payment outage; the rollback script is failing", granted_by: "oncall.lead", granted_at: t(20), status: "used", used_at: t(19), review: {due: t(-52), done_at: null}}]}};
+})();
+VIEWS.integrity = async () => {
+  let d = null;
+  if (MODE === "live") { try { d = await api("/api/v1/releases/integrity"); } catch (e) { d = null; } }
+  const none = !d || !((d.manifests || []).length || (d.drift.items || []).length || (d.classification || []).length || (d.emergency.items || []).length);
+  let useSample = none && (MODE !== "live" || sessionStorage.getItem("ri.sample") === "1");
+  if (useSample) d = RI_SAMPLE;
+  if (!d) d = {manifests: [], rollouts: [], drift: {counts: {}, items: []}, classification: [], emergency: {items: [], open_reviews: 0, overdue: 0}};
+  let tab = sessionStorage.getItem("ri.tab") || "manifest";
+  const c = d.drift.counts || {}, ago = iso => { if (!iso) return "—"; const h = (Date.now() - new Date(iso)) / 3600e3; return h < 1 ? Math.max(1, Math.round(h * 60)) + " min ago" : h < 48 ? Math.round(h) + " h ago" : Math.round(h / 24) + " days ago"; };
+  const short = h => esc(String(h || "").slice(0, 12));
+  const ROLE = {application: ["#4f46e5", "▣"], database: ["#0ea5e9", "▤"], infrastructure: ["#10b981", "◈"], configuration: ["#f59e0b", "⚙"], other: ["#8b5cf6", "◆"]};
+  const DR = {in_sync: ["ok", "In sync", "#10b981", "✓"], drift: ["warn", "Drift", "#f59e0b", "≠"], unauthorised: ["bad", "Unauthorised", "#e11d48", "!"], unknown: ["", "Unknown", "#7c84ab", "?"]};
+  const RS = {deployed: ["ok", "deployed"], failed: ["bad", "failed"], rolled_back: ["warn", "rolled back"], pending: ["", "pending"]};
+  const tabs = [["manifest", "Manifests & targets", d.manifests.length], ["drift", "Drift & unauthorised", (c.drift || 0) + (c.unauthorised || 0)],
+    ["class", "Classification (G0)", d.classification.length], ["glass", "Break-glass", d.emergency.open_reviews || 0]];
+  const panel = {
+    manifest: () => d.manifests.length ? `<div class="grid g2">${d.manifests.map(m => { const ro = (d.rollouts || []).find(r => r.repo === m.repo && m.commit.startsWith(r.commit.slice(0, 7)));
+      return `<div class="card"><h3>${esc(m.repo)} <span class="sp"></span><span class="ri-hash" title="manifest hash">${short(m.hash)}</span></h3>
+        <div class="muted small" style="margin:-4px 0 8px">version <b>${esc(m.version || "—")}</b> · commit <span class="mono">${short(m.commit)}</span> · sealed ${ago(m.created_at)} by ${esc(m.created_by || "")}</div>
+        ${(m.items || []).map(i => { const r = ROLE[i.role] || ROLE.other; return `<div class="ri-row" style="--tc:${r[0]}"><span class="ri-ic">${r[1]}</span><div><b>${esc(i.name)}</b><div class="muted small">${esc(i.role)}</div></div><span class="ri-hash">${esc(String(i.sha256).slice(0, 12))}</span></div>`; }).join("")}
+        ${ro ? `<div style="margin-top:10px"><div class="muted small" style="margin-bottom:6px">Rollout to ${ro.rollout.targets.length} target(s) · <b>${esc(ro.rollout.state.replace("_", " "))}</b></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${ro.rollout.targets.map(t => `<span class="chip ${(RS[t.state] || RS.pending)[0]}">${esc(t.name)} · ${(RS[t.state] || RS.pending)[1]}</span>`).join("")}</div>
+          ${(ro.rollout.needs_recovery || []).length ? `<div class="small" style="margin-top:8px;color:var(--crit)"><b>Recovery needed:</b> ${ro.rollout.needs_recovery.map(esc).join(", ")}. The change request stays open.</div>` : ""}</div>` : ""}</div>`; }).join("")}</div>`
+      : `<div class="card ri-empty"><b>No release manifest sealed yet</b>Seal what a release contains, so approvals are tied to exactly those files.<br><span class="mono small">myelin manifest create --repo shop --version 2.4.1 --item "dist/*.zip=application" --item "out/*.dacpac=database"</span></div>`,
+    drift: () => `<div class="card"><h3>What is running compared with what was approved</h3>${d.drift.items.length ? d.drift.items.map(o => { const s = DR[o.status] || DR.unknown;
+      return `<div class="ri-row" style="--tc:${s[2]}"><span class="ri-ic">${s[3]}</span><div><b>${esc(o.repo)}</b> <span class="muted">on</span> <b>${esc(o.environment)}</b> <span class="chip ${s[0]}">${s[1]}</span><div class="muted small">${esc(o.reason)}</div></div><span class="muted small">seen ${ago(o.observed_at)}</span></div>`; }).join("")
+      : `<div class="ri-empty"><b>Nothing reported from your targets yet</b>Run this from the host or the pipeline (on a schedule):<br><span class="mono small">myelin observe --repo shop --environment prod-iis --stage production --dir /inetpub/shop</span></div>`}</div>`,
+    class: () => `<div class="card"><h3>Application classification <span class="sp"></span>${useSample ? "" : '<button class="btn sm pri" id="riAddCls">+ Classify an application</button>'}</h3>
+      <div id="riClsForm" style="display:none;margin:0 0 12px" class="grid g4"><input id="rcRepo" placeholder="repository"><select id="rcCrit"><option>low</option><option>medium</option><option selected>high</option><option>critical</option></select>
+        <select id="rcData"><option>public</option><option>internal</option><option selected>confidential</option><option>restricted</option></select><input id="rcOwner" placeholder="accountable owner"><button class="btn pri" id="rcSave">Save</button></div>
+      ${d.classification.length ? `<table><tr><th>Application</th><th>Criticality</th><th>Data</th><th>Owner</th><th>Threat model</th></tr>${d.classification.map(r => { const tm = (r.threat_model || {}).reviewed_at;
+        const age = tm ? Math.round((Date.now() - new Date(tm)) / 864e5) : null, old = age !== null && age > 365; return `<tr><td><b>${esc(r.repo)}</b></td>
+        <td><span class="chip ${r.criticality === "critical" ? "bad" : r.criticality === "high" ? "warn" : ""}">${esc(r.criticality)}</span></td><td>${esc(r.data_classification)}</td><td>${esc(r.owner)}</td>
+        <td>${tm ? `<span class="chip ${old ? "bad" : "ok"}">${old ? "review is " + age + " days old" : "reviewed " + age + " days ago"}</span>` : `<span class="chip ${["high", "critical"].includes(r.criticality) ? "bad" : ""}">none recorded</span>`}</td></tr>`; }).join("")}</table>`
+        : `<div class="ri-empty"><b>No application is classified</b>Record its criticality, data class, owner and threat-model review; a stage can then require it before release.</div>`}</div>`,
+    glass: () => `<div class="card"><h3>Break-glass releases <span class="sp"></span><span class="chip ${d.emergency.overdue ? "bad" : d.emergency.open_reviews ? "warn" : "ok"}">${d.emergency.open_reviews || 0} review(s) open</span></h3>
+      <p class="muted small" style="margin-top:-4px">Lets one commit go to one stage without its approvals or change window for up to 4 hours. The security checks, signatures and manifest still apply. Everything is audited and reviewed afterwards by someone else.</p>
+      ${d.emergency.items.length ? d.emergency.items.map(e => `<div class="ri-row" style="--tc:#f97316"><span class="ri-ic">⚡</span><div><b>${esc(e.repo)}</b> → ${esc(e.stage_label)} · <span class="mono">${esc(e.incident)}</span> <span class="chip ${e.status === "used" ? "warn" : e.status === "active" ? "bad" : ""}">${esc(e.status)}</span>
+        <div class="muted small">${esc(e.reason)} · granted by ${esc(e.granted_by)} ${ago(e.granted_at)}</div></div>
+        <div>${e.review.done_at ? '<span class="chip ok">reviewed</span>' : e.used_at && !useSample ? `<button class="btn sm pri" data-rv="${esc(e.id)}">Review</button>` : e.used_at ? '<span class="chip warn">review due</span>' : ""}</div></div>`).join("")
+        : `<div class="ri-empty"><b>No break-glass access has been granted</b>That is the healthy state. To grant it: <span class="mono small">myelin emergency --repo shop --stage production --incident INC123 --reason "…" --hours 2</span></div>`}</div>`};
+  const draw = () => {
+    $("#view").innerHTML = `<div class="ri-hero"><div><h2>Release integrity</h2><p>Approvals follow the exact files that ship, every target is tracked, and anything running that nobody approved is shown here.</p></div>
+      <div class="ri-k"><div><b>${d.manifests.length}</b><span>Sealed releases</span></div><div><b style="${c.unauthorised ? "color:#ffd0d8" : ""}">${(c.unauthorised || 0) + (c.drift || 0)}</b><span>Drift / unauthorised</span></div>
+      <div><b>${d.classification.length}</b><span>Classified apps</span></div><div><b>${d.emergency.open_reviews || 0}</b><span>Break-glass reviews</span></div></div></div>
+      ${useSample ? '<div class="segstrip"><span class="entbadge">SAMPLE</span> <span>Example data, so you can see how the page looks. Nothing here is recorded.</span>' + (MODE === "live" ? ' <a href="#integrity" id="riHide">Hide sample</a>' : "") + "</div>" : ""}
+      ${none && !useSample ? '<div class="segstrip"><span>Nothing is recorded yet.</span> <a href="#integrity" id="riShow">Show sample data</a></div>' : ""}
+      <div class="ri-tabs">${tabs.map(([k, l, n]) => `<button class="dtab ${k === tab ? "on" : ""}" data-t="${k}">${l}${n ? ` <span class="chip" style="margin-left:4px">${n}</span>` : ""}</button>`).join("")}</div>${panel[tab]()}`;
+    document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { tab = b.dataset.t; sessionStorage.setItem("ri.tab", tab); draw(); });
+    const sh = $("#riShow"), hi = $("#riHide");
+    if (sh) sh.onclick = e => { e.preventDefault(); sessionStorage.setItem("ri.sample", "1"); VIEWS.integrity(); };
+    if (hi) hi.onclick = e => { e.preventDefault(); sessionStorage.removeItem("ri.sample"); VIEWS.integrity(); };
+    const add = $("#riAddCls"); if (add) add.onclick = () => { $("#riClsForm").style.display = "grid"; };
+    const sv = $("#rcSave"); if (sv) sv.onclick = async () => { try { await api("/api/v1/releases/classification", {method: "POST", body: JSON.stringify({repo: $("#rcRepo").value.trim(), criticality: $("#rcCrit").value, data_classification: $("#rcData").value, owner: $("#rcOwner").value.trim()})}); toast("Classified"); VIEWS.integrity(); } catch (e) { toast(e.message); } };
+    document.querySelectorAll("[data-rv]").forEach(b => b.onclick = async () => { const n = prompt("What happened, and what changes? (a sentence or more)"); if (!n) return; try { await api(`/api/v1/releases/emergency/${b.dataset.rv}/review`, {method: "POST", body: JSON.stringify({notes: n})}); toast("Review recorded"); VIEWS.integrity(); } catch (e) { toast(e.message); } });
+  };
+  draw();
+};
 VIEWS.memory = async () => {
   if (MODE !== "live") { $("#view").innerHTML = `<div class="card"><h3>Triage memory</h3><p class="muted">When your team marks the same kind of finding as a false positive more than once, RAT Flea DevSec suggests a memory: the rule, the narrowest scope that covers those decisions, and the reason. Once a policy owner approves it, matching new findings are triaged automatically (never proven, known-exploited or critical ones). Available in the live console.</p></div>`; return; }
   const r = await api("/api/v1/triage/memories");
@@ -2645,10 +2821,10 @@ function saveCustomer() {
   applyCustomer(); closeAll(); route(); toast("Demo personalised for " + CUST.customer);
 }
 function toggleTheme() {
-  const h = document.documentElement, n = h.dataset.theme === "corporate" ? "dark" : "corporate";
+  const h = document.documentElement, n = h.dataset.theme === "bright" ? "dark" : "bright";
   h.dataset.theme = n; try { localStorage.setItem("myelin.theme", n); } catch (e) {}
 }
-try { const th = localStorage.getItem("myelin.theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
+try { const th = localStorage.getItem("myelin.theme"); if (th) document.documentElement.dataset.theme = th === "corporate" ? "bright" : th; } catch (e) {}
 
 
 /* Public walkthrough. These examples are local to this page. */
