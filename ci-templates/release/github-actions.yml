@@ -83,6 +83,8 @@ jobs:
       - run: echo "build the packages here (dotnet pack, msbuild /t:Package, zip -r dist/app.zip)"
       - name: Register and sign what was built
         run: myelin artifact register --repo "$APP" --file "dist/*.zip" --file "out/*.nupkg" --file "out/*.dacpac" --sign cosign --identity "github.com/${{ github.repository }}/.*"
+      - name: Seal the release manifest (application, database and infrastructure items with their digests)
+        run: myelin manifest create --repo "$APP" --version "${{ github.run_number }}" --item "dist/*.zip=application" --item "out/*.nupkg=application" --item "out/*.dacpac=database"
       - uses: actions/upload-artifact@v4
         with:
           name: packages
@@ -126,7 +128,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
-      - run: myelin promote --repo "$APP" --stage production --dast-target "$APP-qa" --wait 86400 --note "run ${{ github.run_id }}"
+      - run: myelin promote --repo "$APP" --stage production --dast-target "$APP-qa" --target prod-azure --target prod-onprem --window-start "${{ vars.CHANGE_WINDOW_START }}" --window-end "${{ vars.CHANGE_WINDOW_END }}" --wait 86400 --note "run ${{ github.run_id }}"
 
   deploy-production:
     needs: production-gate
@@ -137,6 +139,8 @@ jobs:
         with: { name: packages }
       - name: Check the packages are what the pipeline built (exit 1 blocks the deployment)
         run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}" && myelin artifact verify --repo "$APP" --file "dist/*.zip" --file "out/*.nupkg" --file "out/*.dacpac" --require-signed
+      - name: Check what is about to be deployed is exactly the approved manifest
+        run: myelin manifest verify --repo "$APP" --item "dist/*.zip" --item "out/*.nupkg" --item "out/*.dacpac"
       - run: echo "deploy ${{ needs.image.outputs.digest }} to production"
       # post-deploy verification: probe the health endpoint for two minutes; a failing probe makes the outcome
       # "failure" and the step exit 3, which starts the rollback job below

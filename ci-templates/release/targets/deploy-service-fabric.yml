@@ -1,0 +1,56 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec — reusable deployment job: Azure Service Fabric application upgrade (monitored, automatic rollback).
+# Call it from your release workflow once per target (so every target is tracked and the change request stays open until
+# all of them succeed):  uses: ./.github/workflows/deploy-service-fabric.yml  with: { app: ..., stage: production, environment: prod-azure }
+# Every step that decides is the same on all platforms: the release gate (approved, in its window, same manifest), the
+# files you are about to deploy are checked against the sealed manifest, the outcome is reported per target, a failed
+# health check rolls back to the last good version, and the target is re-observed afterwards so later drift is caught.
+# Pin every `uses:` to a commit SHA in your organisation. Secrets: MYELIN_API_KEY (an "integration" key); cluster thumbprint or Entra access to the cluster
+name: deploy-service-fabric
+on:
+  workflow_call:
+    inputs:
+      app:         { type: string, required: true }
+      stage:       { type: string, required: true }
+      environment: { type: string, required: true, description: "target name reported to the release record, e.g. prod-azure" }
+      package:     { type: string, default: "dist", description: "folder holding the files built and sealed in the manifest" }
+      cluster:     { type: string, required: true, description: "cluster endpoint, e.g. mycluster.japaneast.cloudapp.azure.com:19000" }
+      application: { type: string, required: true, description: "application type name, e.g. fabric:/Shop" }
+      health-url:  { type: string, required: true }
+    secrets:
+      MYELIN_API_KEY: { required: true }
+
+permissions:
+  contents: read
+  id-token: write                      # Entra ID workload identity (OIDC); no stored cloud keys
+env:
+  MYELIN_SERVER: ${{ vars.MYELIN_SERVER }}
+  MYELIN_API_KEY: ${{ secrets.MYELIN_API_KEY }}
+jobs:
+  deploy:
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}      # a runner group limited to this application for production
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: "${{ inputs.package }}" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - name: Gate - approved, inside its change window, and exactly the sealed manifest
+        run: myelin manifest verify --repo "${{ inputs.app }}" --only-listed --item "${{ inputs.package }}/*"
+      - name: Monitored upgrade (Service Fabric rolls back by itself if the health policy is breached)
+        shell: pwsh
+        run: |
+          Connect-ServiceFabricCluster -ConnectionEndpoint "${{ inputs.cluster }}" -AzureActiveDirectory
+          Copy-ServiceFabricApplicationPackage -ApplicationPackagePath "${{ inputs.package }}/app" -CompressPackage -ApplicationPackagePathInImageStore "${{ inputs.app }}"
+          Register-ServiceFabricApplicationType -ApplicationPathInImageStore "${{ inputs.app }}"
+          Start-ServiceFabricApplicationUpgrade -ApplicationName "${{ inputs.application }}" -ApplicationTypeVersion "${{ github.sha }}" \
+            -Monitored -FailureAction Rollback -HealthCheckStableDurationSec 120 -UpgradeDomainTimeoutSec 600
+          do { Start-Sleep 15; $u = Get-ServiceFabricApplicationUpgrade -ApplicationName "${{ inputs.application }}" } while ($u.UpgradeState -like "RollingForward*")
+          if ($u.UpgradeState -ne "RollingForwardCompleted") { Write-Error "upgrade ended as $($u.UpgradeState)"; exit 3 }
+      - name: Report the outcome and probe
+        run: myelin deployed --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --probe "${{ inputs.health-url }}" --watch-seconds 120 --interval 10 --max-failures 2
+      - name: Report a rollback when the upgrade rolled itself back
+        if: failure()
+        run: myelin deployed --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --outcome rolled_back --rolled-back-to "$(myelin last-good --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --format commit)"

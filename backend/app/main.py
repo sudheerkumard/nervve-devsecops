@@ -960,6 +960,9 @@ class PromotionIn(BaseModel):
     note: str = Field("", max_length=1000)
     hotfix: bool = False                                   # expedited route: all checks, the stage's hotfix approvals
     hotfix_reason: str | None = Field(None, max_length=500)
+    window_start: datetime | None = None                    # the approved change window (UTC); approvals are bound to it
+    window_end: datetime | None = None
+    targets: list[str] | None = Field(None, max_length=50)  # where it will be deployed, for example prod-azure, prod-iis
 
 
 @app.post("/api/v1/releases/promotions")
@@ -1004,10 +1007,12 @@ def review_promotion(pid: str, body: PromotionReviewIn, c: Ctx = Depends(ctx("re
 @app.get("/api/v1/releases/gate")
 def release_gate(repo: str = Query(min_length=1, max_length=300), commit: str = Query(min_length=7, max_length=64),
                  stage: str = Query(min_length=1, max_length=40), record: bool = True,
+                 manifest_hash: str = Query("", max_length=64),
                  c: Ctx = Depends(ctx("releases:request"))):
     """Stage gate, called by the pipeline right before deploying: allow only an approved promotion whose checks still
     pass. Allowed deployments are recorded (the next stage depends on it). Anything else blocks."""
-    return _rel_call(lambda R: R.gate(c.store, repo, commit, stage, c.p.actor, security_gate=_security_gate(c), record=record))
+    return _rel_call(lambda R: R.gate(c.store, repo, commit, stage, c.p.actor, security_gate=_security_gate(c), record=record,
+                                      manifest_hash_seen=manifest_hash))
 
 
 class DeploymentIn(BaseModel):
@@ -1023,6 +1028,7 @@ class DeploymentIn(BaseModel):
     artifact: str | None = Field(None, max_length=300)              # version, image digest or package that was deployed
     health: dict | None = None                                      # post-deploy verification: {status, checks: [{name, status, detail}]}
     rolled_back_to: str | None = Field(None, max_length=64)         # commit restored, when outcome is rolled_back
+    tree_hash: str | None = Field(None, max_length=64)              # hash of the deployed files (`myelin deployed --dir`), to detect later manual changes
 
 
 @app.post("/api/v1/releases/deployments", status_code=201)
@@ -1073,6 +1079,130 @@ def list_artifacts(repo: str = Query(min_length=1, max_length=300), commit: str 
 def verify_artifact(body: ArtifactVerifyIn, c: Ctx = Depends(ctx("releases:read"))):
     """Is this file exactly what the pipeline built for the commit? Call before deploying it (`myelin artifact verify`)."""
     return _rel_call(lambda R: R.verify_artifact(c.store, body.repo, body.commit, body.name, body.sha256))
+
+
+class ClassificationIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    criticality: str = Field(pattern="^(low|medium|high|critical)$")
+    data_classification: str = Field(pattern="^(public|internal|confidential|restricted)$")
+    owner: str = Field(min_length=1, max_length=200)
+    threat_model: dict = Field(default_factory=dict)         # {url, reviewed_at, reviewed_by}
+    notes: str = Field("", max_length=1000)
+
+
+@app.post("/api/v1/releases/classification", status_code=201)
+def record_classification(body: ClassificationIn, c: Ctx = Depends(ctx("releases:request"))):
+    """G0: criticality, data classification, accountable owner and threat-model review of an application (`myelin classify`)."""
+    return _rel_call(lambda R: R.record_classification(c.store, body.model_dump(), c.p.actor))
+
+
+@app.get("/api/v1/releases/classification")
+def list_classification(repo: str | None = None, c: Ctx = Depends(ctx("releases:read"))):
+    def work(R):
+        latest = {}
+        for r in c.store.release_records("classification"):
+            if r["repo"] not in latest or r.get("seq", 0) > latest[r["repo"]].get("seq", 0):
+                latest[r["repo"]] = r
+        items = sorted(latest.values(), key=lambda r: r["repo"])
+        return {"items": [r for r in items if not repo or r["repo"] == repo]}
+    return _rel_call(work)
+
+
+class EmergencyIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    commit: str = Field(min_length=7, max_length=64)
+    stage: str = Field(min_length=1, max_length=60)
+    reason: str = Field(min_length=1, max_length=500)
+    incident: str = Field(min_length=1, max_length=200)
+    hours: float = Field(2, gt=0, le=4)
+
+
+class EmergencyReviewIn(BaseModel):
+    notes: str = Field(min_length=1, max_length=2000)
+
+
+@app.post("/api/v1/releases/emergency", status_code=201)
+def grant_emergency(body: EmergencyIn, c: Ctx = Depends(ctx("releases:approve"))):
+    """Break-glass: let one commit go to one stage without its approvals or change window for up to four hours. The security
+    checks still apply; the use is audited and alerted and needs a review by someone else."""
+    return _rel_call(lambda R: R.record_emergency(c.store, body.model_dump(), c.p.actor))
+
+
+@app.get("/api/v1/releases/emergency")
+def list_emergency(c: Ctx = Depends(ctx("releases:read"))):
+    return _rel_call(lambda R: R.emergency_report(c.store))
+
+
+@app.post("/api/v1/releases/emergency/{emergency_id}/review")
+def review_emergency(emergency_id: str, body: EmergencyReviewIn, c: Ctx = Depends(ctx("releases:approve"))):
+    return _rel_call(lambda R: R.review_emergency(c.store, emergency_id, body.notes, c.p.actor))
+
+
+class ObservedIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    environment: str = Field(min_length=1, max_length=100)
+    stage: str = Field("", max_length=40)
+    commit: str = Field("", max_length=64)
+    tree_hash: str = Field("", max_length=64)
+    items: list[dict] = Field(default_factory=list, max_length=500)
+    observed_at: datetime | None = None
+    source: str = Field("", max_length=200)
+
+
+@app.post("/api/v1/releases/observed")
+def record_observed(body: ObservedIn, c: Ctx = Depends(ctx("scans:write"))):
+    """What is actually running on a target (`myelin observe`). It is compared with the last approved deployment: a different
+    commit that never passed the gate is an unauthorised change; changed files are drift."""
+    return _rel_call(lambda R: R.record_observed(c.store, body.model_dump(mode="json"), c.p.actor))
+
+
+@app.get("/api/v1/releases/drift")
+def release_drift(c: Ctx = Depends(ctx("releases:read"))):
+    return _rel_call(lambda R: R.drift_report(c.store))
+
+
+class ManifestItemIn(BaseModel):
+    name: str = Field(min_length=1, max_length=300)
+    sha256: str | None = Field(None, max_length=71)
+    digest: str | None = Field(None, max_length=71)           # a container image digest, sha256:...
+    role: str | None = Field(None, max_length=20)
+    target: str | None = Field(None, max_length=100)
+    signed: bool = False
+
+
+class ManifestIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    commit: str = Field(min_length=7, max_length=64)
+    version: str = Field("", max_length=100)
+    items: list[ManifestItemIn] = Field(default_factory=list, max_length=500)
+    include_registered: bool = True                           # also take every artifact registered for the commit
+    source: str = Field("", max_length=200)
+
+
+class ManifestVerifyIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    commit: str = Field(min_length=7, max_length=64)
+    items: list[ManifestItemIn] = Field(default_factory=list, max_length=500)
+    hash: str = Field("", max_length=64)
+
+
+@app.post("/api/v1/releases/manifests", status_code=201)
+def create_manifest(body: ManifestIn, c: Ctx = Depends(ctx("scans:write"))):
+    """Seal what a release consists of: application, database and infrastructure items with their digests
+    (`myelin manifest create`). Approvals are bound to the manifest hash, so a changed build needs approving again."""
+    return _rel_call(lambda R: R.create_manifest(c.store, body.model_dump(mode="json", exclude_none=True), c.p.actor))
+
+
+@app.get("/api/v1/releases/manifests")
+def list_manifests(repo: str = Query(min_length=1, max_length=300), commit: str = Query(min_length=7, max_length=64),
+                   c: Ctx = Depends(ctx("releases:read"))):
+    return _rel_call(lambda R: {"current": R.current_manifest(c.store, repo, commit), "history": R.manifests(c.store, repo, commit)})
+
+
+@app.post("/api/v1/releases/manifests/verify")
+def verify_manifest(body: ManifestVerifyIn, c: Ctx = Depends(ctx("releases:read"))):
+    """Is what is about to be deployed exactly what was sealed, approved and tested? (`myelin manifest verify`)"""
+    return _rel_call(lambda R: R.verify_manifest(c.store, body.repo, body.commit, [i.model_dump(exclude_none=True) for i in body.items], body.hash))
 
 
 @app.get("/api/v1/releases/deployments")

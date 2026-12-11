@@ -104,6 +104,44 @@ A stage can require this: set `artifacts.required` (and `artifacts.require_signa
 the promotion waits until every file registered for the commit is signed. API: `POST /api/v1/releases/artifacts`,
 `GET /api/v1/releases/artifacts?repo=&commit=`, `POST /api/v1/releases/artifacts/verify`.
 
+## Release manifest: approvals are bound to what ships
+
+A release is more than one file: an application package, a database migration, infrastructure code. After the build, seal them together:
+
+```
+myelin manifest create --repo shop --version 2.4.1 --item "dist/*.zip=application" --item "out/*.dacpac=database" --item "infra/*.bicep=infrastructure" --image shop-web@sha256:<digest>
+```
+
+The manifest lists every item with its role and SHA-256 and has one **hash**. Items the pipeline registered with `myelin artifact register` must match their registration, so a file changed after the build cannot be sealed. A different set for the same commit replaces the manifest (the earlier one stays as history).
+
+- **Approvals are bound** to the manifest hash, the change window and the targets. If any of them changes after someone approved, that approval no longer counts and the promotion goes back to awaiting approval. A reviewer cannot approve a release that changed since the page was evaluated.
+- **Change window.** Set `window.required` on a stage and give `--window-start` and `--window-end` (UTC, at most `window.max_hours`) when promoting. The window must still be open to approve, and the gate refuses to deploy outside it. A hotfix is not held to the window.
+- **Targets.** `--target prod-azure --target prod-onprem` records where the release goes; the change request names them.
+- **At deploy time**, run `myelin manifest verify` with the files you are about to deploy: it blocks a changed file, a file that is not part of the release and a missing file, and prints the hash. Pass it to `myelin promote --manifest-hash` or the gate, which blocks if the manifest was replaced after approval.
+- **Change requests** list the manifest items and hash. If the release changes while a change request is open, a new change request is raised and a decision on the old one is refused. A signed CAB callback is accepted once, and a repeated decision changes nothing.
+
+Make it mandatory with `"manifest": {"required": true}` on the stage.
+
+## Application classification (G0)
+
+Before a release is judged, say what the application is worth: `myelin classify --repo shop --criticality critical --data restricted --owner "Payments team" --threat-model-url https://wiki/shop-tm --threat-model-reviewed 2026-11-20 --threat-model-reviewer a.khan`. One current record is kept per repository (earlier ones are history). Set `"classification": {"required": true, "threat_model_for": ["high", "critical"], "max_age_days": 365}` on a stage and the gate fails when the application is not classified, has no accountable owner, or (for the criticalities listed) has no threat-model review newer than the limit.
+
+## Several targets, one change request
+
+When a release goes to more than one target (`--target prod-azure --target prod-onprem`), each `myelin deployed --environment <target>` is tracked. The rollout is **complete** only when every declared target succeeded; one failed or rolled-back target makes it **partial** or **failed**, names the target that needs recovery, and keeps the change request open. Per-platform deployment jobs that report this way are in `ci-templates/release/targets/` (App Service slot swap, IIS node by node with drain, Service Fabric monitored upgrade, database migration with a backup point).
+
+## Drift and unauthorised changes
+
+`myelin observe --repo shop --environment prod-iis --stage production --dir /inetpub/shop` reports what is actually running (commit, listed items, or a hash of the folder). It is compared with the last successful deployment to that target: **in sync**; **drift** (a deployment that was not reported, or files changed by hand since); **unauthorised** (something is running that never passed the gate); **unknown** (nothing recorded). `GET /api/v1/releases/drift` lists them. Run it on a schedule from the host or the pipeline; `--fail-on-drift` makes the job fail. Enterprise sends an alert when a problem is first seen.
+
+## Break-glass (emergency) release
+
+`myelin emergency --repo shop --commit <sha> --stage production --incident INC0012345 --reason "payment outage; rollback is not possible" --hours 2` lets one commit go to one stage **without its approvals, change window or classification** for at most four hours. It does not waive the security scan, policy decision, signatures or manifest. The grant, its use and its expiry are audited; Enterprise alerts when it is granted and used; and it needs a review within three days by someone other than the person who granted it (`POST /api/v1/releases/emergency/{id}/review`). Open and overdue reviews are in `GET /api/v1/releases/emergency`. Granting needs the release-approver permission.
+
+## GitHub settings that decide whether the gate can be bypassed
+
+`myelin github-posture --repo org/shop` (with `GITHUB_TOKEN` able to read repository administration, or `--settings saved.json`) checks the default-branch ruleset (approvals, last-push approval, required security check, bypass actors), production environment reviewers and branch policy, the default workflow token, whether workflows may approve pull requests, allowed actions, runner groups open to all or public repositories, push protection and fork approval. Anything the token cannot read is skipped, not reported. `--fail-on high` (default) fails the job.
+
 ## Approval by the change advisory board (CAB)
 
 A stage's approvals have a mode: `people` (default: named roles approve in RAT Flea DevSec), `change` (the change

@@ -1,0 +1,65 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec — reusable deployment job: IIS web farm, one node at a time with drain and health check.
+# Call it from your release workflow once per target (so every target is tracked and the change request stays open until
+# all of them succeed):  uses: ./.github/workflows/deploy-iis-drain.yml  with: { app: ..., stage: production, environment: prod-azure }
+# Every step that decides is the same on all platforms: the release gate (approved, in its window, same manifest), the
+# files you are about to deploy are checked against the sealed manifest, the outcome is reported per target, a failed
+# health check rolls back to the last good version, and the target is re-observed afterwards so later drift is caught.
+# Pin every `uses:` to a commit SHA in your organisation. Secrets: MYELIN_API_KEY (an "integration" key); a self-hosted runner in a runner group dedicated to this application, with WinRM or SSH access to the nodes
+name: deploy-iis-drain
+on:
+  workflow_call:
+    inputs:
+      app:         { type: string, required: true }
+      stage:       { type: string, required: true }
+      environment: { type: string, required: true, description: "target name reported to the release record, e.g. prod-azure" }
+      package:     { type: string, default: "dist", description: "folder holding the files built and sealed in the manifest" }
+      nodes:       { type: string, required: true, description: "comma-separated node names behind the load balancer" }
+      site:        { type: string, default: "Default Web Site" }
+      health-path: { type: string, default: "/health" }
+    secrets:
+      MYELIN_API_KEY: { required: true }
+
+permissions:
+  contents: read
+  id-token: write                      # Entra ID workload identity (OIDC); no stored cloud keys
+env:
+  MYELIN_SERVER: ${{ vars.MYELIN_SERVER }}
+  MYELIN_API_KEY: ${{ secrets.MYELIN_API_KEY }}
+jobs:
+  deploy:
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}      # a runner group limited to this application for production
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: "${{ inputs.package }}" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - name: Gate - approved, inside its change window, and exactly the sealed manifest
+        run: myelin manifest verify --repo "${{ inputs.app }}" --only-listed --item "${{ inputs.package }}/*"
+      - name: "Roll through the nodes (drain, deploy, check, return to the pool)"
+        shell: pwsh
+        run: |
+          $nodes = "${{ inputs.nodes }}".Split(",") | ForEach-Object { $_.Trim() }
+          $done = @()
+          foreach ($n in $nodes) {
+            Write-Host "Draining $n"
+            # replace with your load balancer call (F5, Application Gateway, ARR): take $n out of rotation and wait for connections to end
+            Invoke-Command -ComputerName $n -ScriptBlock { Import-Module WebAdministration; Stop-WebSite -Name $using:site -ErrorAction SilentlyContinue }
+            Copy-Item -Path "${{ inputs.package }}/*" -Destination "\\$n\deploy$\${{ inputs.app }}" -Recurse -Force
+            Invoke-Command -ComputerName $n -ScriptBlock { Import-Module WebAdministration; Start-WebSite -Name $using:site }
+            $ok = $false
+            1..12 | ForEach-Object { try { if ((Invoke-WebRequest "http://$n${{ inputs.health-path }}" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) { $ok = $true; return } } catch {}; Start-Sleep 5 }
+            if (-not $ok) { Write-Error "node $n failed its health check: stopping the roll"; myelin deployed --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --outcome failure; exit 3 }
+            $done += $n    # put $n back into rotation here
+          }
+      - name: Report the outcome and what is now on disk (so later manual edits are seen as drift)
+        run: myelin deployed --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --dir "${{ inputs.package }}"
+      - name: Roll back if reporting found the release unhealthy
+        if: failure()
+        run: |
+          echo "redeploy $(myelin last-good --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --format artifact) to the nodes already updated, then:"
+          myelin deployed --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --outcome rolled_back \
+            --rolled-back-to "$(myelin last-good --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --format commit)"

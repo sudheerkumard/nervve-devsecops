@@ -43,6 +43,8 @@ DEFAULT_STAGES = [
      "dast": {"required": False, "max_open": {"critical": 0, "high": 0}, "max_age_days": 7},
      "pentest": {"required": False, "same_commit": False, "max_age_days": 365, "max_open": {"critical": 0, "high": 0}},
      "artifacts": {"required": False, "require_signature": False},
+     "classification": {"required": False, "threat_model_for": ["high", "critical"], "max_age_days": 365},
+     "manifest": {"required": False}, "window": {"required": False, "max_hours": 24},
      "approvals": {"count": 1, "roles": list(APPROVER_ROLES), "mfa": False, "valid_days": 7, "mode": "people"},
      "hotfix": {"enabled": False, "approvals": {"count": 1, "roles": list(APPROVER_ROLES), "mfa": False, "valid_days": 1, "mode": "people"}}},
     {"name": "production", "label": "Production", "after": ["qa"],
@@ -52,6 +54,8 @@ DEFAULT_STAGES = [
      "dast": {"required": True, "max_open": {"critical": 0, "high": 0}, "max_age_days": 7},
      "pentest": {"required": True, "same_commit": False, "max_age_days": 365, "max_open": {"critical": 0, "high": 0}},
      "artifacts": {"required": False, "require_signature": False},
+     "classification": {"required": False, "threat_model_for": ["high", "critical"], "max_age_days": 365},
+     "manifest": {"required": False}, "window": {"required": False, "max_hours": 24},
      "approvals": {"count": 2, "roles": ["security_lead", "policy_approver", "tenant_admin"], "mfa": True, "valid_days": 3,
                    "mode": "people"},
      "hotfix": {"enabled": False, "approvals": {"count": 1, "roles": ["security_lead", "policy_approver", "tenant_admin"],
@@ -62,6 +66,8 @@ OUTCOMES = ("success", "failure", "rolled_back")
 # Hooks run after a promotion is saved (the Enterprise change-control integration registers here): fn(store, p, actor).
 # A hook never changes the outcome of a request; its errors are logged and kept on the promotion.
 AFTER_SAVE = []
+AFTER_EMERGENCY = []             # fn(store, emergency, actor) when break-glass access is granted or used
+AFTER_OBSERVED = []              # fn(store, observed, actor) when a target is found to differ from what was approved and deployed
 AFTER_DEPLOYMENT = []            # hooks of the form fn(store, deployment, actor); same rules as AFTER_SAVE
 HEALTH = ("healthy", "unhealthy", "unknown")
 
@@ -113,7 +119,7 @@ def validate_stages(stages) -> list[dict]:
             raise ReleaseError(f"stage '{name}' is listed twice")
         base = copy.deepcopy(next((s for s in DEFAULT_STAGES if s["name"] == name), DEFAULT_STAGES[0]))
         s = {"name": name, "label": str(raw.get("label") or name.title())[:60], "after": list(raw.get("after") or [])}
-        for part in ("security", "quality", "dast", "pentest", "artifacts", "approvals", "hotfix"):
+        for part in ("security", "quality", "dast", "pentest", "artifacts", "classification", "manifest", "window", "approvals", "hotfix"):
             merged = {**base[part], **(raw.get(part) or {})}
             if "max_open" in merged:
                 mo = merged["max_open"] or {}
@@ -134,6 +140,9 @@ def validate_stages(stages) -> list[dict]:
             ap.setdefault("mode", "people")
             if ap["mode"] not in APPROVAL_MODES:
                 raise ReleaseError(f"{label}.mode must be people, change (the CAB decision in your ITSM) or both")
+        mh = s["window"].get("max_hours")
+        if not isinstance(mh, (int, float)) or isinstance(mh, bool) or not 1 <= mh <= 168:
+            raise ReleaseError(f"{name}.window.max_hours must be 1–168")
         q = s["quality"]
         if q.get("min_coverage") is not None and not 0 <= float(q["min_coverage"]) <= 100:
             raise ReleaseError(f"{name}.quality.min_coverage must be 0–100")
@@ -263,6 +272,185 @@ def verify_artifact(store, repo: str, commit: str, name: str, sha256: str) -> di
             "recorded": rec}
 
 
+# --------------------------------------------------------------------------- application classification (G0, plan)
+CRITICALITY = ("low", "medium", "high", "critical")
+DATA_CLASSES = ("public", "internal", "confidential", "restricted")
+
+
+def record_classification(store, body: dict, actor: str) -> dict:
+    """G0: what an application is worth and what data it handles, who owns it, and whether its threat model was reviewed.
+    One current record per repository; earlier ones are kept as history."""
+    repo = str(body.get("repo") or "").strip()
+    if not repo:
+        raise ReleaseError("repo is required")
+    crit, data = str(body.get("criticality") or "").lower(), str(body.get("data_classification") or "").lower()
+    if crit not in CRITICALITY:
+        raise ReleaseError("criticality must be " + ", ".join(CRITICALITY))
+    if data not in DATA_CLASSES:
+        raise ReleaseError("data_classification must be " + ", ".join(DATA_CLASSES))
+    owner = str(body.get("owner") or "").strip()[:200]
+    if not owner:
+        raise ReleaseError("an accountable application owner is required")
+    tm = body.get("threat_model") or {}
+    reviewed = _dt(tm.get("reviewed_at"))
+    if tm.get("reviewed_at") and not reviewed:
+        raise ReleaseError("threat_model.reviewed_at must be an ISO date")
+    if reviewed and reviewed > now() + timedelta(days=1):
+        raise ReleaseError("threat_model.reviewed_at is in the future")
+    rec = {"id": str(uuid.uuid4()), "repo": repo, "criticality": crit, "data_classification": data, "owner": owner,
+           "threat_model": {"url": str(tm.get("url") or "")[:500] or None, "reviewed_at": _iso(reviewed) if reviewed else None,
+                            "reviewed_by": str(tm.get("reviewed_by") or "")[:200] or None},
+           "notes": str(body.get("notes") or "")[:1000], "recorded_by": actor, "recorded_at": _iso(now()), "seq": 0}
+    rec["seq"] = len([c for c in store.release_records("classification") if c["repo"] == repo]) + 1
+    return store.save_release_record("classification", rec, actor, "release.classification.recorded")
+
+
+def classification(store, repo: str) -> dict | None:
+    cs = [c for c in store.release_records("classification") if c["repo"] == repo]
+    return max(cs, key=lambda c: c.get("seq", 0)) if cs else None
+
+
+def classification_check(store, repo: str, cfg: dict):
+    c = classification(store, repo)
+    if not c:
+        return _check("classification", "Application classified (G0)", False,
+                      "not classified: record its criticality, data classification, owner and threat model (`myelin classify`)")
+    need_tm = c["criticality"] in (cfg.get("threat_model_for") or [])
+    r, age = _dt((c.get("threat_model") or {}).get("reviewed_at")), cfg.get("max_age_days") or 365
+    label = f"{c['criticality']} criticality · {c['data_classification']} data · owner {c['owner']}"
+    if need_tm and not r:
+        return _check("classification", "Application classified (G0)", False, label + " · a threat model review is required and none is recorded")
+    if need_tm and r < now() - timedelta(days=age):
+        return _check("classification", "Application classified (G0)", False, label + f" · the threat model was last reviewed {r.date()}, older than {age} days")
+    return _check("classification", "Application classified (G0)", True, label + (f" · threat model reviewed {r.date()}" if r else ""))
+
+
+# --------------------------------------------------------------------------- release manifest
+MANIFEST_ROLES = ("application", "database", "infrastructure", "configuration", "other")
+_ROLE_BY_KIND = {"dacpac": "database", "sql": "database", "iac": "infrastructure"}
+
+
+def _canonical(obj) -> str:
+    import json
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"))
+
+
+def manifest_hash(m: dict) -> str:
+    """The identity of a release: the repository, commit, version and every item with its role and SHA-256. Nothing else
+    (no times, no names of people), so the same build always has the same hash."""
+    import hashlib
+    body = {"repo": m["repo"], "commit": m["commit"], "version": m.get("version") or "",
+            "items": [{"name": i["name"], "role": i["role"], "sha256": i["sha256"]} for i in sorted(m["items"], key=lambda i: i["name"])]}
+    return hashlib.sha256(_canonical(body).encode()).hexdigest()
+
+
+def _item(raw: dict, registered: dict) -> dict:
+    name = str(raw.get("name") or "").strip()[:300]
+    sha = str(raw.get("sha256") or raw.get("digest") or "").lower().removeprefix("sha256:")
+    if not name:
+        raise ReleaseError("every manifest item needs a name")
+    if not _SHA.match(sha):
+        raise ReleaseError(f"{name}: sha256 (or an image digest) must be 64 hex characters")
+    kind = "image" if (raw.get("digest") and not raw.get("sha256")) else artifact_kind(name)
+    role = str(raw.get("role") or _ROLE_BY_KIND.get(kind) or "application").lower()
+    if role not in MANIFEST_ROLES:
+        raise ReleaseError(f"{name}: role must be one of {', '.join(MANIFEST_ROLES)}")
+    reg = registered.get(name)
+    if reg and reg["sha256"] != sha:
+        raise ReleaseError(f"{name} differs from what the pipeline registered for this commit "
+                           f"(registered {reg['sha256'][:12]}, manifest {sha[:12]}): the file changed after the build", 409)
+    return {"name": name, "kind": kind, "role": role, "sha256": sha,
+            "signed": bool(reg and reg["signature"]["verified"]) if reg else bool(raw.get("signed")),
+            "target": str(raw.get("target") or "")[:100] or None}
+
+
+def manifests(store, repo: str, commit: str) -> list[dict]:
+    return sorted((m for m in store.release_records("manifest") if m["repo"] == repo and same_commit(m["commit"], commit)),
+                  key=lambda m: m.get("seq", 0))
+
+
+def current_manifest(store, repo: str, commit: str) -> dict | None:
+    ms = manifests(store, repo, commit)
+    return ms[-1] if ms else None
+
+
+def create_manifest(store, body: dict, actor: str) -> dict:
+    """Seal what a release consists of: application, database and infrastructure artifacts with their digests. Items that
+    were registered by the pipeline must match their registration. A different set for the same commit replaces the
+    current manifest (the earlier one is kept as history) and invalidates approvals given to it."""
+    repo, commit = body["repo"], body["commit"]
+    if len(commit) < 7:
+        raise ReleaseError("give the full commit SHA (at least 7 characters)")
+    registered = {a["name"]: a for a in artifacts(store, repo, commit)}
+    raw = list(body.get("items") or [])
+    if body.get("include_registered", True):
+        have = {str(i.get("name")) for i in raw}
+        raw += [{"name": a["name"], "sha256": a["sha256"]} for a in registered.values() if a["name"] not in have]
+    if not raw:
+        raise ReleaseError("a manifest needs at least one item: register artifacts first or list them in items")
+    if len(raw) > 500:
+        raise ReleaseError("a manifest holds at most 500 items")
+    items = [_item(r, registered) for r in raw]
+    if len({i["name"] for i in items}) != len(items):
+        raise ReleaseError("an item name appears twice in the manifest")
+    m = {"id": str(uuid.uuid4()), "repo": repo, "commit": commit, "version": str(body.get("version") or "")[:100],
+         "items": sorted(items, key=lambda i: i["name"]), "created_by": actor, "created_at": _iso(now()),
+         "source": str(body.get("source") or "")[:200]}
+    m["hash"] = manifest_hash(m)
+    cur = current_manifest(store, repo, commit)
+    if cur and cur["hash"] == m["hash"]:
+        return cur
+    m["seq"] = len(manifests(store, repo, commit)) + 1
+    if cur:
+        m["supersedes"] = cur["id"]
+    return store.save_release_record("manifest", m, actor, "release.manifest.created")
+
+
+def verify_manifest(store, repo: str, commit: str, items: list[dict], expected_hash: str = "") -> dict:
+    """Run right before deploying: is exactly what is about to be deployed what was sealed, approved and tested?"""
+    m = current_manifest(store, repo, commit)
+    if not m:
+        return {"ok": False, "reason": f"no manifest was sealed for {repo}@{commit[:12]}", "manifest": None, "mismatched": [], "missing": [], "unexpected": []}
+    want = {i["name"]: i["sha256"] for i in m["items"]}
+    got = {}
+    for i in items or []:
+        got[str(i.get("name"))] = str(i.get("sha256") or i.get("digest") or "").lower().removeprefix("sha256:")
+    mismatched = [n for n in got if n in want and got[n] != want[n]]
+    unexpected = [n for n in got if n not in want]
+    missing = [n for n in want if n not in got] if items else []
+    problems = []
+    if expected_hash and expected_hash != m["hash"]:
+        problems.append("the manifest was replaced after it was approved (hash differs)")
+    if mismatched:
+        problems.append("changed since the build: " + ", ".join(mismatched[:5]))
+    if unexpected:
+        problems.append("not part of the release: " + ", ".join(unexpected[:5]))
+    if missing:
+        problems.append("missing from the deployment: " + ", ".join(missing[:5]))
+    return {"ok": not problems, "reason": "; ".join(problems) or f"matches manifest {m['hash'][:12]} ({len(want)} items)",
+            "manifest": {"id": m["id"], "hash": m["hash"], "version": m.get("version")}, "mismatched": mismatched, "missing": missing,
+            "unexpected": unexpected}
+
+
+def binding_of(store, p: dict) -> str:
+    """What an approval is bound to: the manifest, the change window and the targets. Change any and approvals no longer count."""
+    import hashlib
+    m = current_manifest(store, p["repo"], p["commit"])
+    win = p.get("window") or {}
+    return hashlib.sha256(_canonical({"manifest": m["hash"] if m else "", "start": win.get("start") or "", "end": win.get("end") or "",
+                                      "targets": sorted(p.get("targets") or [])}).encode()).hexdigest()
+
+
+def parse_window(body: dict) -> dict | None:
+    s, e = body.get("window_start"), body.get("window_end")
+    if not s and not e:
+        return None
+    a, b = _dt(s), _dt(e)
+    if not a or not b or b <= a:
+        raise ReleaseError("window_start and window_end must be ISO times, the end after the start")
+    return {"start": _iso(a), "end": _iso(b)}
+
+
 # --------------------------------------------------------------------------- checks
 def _check(cid, label, ok, detail, pending=False):
     return {"id": cid, "label": label, "status": "pending" if pending and not ok else ("pass" if ok else "fail"),
@@ -373,6 +561,19 @@ def evaluate(store, repo: str, commit: str, st: dict, *, security_gate, dast_tar
             out.append(_check("artifacts", "Build artifacts registered" + (" and signed" if ar.get("require_signature") else ""), not unsigned,
                               f"{len(recs)} registered: " + ", ".join(r["name"] for r in recs[:5])
                               + (f" · not signed or not verified: {', '.join(unsigned[:5])}" if unsigned else "")))
+    # application classification
+    if (st.get("classification") or {}).get("required"):
+        out.append(classification_check(store, repo, st["classification"]))
+    # release manifest
+    if (st.get("manifest") or {}).get("required"):
+        m = current_manifest(store, repo, commit)
+        if not m:
+            out.append(_check("manifest", "Release manifest sealed", False,
+                              "no manifest for this commit: run `myelin manifest create` after the build"))
+        else:
+            roles = sorted({i["role"] for i in m["items"]})
+            out.append(_check("manifest", "Release manifest sealed", True,
+                              f"{m.get('version') or 'unversioned'} · {len(m['items'])} items ({', '.join(roles)}) · hash {m['hash'][:12]}"))
     # penetration test
     pt = st["pentest"]
     if pt.get("required"):
@@ -404,7 +605,10 @@ def _approvals_check(p, st):
     rules = approval_rules(p, st)
     mode, valid = rules.get("mode") or "people", rules.get("valid_days") or 30
     fresh_at = now() - timedelta(days=valid)
-    got = [a for a in p.get("approvals") or [] if a["decision"] == "approved"]
+    cur = p.get("binding")
+    got_all = [a for a in p.get("approvals") or [] if a["decision"] == "approved"]
+    stale = [a for a in got_all if a.get("binding") and cur and a["binding"] != cur]
+    got = [a for a in got_all if a not in stale]
     people = [a for a in got if a.get("source") != "change" and (_dt(a["at"]) or now()) > fresh_at]
     cab = [a for a in got if a.get("source") == "change" and (_dt(a["at"]) or now()) > fresh_at]
     expired = len(got) - len(people) - len(cab)
@@ -414,12 +618,39 @@ def _approvals_check(p, st):
     waiting = [] if ok else ([f"{need - len(people)} more approver(s)"] if len(people) < need else []) + \
         (["the change request's CAB approval"] if mode != "people" and not cab else [])
     detail = (", ".join(parts) or "none yet") + (f" · {expired} expired" if expired else "") + \
+        (f" · {len(stale)} no longer count: the artifacts, change window or targets changed after they approved" if stale else "") + \
         (" · waiting for " + " and ".join(waiting) if waiting else "")
     label = {"people": f"{need} approval(s)" if need else "No approval required",
              "change": "Change request approved (CAB)", "both": f"{need} approval(s) and CAB approval"}[mode]
     if p.get("hotfix"):
         label = "Hotfix: " + label
     return _check("approvals", label, ok, detail, pending=True)
+
+
+def _window_check(p, st):
+    if not (st.get("window") or {}).get("required") or p.get("hotfix"):
+        return None
+    w = p.get("window")
+    if not w:
+        return _check("window", "Change window", False, "no change window set: give window_start and window_end when requesting the promotion")
+    end = _dt(w["end"])
+    if end <= now():
+        return _check("window", "Change window", False, f"the window ended {w['end'][:16]}: request a new one")
+    return _check("window", "Change window", True, f"{w['start'][:16]} to {w['end'][:16]} UTC")
+
+
+def in_window(p, st) -> tuple[bool, str]:
+    if not (st.get("window") or {}).get("required") or p.get("hotfix"):
+        return True, ""
+    w = p.get("window")
+    if not w:
+        return False, "no change window"
+    a, b, t = _dt(w["start"]), _dt(w["end"]), now()
+    if t < a:
+        return False, f"the change window opens {w['start'][:16]} UTC"
+    if t > b:
+        return False, f"the change window closed {w['end'][:16]} UTC"
+    return True, ""
 
 
 def _status(p, checks, st):
@@ -440,6 +671,17 @@ def request(store, body: dict, actor: str, *, security_gate) -> dict:
     p = open_ or {"id": str(uuid.uuid4()), "repo": repo, "commit": commit, "stage": st["name"], "requested_by": actor,
                   "requested_at": _iso(now()), "approvals": [], "status": "blocked"}
     p["dast_target"] = body.get("dast_target") or p.get("dast_target")
+    win = parse_window(body)
+    if win:
+        mh = float((st.get("window") or {}).get("max_hours") or 24)
+        if (_dt(win["end"]) - _dt(win["start"])).total_seconds() > mh * 3600:
+            raise ReleaseError(f"the change window for {st['label']} may be at most {mh:g} hours long")
+        p["window"] = win
+    if body.get("targets") is not None:
+        tg = body["targets"]
+        if not isinstance(tg, list) or len(tg) > 50 or any(not isinstance(x, str) or not x.strip() or len(x) > 100 for x in tg):
+            raise ReleaseError("targets is a list of up to 50 names, for example prod-azure or prod-iis")
+        p["targets"] = sorted({x.strip() for x in tg})
     p["note"] = str(body.get("note") or p.get("note") or "")[:1000]
     if body.get("hotfix"):
         if not (st.get("hotfix") or {}).get("enabled"):
@@ -454,6 +696,13 @@ def request(store, body: dict, actor: str, *, security_gate) -> dict:
 def refresh(store, p: dict, actor: str, *, security_gate, event="release.promotion.evaluated") -> dict:
     st = stage(store, p["stage"])
     checks = evaluate(store, p["repo"], p["commit"], st, security_gate=security_gate, dast_target=p.get("dast_target"))
+    p["binding"] = binding_of(store, p)
+    m = current_manifest(store, p["repo"], p["commit"])
+    p["manifest"] = {"id": m["id"], "hash": m["hash"], "version": m.get("version"),
+                     "items": [{"name": i["name"], "role": i["role"], "sha256": i["sha256"][:16]} for i in m["items"][:60]]} if m else None
+    wc = _window_check(p, st)
+    if wc:
+        checks.append(wc)
     checks.append(_approvals_check(p, st))
     p["checks"], p["evaluated_at"] = checks, _iso(now())
     p["status"] = _status(p, checks, st)
@@ -500,7 +749,12 @@ def review(store, pid: str, decision: str, note: str, principal, *, security_gat
         raise ReleaseError("you have already approved this promotion; another person must approve it", 409)
     if decision == "approved" and p["status"] == "blocked":
         raise ReleaseError("checks are failing; fix them and re-evaluate before approving", 409)
-    p.setdefault("approvals", []).append({"by": actor, "decision": decision, "note": note[:1000], "at": _iso(now())})
+    now_binding = binding_of(store, p)
+    if decision == "approved" and p.get("binding") and p["binding"] != now_binding:
+        raise ReleaseError("the release changed (artifacts, change window or targets) since this page was evaluated: "
+                           "re-evaluate and review it again before approving", 409)
+    p.setdefault("approvals", []).append({"by": actor, "decision": decision, "note": note[:1000], "at": _iso(now()),
+                                          "binding": now_binding})
     if decision == "rejected":
         p["status"] = "rejected"
         p["rejected_by"] = actor
@@ -521,15 +775,23 @@ def change_decision(store, pid: str, decision: str, approver: str, change_id: st
     if approver.lower() == str(p.get("requested_by") or "").lower():
         raise ReleaseError("the person who asked for a promotion cannot approve its change request", 403)
     actor = f"change:{change_id}"
+    if any(a.get("source") == "change" and a.get("change_id") == str(change_id)[:100] and a["decision"] == decision for a in p.get("approvals") or []):
+        return p                                   # the same decision again (a retry or a replay) changes nothing
+    ch = p.get("change") or {}
+    if decision == "approved" and ch.get("binding") and ch["binding"] != binding_of(store, p):
+        raise ReleaseError("this change request was raised for an earlier version of the release (artifacts, window or targets "
+                           "changed); a new change request is needed", 409)
     p.setdefault("approvals", []).append({"by": approver, "decision": decision, "note": str(note or "")[:1000], "at": _iso(now()),
-                                          "source": "change", "change_id": str(change_id)[:100]})
+                                          "source": "change", "change_id": str(change_id)[:100],
+                                          "binding": ch.get("binding") or p.get("binding")})
     if decision == "rejected":
         p["status"], p["rejected_by"] = "rejected", f"CAB ({approver})"
         return _saved(store, p, actor, "release.change.rejected")
     return refresh(store, p, actor, security_gate=security_gate, event="release.change.approved")
 
 
-def gate(store, repo: str, commit: str, stage_name: str, actor: str, *, security_gate, record: bool = True) -> dict:
+def gate(store, repo: str, commit: str, stage_name: str, actor: str, *, security_gate, record: bool = True,
+         manifest_hash_seen: str = "", items: list | None = None) -> dict:
     """Called by the pipeline right before deploying. Allows only an approved promotion whose checks still pass now;
     with record=True the promotion is marked as deployed. Anything else blocks (fail closed)."""
     st = stage(store, stage_name)
@@ -542,14 +804,193 @@ def gate(store, repo: str, commit: str, stage_name: str, actor: str, *, security
     if p["status"] == "promoted":
         return {"decision": "allow", "stage": st["name"], "promotion_id": p["id"], "reason": "already promoted", "checks": p["checks"]}
     p = refresh(store, p, actor, security_gate=security_gate, event="release.gate.checked")
+    if p["status"] == "approved":
+        ok, why = in_window(p, st)
+        if not ok:
+            return {"decision": "block", "stage": st["name"], "promotion_id": p["id"], "status": p["status"], "reason": why, "checks": p["checks"]}
+        if manifest_hash_seen or items:
+            v = verify_manifest(store, repo, commit, items or [], manifest_hash_seen)
+            if not v["ok"]:
+                return {"decision": "block", "stage": st["name"], "promotion_id": p["id"], "status": p["status"],
+                        "reason": "release manifest: " + v["reason"], "checks": p["checks"]}
+        elif (st.get("manifest") or {}).get("required"):
+            pass                                   # the sealed manifest was checked above; the pipeline may also pass what it will deploy
+    em = None
+    if p["status"] != "approved":
+        em = active_emergency(store, repo, commit, st["name"])
+        if em and all(c["status"] == "pass" or c["id"] in EMERGENCY_WAIVES for c in p["checks"]):
+            p["emergency"] = {"id": em["id"], "incident": em["incident"], "granted_by": em["granted_by"], "review_due": em["review"]["due"]}
+            p["status"] = "approved"
+        else:
+            em = None
     if p["status"] != "approved":
         failing = [c["label"] + ": " + c["detail"] for c in p["checks"] if c["status"] != "pass"]
         return {"decision": "block", "stage": st["name"], "promotion_id": p["id"], "status": p["status"],
                 "reason": "; ".join(failing) or p["status"], "checks": p["checks"]}
     if record:
         p["status"], p["promoted_at"], p["promoted_by"] = "promoted", _iso(now()), actor
-        p = _saved(store, p, actor, "release.promoted")
-    return {"decision": "allow", "stage": st["name"], "promotion_id": p["id"], "status": p["status"], "checks": p["checks"]}
+        p = _saved(store, p, actor, "release.promoted" if not em else "release.promoted.emergency")
+    if em and record:
+        em["status"], em["used_at"] = "used", _iso(now())
+        store.save_release_record("emergency", em, actor, "release.emergency.used")
+        for h in list(AFTER_EMERGENCY):
+            try:
+                h(store, em, actor)
+            except Exception:
+                pass
+    return {"decision": "allow", "stage": st["name"], "promotion_id": p["id"], "status": p["status"], "checks": p["checks"],
+            **({"emergency": p["emergency"]} if em else {})}
+
+
+# --------------------------------------------------------------------------- emergency (break-glass) release
+EMERGENCY_WAIVES = ("approvals", "window", "classification")     # everything about people and timing; never the security evidence
+EMERGENCY_MAX_HOURS = 4
+
+
+def record_emergency(store, body: dict, actor: str) -> dict:
+    """Break-glass: a named person lets one commit go to one stage without its approvals or change window, for a short time.
+    The security checks, signatures and manifest still apply. The use is audited, alerted, and needs a review afterwards."""
+    repo, commit, st_name = str(body.get("repo") or "").strip(), str(body.get("commit") or "").strip(), str(body.get("stage") or "").strip()
+    if not (repo and commit and st_name):
+        raise ReleaseError("repo, commit and stage are required")
+    st = stage(store, st_name)
+    reason, incident = str(body.get("reason") or "").strip(), str(body.get("incident") or "").strip()
+    if len(reason) < 15:
+        raise ReleaseError("say why this cannot wait for the normal approvals (at least a sentence)")
+    if not incident:
+        raise ReleaseError("an incident or ticket reference is required")
+    try:
+        hours = float(body.get("hours") or 2)
+    except (TypeError, ValueError):
+        raise ReleaseError("hours must be a number") from None
+    if not 0 < hours <= EMERGENCY_MAX_HOURS:
+        raise ReleaseError(f"emergency access lasts at most {EMERGENCY_MAX_HOURS} hours")
+    rec = {"id": str(uuid.uuid4()), "repo": repo, "commit": commit, "stage": st["name"], "stage_label": st["label"], "reason": reason[:500],
+           "incident": incident[:200], "granted_by": actor, "granted_at": _iso(now()), "expires_at": _iso(now() + timedelta(hours=hours)),
+           "status": "active", "used_at": None, "review": {"due": _iso(now() + timedelta(days=3)), "done_by": None, "done_at": None, "notes": None}}
+    rec = store.save_release_record("emergency", rec, actor, "release.emergency.granted")
+    for h in list(AFTER_EMERGENCY):
+        try:
+            h(store, rec, actor)
+        except Exception:                                      # an alert failing must never stop the grant
+            pass
+    return rec
+
+
+def active_emergency(store, repo: str, commit: str, stage_name: str):
+    for e in store.release_records("emergency"):
+        if e["repo"] == repo and e["stage"] == stage_name and same_commit(e["commit"], commit) and e["status"] == "active" \
+                and (_dt(e["expires_at"]) or now()) > now():
+            return e
+    return None
+
+
+def review_emergency(store, emergency_id: str, notes: str, actor: str) -> dict:
+    """The afterwards review. It must be someone other than the person who granted the access."""
+    e = next((x for x in store.release_records("emergency") if x["id"] == emergency_id), None)
+    if not e:
+        raise ReleaseError("emergency access record not found", 404)
+    if actor == e["granted_by"]:
+        raise ReleaseError("the review must be done by someone other than the person who granted the access", 409)
+    if len(str(notes or "").strip()) < 15:
+        raise ReleaseError("write what happened and what changes (at least a sentence)")
+    e["review"] = {**e["review"], "done_by": actor, "done_at": _iso(now()), "notes": str(notes).strip()[:2000]}
+    return store.save_release_record("emergency", e, actor, "release.emergency.reviewed")
+
+
+def emergency_report(store) -> dict:
+    items = sorted(store.release_records("emergency"), key=lambda e: e["granted_at"], reverse=True)
+    for e in items:
+        if e["status"] == "active" and (_dt(e["expires_at"]) or now()) <= now():
+            e["status"] = "expired" if not e.get("used_at") else "used"
+        e["overdue"] = not e["review"]["done_at"] and (_dt(e["review"]["due"]) or now()) < now() and bool(e.get("used_at"))
+    return {"items": items, "open_reviews": sum(1 for e in items if e.get("used_at") and not e["review"]["done_at"]),
+            "overdue": sum(1 for e in items if e["overdue"])}
+
+
+# --------------------------------------------------------------------------- drift and unauthorised changes
+DRIFT_STATES = ("in_sync", "drift", "unauthorised", "unknown")
+
+
+def _last_good_deployment(store, repo: str, environment: str, stage_name: str = ""):
+    ds = [d for d in store.release_records("deployment") if d["repo"] == repo and d["outcome"] == "success"
+          and (d.get("health") or {}).get("status") != "unhealthy"
+          and (not environment or d.get("environment") == environment) and (not stage_name or d["stage"] == stage_name)]
+    return max(ds, key=lambda d: d.get("finished_at") or "") if ds else None
+
+
+def _was_approved(store, repo: str, commit: str, stage_name: str = "") -> bool:
+    return any(x["repo"] == repo and same_commit(x["commit"], commit) and x["status"] == "promoted" and (not stage_name or x["stage"] == stage_name)
+               for x in store.release_records("promotion"))
+
+
+def reconcile(store, o: dict) -> dict:
+    """Compare what is actually running on a target with what was approved and deployed there. Returns status and reason:
+    in_sync; drift (a deployment that was not reported, or files changed since the deployment); unauthorised (something
+    was deployed that never went through the gate); unknown (nothing recorded for this target)."""
+    repo, env, st_name = o["repo"], o.get("environment") or "", o.get("stage") or ""
+    last = _last_good_deployment(store, repo, env, st_name)
+    commit = o.get("commit") or ""
+    if not last:
+        if commit and _was_approved(store, repo, commit, st_name):
+            return {"status": "unknown", "reason": f"{commit[:12]} was approved, but no successful deployment to {env or 'this target'} was reported"}
+        if commit or o.get("tree_hash") or o.get("items"):
+            return {"status": "unauthorised", "reason": f"something is running on {env or 'this target'} and no approved deployment is recorded for it"}
+        return {"status": "unknown", "reason": "nothing was reported as running"}
+    if commit and not same_commit(commit, last["commit"]):
+        if _was_approved(store, repo, commit, last["stage"]):
+            return {"status": "drift", "reason": f"running {commit[:12]}, last recorded deployment is {last['commit'][:12]}: a deployment was not reported"}
+        return {"status": "unauthorised", "reason": f"running {commit[:12]}, which never passed the {last['stage']} gate (last approved deployment: {last['commit'][:12]})"}
+    if o.get("items"):
+        v = verify_manifest(store, repo, last["commit"], o["items"])
+        if not v["ok"] and (v["mismatched"] or v["unexpected"]):
+            return {"status": "drift", "reason": "files differ from the approved release: " + v["reason"]}
+    if o.get("tree_hash") and last.get("tree_hash") and o["tree_hash"] != last["tree_hash"]:
+        return {"status": "drift", "reason": "the deployed files changed after the deployment was recorded (manual change)"}
+    if not (commit or o.get("items") or o.get("tree_hash")):
+        return {"status": "unknown", "reason": "nothing was reported as running"}
+    return {"status": "in_sync", "reason": f"matches the last approved deployment ({last['commit'][:12]}, {str(last['finished_at'])[:16]})"}
+
+
+def record_observed(store, body: dict, actor: str) -> dict:
+    """What is really running on a target, reported by an inventory job, a pipeline step or a script on the server."""
+    repo, env = str(body.get("repo") or "").strip(), str(body.get("environment") or "").strip()
+    if not repo or not env:
+        raise ReleaseError("repo and environment are required")
+    tree = str(body.get("tree_hash") or "").lower()
+    if tree and not _SHA.match(tree):
+        raise ReleaseError("tree_hash must be a 64-character SHA-256")
+    items = [{"name": str(i["name"])[:300], "sha256": str(i["sha256"]).lower().removeprefix("sha256:")} for i in (body.get("items") or [])[:500]
+             if isinstance(i, dict) and i.get("name") and i.get("sha256")]
+    oid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"observed:{repo}:{env}"))
+    prev = next((x for x in store.release_records("observed") if x["id"] == oid), None)
+    o = {"id": oid, "repo": repo, "environment": env, "stage": str(body.get("stage") or "")[:40], "commit": str(body.get("commit") or "")[:64],
+         "tree_hash": tree or None, "items": items, "source": str(body.get("source") or "")[:200], "observed_at": _iso(_dt(body.get("observed_at")) or now()),
+         "recorded_by": actor}
+    o.update(reconcile(store, o))
+    o["checked_at"] = _iso(now())
+    o["since"] = prev["since"] if prev and prev.get("status") == o["status"] and prev.get("since") else _iso(now())
+    new_problem = o["status"] in ("drift", "unauthorised") and not (prev and prev.get("status") == o["status"] and prev.get("reason") == o["reason"])
+    o = store.save_release_record("observed", o, actor, f"release.observed.{o['status']}")
+    if new_problem:
+        try:
+            store.audit_event("release.drift.detected", actor, f"{repo} on {env}: {o['status']}: {o['reason']}")
+        except Exception:  # noqa: BLE001
+            pass
+        for hook in AFTER_OBSERVED:
+            try:
+                hook(store, o, actor)
+            except Exception:  # noqa: BLE001 - an alert never changes the record
+                import logging
+                logging.getLogger("myelin.releases").exception("observed hook failed for %s", o.get("id"))
+    return o
+
+
+def drift_report(store, days: int = 30) -> dict:
+    rows = sorted(store.release_records("observed"), key=lambda o: (o["repo"], o["environment"]))
+    counts = {k: sum(1 for o in rows if o["status"] == k) for k in DRIFT_STATES}
+    stale = [o for o in rows if (_dt(o["observed_at"]) or now()) < now() - timedelta(days=2)]
+    return {"items": rows, "counts": counts, "stale": [f"{o['repo']}@{o['environment']}" for o in stale]}
 
 
 # --------------------------------------------------------------------------- deployments and DORA metrics
@@ -578,6 +1019,7 @@ def record_deployment(store, body: dict, actor: str) -> dict:
             "started_at": _iso(_dt(body.get("started_at")) or finished), "finished_at": _iso(finished),
             "artifact": str(body.get("artifact") or "")[:300] or None, "health": health,
             "rolled_back_to": str(body.get("rolled_back_to") or "")[:64] or None,
+            "tree_hash": str(body.get("tree_hash") or "").lower()[:64] or None,
             "run_url": str(body.get("run_url") or "")[:500] or None, "note": note[:1000],
             "source": str(body.get("source") or "pipeline")[:40], "promotion_id": promo["id"] if promo else None,
             "hotfix": bool(promo and promo.get("hotfix")), "recorded_by": actor, "recorded_at": _iso(now())}
@@ -585,6 +1027,7 @@ def record_deployment(store, body: dict, actor: str) -> dict:
     if promo:
         promo.setdefault("deployments", []).append({"id": item["id"], "outcome": item["outcome"], "at": item["finished_at"],
                                                     "environment": item["environment"]})
+        promo["rollout"] = rollout(promo)
         _saved(store, promo, actor, "release.deployment.recorded")
     for hook in AFTER_DEPLOYMENT:
         try:
@@ -593,6 +1036,33 @@ def record_deployment(store, body: dict, actor: str) -> dict:
             import logging
             logging.getLogger("myelin.releases").exception("deployment hook failed for %s", rec.get("id"))
     return rec
+
+
+def rollout(p: dict) -> dict:
+    """Where a release stands on each target it must reach, from the deployments reported so far: the latest report per
+    target decides. A change request may close only when every target is deployed and healthy."""
+    latest = {}
+    for d in sorted(p.get("deployments") or [], key=lambda d: str(d.get("at"))):
+        latest[d.get("environment") or "(unnamed)"] = d
+    declared = list(p.get("targets") or [])
+    names = declared or sorted(latest)
+    targets = {}
+    for n in names:
+        d = latest.get(n)
+        targets[n] = {"state": {"success": "deployed", "failure": "failed", "rolled_back": "rolled_back"}[d["outcome"]] if d else "pending",
+                      "at": d["at"] if d else None}
+    states = [t["state"] for t in targets.values()]
+    ok = states.count("deployed")
+    if not names:
+        state = "not_started"
+    elif ok == len(names):
+        state = "complete"
+    elif "failed" in states or "rolled_back" in states:
+        state = "partial" if ok else ("failed" if "failed" in states else "rolled_back")
+    else:
+        state = "in_progress" if ok else "not_started"
+    return {"state": state, "deployed": ok, "total": len(names), "targets": targets,
+            "needs_recovery": [n for n, t in targets.items() if t["state"] == "failed"]}
 
 
 def _health(h) -> dict:

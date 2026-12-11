@@ -51,6 +51,8 @@ def detect(doc, filename: str = "") -> str:
     name = filename.lower()
     if _defender_kind(doc):
         return "defender"
+    if _wiz_kind(doc):
+        return "wiz"
     if isinstance(doc, list):
         if doc and isinstance(doc[0], dict) and "RuleID" in doc[0]:
             return "gitleaks"
@@ -83,7 +85,7 @@ def detect(doc, filename: str = "") -> str:
                 for i in (doc.get("issues") or doc.get("hotspots") or [])[:5]):
         return "sonar"
     raise ImportError_("unrecognised format: supported are SARIF, CycloneDX, Trivy, Grype, Semgrep, Gitleaks, Checkov, Bandit, "
-                       "ZAP, Sonar, Burp Suite XML and Microsoft Defender for Cloud")
+                       "ZAP, Sonar, Burp Suite XML, Microsoft Defender for Cloud and Wiz")
 
 
 def sarif(doc: dict, repo: str) -> list[dict]:
@@ -293,6 +295,83 @@ def defender(doc, repo: str) -> list[dict]:
     return out
 
 
+WIZ_SEV = {"critical": "critical", "high": "high", "medium": "medium", "low": "low", "informational": "info", "info": "info"}
+
+
+def _wiz_nodes(doc) -> list[dict]:
+    """Issues or vulnerability findings from the Wiz API (data.issues.nodes, data.vulnerabilityFindings.nodes), a saved report
+    ({"issues": [...]}) or a bare list."""
+    if isinstance(doc, list):
+        items = doc
+    elif isinstance(doc, dict):
+        d = doc.get("data") if isinstance(doc.get("data"), dict) else doc
+        items = []
+        for k in ("issues", "vulnerabilityFindings", "findings", "nodes", "results"):
+            v = d.get(k)
+            if isinstance(v, dict):
+                v = v.get("nodes") or v.get("items") or []
+            if isinstance(v, list):
+                items = v
+                break
+    else:
+        items = []
+    return [i for i in items if isinstance(i, dict)]
+
+
+def _wiz_kind(doc) -> str:
+    for i in _wiz_nodes(doc)[:5]:
+        if "entitySnapshot" in i or (("sourceRule" in i or "control" in i) and "severity" in i and "status" in i):
+            return "issues"
+        if "vulnerableAsset" in i or ("detailedName" in i and "fixedVersion" in i) or ("hasCisaKevExploit" in i and "name" in i):
+            return "vulnerabilities"
+    return ""
+
+
+def wiz(doc, repo: str) -> list[dict]:
+    """Wiz: open issues (posture, toxic combinations, threat detections) and vulnerability findings on cloud workloads,
+    imported as cloud-posture and runtime findings so the release gate and the owners' queues see them."""
+    out = []
+    for i in _wiz_nodes(doc):
+        status = str(i.get("status") or "OPEN").upper()
+        if status in ("RESOLVED", "REJECTED"):
+            continue
+        sev = WIZ_SEV.get(str(i.get("severity") or "").lower(), "medium")
+        if "vulnerableAsset" in i or ("fixedVersion" in i and "detailedName" in i) or ("hasCisaKevExploit" in i and "name" in i):
+            a = i.get("vulnerableAsset") or i.get("asset") or {}
+            rid = str(a.get("providerId") or a.get("id") or "")
+            cve = str(i.get("name") or "")
+            kev = bool(i.get("hasCisaKevExploit"))
+            out.append({"engine": "runtime", "rule_id": cve or "WIZ-VULN", "cve": cve if cve.upper().startswith("CVE-") else None,
+                        "title": f"{cve} in {i.get('detailedName') or i.get('packageName') or a.get('name') or 'workload'}"[:300],
+                        "severity": sev, "file": rid or str(a.get("name") or "cloud"), "line": None, "category": "vulnerability",
+                        "provider": str(a.get("cloudPlatform") or a.get("type") or "").lower() or None,
+                        "account": str(a.get("subscriptionExternalId") or a.get("accountExternalId") or ""),
+                        "resource": {"id": rid, "type": str(a.get("type") or "").lower(), "name": str(a.get("name") or "")},
+                        "package": str(i.get("detailedName") or "") or None, "version": str(i.get("version") or "") or None,
+                        "fixed_version": str(i.get("fixedVersion") or "") or None, "cvss": i.get("score") or i.get("cvss"),
+                        "kev": kev, "exploit_available": bool(i.get("hasExploit")),
+                        "remediation": (f"Upgrade to {i['fixedVersion']}." if i.get("fixedVersion") else "Patch or replace the affected package."),
+                        "evidence": str(i.get("description") or "")[:300], "reachable": True, "exposure": "internal",
+                        "source_tool": "wiz", "external_id": str(i.get("id") or "") or None, "url": i.get("url")})
+            continue
+        ent = i.get("entitySnapshot") or {}
+        rule = i.get("sourceRule") or i.get("control") or {}
+        rid = str(ent.get("providerId") or ent.get("id") or "")
+        threat = str(i.get("type") or "").upper() == "THREAT_DETECTION" or str(rule.get("__typename") or "").lower().startswith("cloudeventrule")
+        out.append({"engine": "runtime" if threat else "cspm", "rule_id": "WIZ-" + str(rule.get("id") or i.get("id") or "issue")[:80],
+                    "title": str(i.get("name") or rule.get("name") or "Wiz issue")[:300], "severity": sev,
+                    "file": rid or str(ent.get("name") or "cloud"), "line": None, "category": "runtime" if threat else "configuration",
+                    "provider": str(ent.get("cloudPlatform") or "").lower() or None, "account": str(ent.get("subscriptionExternalId") or ""),
+                    "resource": {"id": rid, "type": str(ent.get("type") or "").lower(), "name": str(ent.get("name") or ""),
+                                 "region": ent.get("region")},
+                    "evidence": str(i.get("description") or rule.get("description") or "")[:300],
+                    "remediation": str(rule.get("resolutionRecommendation") or i.get("resolutionRecommendation") or "")[:600]
+                    or "Follow the remediation guidance in Wiz.",
+                    "reachable": True, "exposure": "external" if ent.get("hasPublicExposure") or ent.get("publiclyAccessible") else "internal",
+                    "source_tool": "wiz", "external_id": str(i.get("id") or "") or None, "url": i.get("url")})
+    return out
+
+
 def _sub(rid: str) -> str:
     m = re.search(r"/subscriptions/([0-9a-fA-F-]{36})", rid or "")
     return m.group(1).lower() if m else ""
@@ -303,7 +382,7 @@ def _rtype(rid: str) -> str:
     return m.group(1).lower() if m else ""
 
 
-PARSERS = {"sarif": sarif, "defender": defender, "cyclonedx": cyclonedx, "zap": zap, "trivy": normalize.trivy, "grype": normalize.grype,
+PARSERS = {"sarif": sarif, "defender": defender, "wiz": wiz, "cyclonedx": cyclonedx, "zap": zap, "trivy": normalize.trivy, "grype": normalize.grype,
            "semgrep": normalize.semgrep, "gitleaks": normalize.gitleaks, "checkov": normalize.checkov, "bandit": normalize.bandit,
            "sonar": sonar}
 XML_PARSERS = {"burp": burp}

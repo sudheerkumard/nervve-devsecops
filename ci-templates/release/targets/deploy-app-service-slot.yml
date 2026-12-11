@@ -1,0 +1,65 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec — reusable deployment job: Azure App Service with a staging slot and swap.
+# Call it from your release workflow once per target (so every target is tracked and the change request stays open until
+# all of them succeed):  uses: ./.github/workflows/deploy-app-service-slot.yml  with: { app: ..., stage: production, environment: prod-azure }
+# Every step that decides is the same on all platforms: the release gate (approved, in its window, same manifest), the
+# files you are about to deploy are checked against the sealed manifest, the outcome is reported per target, a failed
+# health check rolls back to the last good version, and the target is re-observed afterwards so later drift is caught.
+# Pin every `uses:` to a commit SHA in your organisation. Secrets: MYELIN_API_KEY (an "integration" key); Entra federated identity variables AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+name: deploy-app-service-slot
+on:
+  workflow_call:
+    inputs:
+      app:         { type: string, required: true }
+      stage:       { type: string, required: true }
+      environment: { type: string, required: true, description: "target name reported to the release record, e.g. prod-azure" }
+      package:     { type: string, default: "dist", description: "folder holding the files built and sealed in the manifest" }
+      webapp:      { type: string, required: true }
+      resource-group: { type: string, required: true }
+      health-url:  { type: string, required: true, description: "health endpoint of the staging slot" }
+    secrets:
+      MYELIN_API_KEY: { required: true }
+
+permissions:
+  contents: read
+  id-token: write                      # Entra ID workload identity (OIDC); no stored cloud keys
+env:
+  MYELIN_SERVER: ${{ vars.MYELIN_SERVER }}
+  MYELIN_API_KEY: ${{ secrets.MYELIN_API_KEY }}
+jobs:
+  deploy:
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}      # a runner group limited to this application for production
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: "${{ inputs.package }}" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - name: Gate - approved, inside its change window, and exactly the sealed manifest
+        run: myelin manifest verify --repo "${{ inputs.app }}" --only-listed --item "${{ inputs.package }}/*"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy to the staging slot (production keeps serving)
+        run: |
+          az webapp deploy --resource-group "${{ inputs.resource-group }}" --name "${{ inputs.webapp }}" --slot staging \
+            --src-path "$(ls ${{ inputs.package }}/*.zip | head -1)" --type zip
+      - name: Check the staging slot before it takes traffic
+        run: |
+          for i in $(seq 1 12); do curl -fsS --max-time 5 "${{ inputs.health-url }}" >/dev/null && ok=1 && break; sleep 5; done
+          [ "${ok:-0}" = 1 ] || { echo "the staging slot is unhealthy: not swapping"; exit 3; }
+      - name: Swap the slot into production
+        run: az webapp deployment slot swap --resource-group "${{ inputs.resource-group }}" --name "${{ inputs.webapp }}" --slot staging --target-slot production
+      - name: Report the outcome, probe production, and roll back if it fails
+        run: |
+          if ! myelin deployed --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" \
+               --dir "${{ inputs.package }}" --probe "${{ inputs.health-url }}" --watch-seconds 120 --interval 10 --max-failures 2; then
+            az webapp deployment slot swap --resource-group "${{ inputs.resource-group }}" --name "${{ inputs.webapp }}" --slot staging --target-slot production   # swap back
+            myelin deployed --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --outcome rolled_back \
+              --rolled-back-to "$(myelin last-good --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --format commit)"
+            exit 1
+          fi

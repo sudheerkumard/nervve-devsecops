@@ -12,6 +12,8 @@ az security assessment list -o json > recommendations.json
 myelin import --repo "azure:<subscription name>" alerts.json recommendations.json
 ```
 
+**Wiz** works the same way. Export open issues and vulnerability findings from the Wiz API (or a saved report) and import the JSON: issues become cloud-posture findings (toxic combinations, misconfigurations) or runtime findings (threat detections), vulnerabilities become findings with the CVE, package, fixed version and known-exploited flag. Resolved and rejected issues are skipped. The imported findings are tied to the cloud resource, so they sit in the same owner queues, SLAs and release gate as everything else.
+
 Run it on a schedule (for example every hour from a pipeline with a reader identity on the subscription) to keep the
 runtime view current. The same files can be uploaded in the console under Governance, or to `POST /api/v1/scans/import`.
 
@@ -26,6 +28,7 @@ Results from the other tools are handled the same way. They are then handled the
 
 | Format | Typical producers |
 |---|---|
+| Wiz issues and vulnerability findings (JSON) | Wiz API (`issues`, `vulnerabilityFindings`) or a saved report. |
 | SARIF 2.1.0 | any SARIF tool, e.g. CodeQL or Semgrep. `security-severity` and CWE tags are used when present. |
 | CycloneDX 1.4+ JSON | SBOMs with a `vulnerabilities` section. A plain SBOM is matched against RAT Flea DevSec's vulnerability intelligence. |
 | Trivy JSON | dependencies, OS packages, misconfigurations, secrets |

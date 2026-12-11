@@ -182,7 +182,8 @@ def cmd_promote(a):
         return 2
     p = _api(server, "POST", "/api/v1/releases/promotions",
              {"repo": a.repo, "commit": commit, "stage": a.stage, "dast_target": a.dast_target, "note": a.note or "",
-              "hotfix": bool(a.hotfix), "hotfix_reason": a.hotfix_reason})
+              "hotfix": bool(a.hotfix), "hotfix_reason": a.hotfix_reason, "window_start": a.window_start, "window_end": a.window_end,
+              "targets": a.target or None})
     _print_checks(p)
     deadline = time.time() + (a.wait or 0)
     while p["status"] == "awaiting_approval" and time.time() < deadline:
@@ -196,7 +197,8 @@ def cmd_promote(a):
         print(f"myelin promote: waiting for approval — approve it in RAT Flea DevSec (promotion {p['id']}), then re-run "
               "this step", file=sys.stderr)
         return 1
-    q = urllib.parse.urlencode({"repo": a.repo, "commit": commit, "stage": a.stage, "record": "false" if a.dry_run else "true"})
+    q = urllib.parse.urlencode({"repo": a.repo, "commit": commit, "stage": a.stage, "record": "false" if a.dry_run else "true",
+                      "manifest_hash": a.manifest_hash or ""})
     g = _api(server, "GET", f"/api/v1/releases/gate?{q}")
     if g["decision"] != "allow":
         print(f"myelin promote: BLOCK at the {a.stage} gate — {g.get('reason')}", file=sys.stderr)
@@ -263,7 +265,7 @@ def cmd_deployed(a):
     r = _api(_server(a), "POST", "/api/v1/releases/deployments",
              {"repo": a.repo, "commit": commit, "stage": a.stage, "outcome": a.outcome, "environment": a.environment,
               "run_url": run_url, "note": a.note or "", "artifact": a.artifact, "rolled_back_to": a.rolled_back_to,
-              "health": health})
+              "health": health, "tree_hash": _tree_hash(a.dir, a.exclude) if getattr(a, "dir", None) else None})
     print(f"myelin deployed: {r['outcome']} recorded for {a.repo}@{commit[:12]} in {a.stage} (id {r['id']})")
     unhealthy = (r.get("health") or {}).get("status") == "unhealthy"
     if unhealthy:
@@ -289,6 +291,73 @@ def cmd_last_good(a):
         print(f"myelin last-good: note — the deployment gate would now block {r['commit'][:12]} "
               f"({g['blocking']} blocking finding(s), {g['open_p0']} open P0); a rollback is still allowed", file=sys.stderr)
     return 0
+
+
+def _tree_hash(root, excludes=None):
+    """One SHA-256 for a directory: every file's relative path and content hash, in order. Used to notice manual changes
+    to deployed files (IIS content, scheduled-task definitions, configuration)."""
+    import fnmatch
+    root = os.path.abspath(root)
+    if not os.path.isdir(root):
+        raise SystemExit(f"myelin: --dir {root} is not a directory")
+    rows = []
+    for base, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d != ".git")
+        for f in sorted(files):
+            rel = os.path.relpath(os.path.join(base, f), root).replace(os.sep, "/")
+            if any(fnmatch.fnmatch(rel, x) or fnmatch.fnmatch(f, x) for x in (excludes or [])):
+                continue
+            rows.append(f"{rel}\0{_sha256_file(os.path.join(base, f))}\n")
+    return hashlib.sha256("".join(rows).encode()).hexdigest()
+
+
+def cmd_classify(a):
+    tm = {"url": a.threat_model_url, "reviewed_at": a.threat_model_reviewed, "reviewed_by": a.threat_model_reviewer}
+    r = _api(_server(a), "POST", "/api/v1/releases/classification",
+             {"repo": a.repo, "criticality": a.criticality, "data_classification": a.data, "owner": a.owner,
+              "threat_model": {k: v for k, v in tm.items() if v}, "notes": a.notes or ""})
+    print(f"myelin classify: {a.repo} recorded as {r['criticality']} criticality, {r['data_classification']} data, owner {r['owner']}")
+    return 0
+
+
+def cmd_github_posture(a):
+    """Check the repository's GitHub settings (rulesets, environments, token, runners) and fail on findings at or above a level."""
+    from . import github_settings as G
+    if a.settings:
+        with open(a.settings, encoding="utf-8") as f:
+            settings = json.load(f)
+    else:
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
+        if not token:
+            raise SystemExit("myelin github-posture: set GITHUB_TOKEN (a token that can read repository administration) or pass --settings FILE")
+        settings = G.collect(a.repo, token)
+    found = G.assess(settings, a.repo)
+    order = ["info", "low", "medium", "high", "critical"]
+    for f in found:
+        print(f"  [{f['severity']}] {f['rule_id']} {f['title']}" + (f" ({f['evidence']})" if f["evidence"] else ""))
+    print(f"myelin github-posture: {a.repo}: {len(found)} finding(s)")
+    if a.out:
+        with open(a.out, "w", encoding="utf-8") as fh:
+            json.dump(found, fh, indent=2)
+    bad = [f for f in found if order.index(f["severity"]) >= order.index(a.fail_on)]
+    return 1 if bad and a.fail_on != "none" else 0
+
+
+def cmd_emergency(a):
+    r = _api(_server(a), "POST", "/api/v1/releases/emergency",
+             {"repo": a.repo, "commit": _commit(a), "stage": a.stage, "reason": a.reason, "incident": a.incident, "hours": a.hours})
+    print(f"myelin emergency: {a.repo}@{r['commit'][:12]} may go to {r['stage_label']} without approvals until {r['expires_at'][:16]} UTC. "
+          f"Review due {r['review']['due'][:10]} by someone other than {r['granted_by']}.")
+    return 0
+
+
+def cmd_observe(a):
+    body = {"repo": a.repo, "environment": a.environment, "stage": a.stage or "", "commit": a.commit or "",
+            "tree_hash": _tree_hash(a.dir, a.exclude) if a.dir else "", "source": a.source or "",
+            "items": [{"name": os.path.basename(f), "sha256": _sha256_file(f)} for spec in (a.item or []) for f in _files([spec])]}
+    r = _api(_server(a), "POST", "/api/v1/releases/observed", body)
+    print(f"myelin observe: {a.repo} on {a.environment}: {r['status'].upper()} — {r['reason']}")
+    return 1 if (r["status"] in ("drift", "unauthorised") and a.fail_on_drift) else 0
 
 
 def _sha256_file(path):
@@ -383,6 +452,49 @@ def cmd_artifact(a):
     return 1 if bad else 0
 
 
+def _manifest_items(a):
+    items = []
+    for spec in a.item or []:
+        if "=" in spec:
+            name, role = spec.rsplit("=", 1)
+        else:
+            name, role = spec, None
+        for path in (_files([name]) or []):
+            items.append({"name": os.path.basename(path), "sha256": _sha256_file(path), **({"role": role} if role else {})})
+    for img in a.image or []:
+        name, _, digest = img.partition("@")
+        if not digest.startswith("sha256:"):
+            raise SystemExit(f"myelin manifest: --image takes name@sha256:<digest>, got {img}")
+        items.append({"name": name, "digest": digest, "role": "application"})
+    return items
+
+
+def cmd_manifest(a):
+    commit = _commit(a)
+    if not commit:
+        raise SystemExit("myelin manifest: no commit (set --commit or run inside CI)")
+    items = _manifest_items(a)
+    if a.action == "create":
+        r = _api(_server(a), "POST", "/api/v1/releases/manifests",
+                 {"repo": a.repo, "commit": commit, "version": a.version or "", "items": items, "include_registered": not a.only_listed,
+                  "source": os.getenv("GITHUB_RUN_ID") and f"run {os.getenv('GITHUB_RUN_ID')}" or ""})
+        roles = sorted({i["role"] for i in r["items"]})
+        print(f"myelin manifest: sealed {a.repo}@{commit[:12]} {r.get('version') or ''} — {len(r['items'])} items ({', '.join(roles)}) hash {r['hash']}")
+        if os.getenv("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+                fh.write(f"manifest_hash={r['hash']}\n")
+        return 0
+    r = _api(_server(a), "POST", "/api/v1/releases/manifests/verify", {"repo": a.repo, "commit": commit, "items": items, "hash": a.hash or ""})
+    if not r["ok"]:
+        print(f"myelin manifest: BLOCKED — {r['reason']}", file=sys.stderr)
+        return 1
+    print(f"myelin manifest: {r['reason']}")
+    if os.getenv("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+            fh.write(f"manifest_hash={r['manifest']['hash']}\n")
+    return 0
+
+
 def add_arguments(sub):
     q = sub.add_parser("quality", help="upload test results and code coverage for a commit (quality gate evidence)")
     q.add_argument("--repo", required=True); q.add_argument("--commit"); q.add_argument("--server")
@@ -411,6 +523,10 @@ def add_arguments(sub):
     p.add_argument("--hotfix", action="store_true", help="expedited route for a production incident: every check runs, "
                                                          "the stage's hotfix approvals apply")
     p.add_argument("--hotfix-reason", help="incident or emergency change reference (required with --hotfix)")
+    p.add_argument("--window-start", help="approved change window start (ISO 8601, UTC); approvals are bound to it")
+    p.add_argument("--window-end", help="approved change window end (ISO 8601, UTC)")
+    p.add_argument("--target", action="append", help="where it will be deployed, e.g. prod-azure; repeat. Approvals are bound to the targets")
+    p.add_argument("--manifest-hash", help="hash of the manifest you are about to deploy (from `myelin manifest verify`); blocks if it was replaced")
     d = sub.add_parser("deployed", help="report a deployment's outcome after post-deploy checks (DORA metrics, change closure)")
     d.add_argument("--repo", required=True); d.add_argument("--commit"); d.add_argument("--server")
     d.add_argument("--stage", required=True); d.add_argument("--environment", help="target, e.g. prod-azure or prod-onprem")
@@ -422,6 +538,8 @@ def add_arguments(sub):
     d.add_argument("--probe", action="append", metavar="URL", help="health endpoint to probe after deploy; repeat")
     d.add_argument("--expect-status", type=int, default=200); d.add_argument("--watch-seconds", type=int, default=0,
                                                                               help="keep probing for this long (G6 watch window)")
+    d.add_argument("--dir", help="directory that was deployed: its hash is recorded so later manual changes can be detected")
+    d.add_argument("--exclude", action="append", help="file pattern to leave out of --dir (logs, caches); repeat")
     d.add_argument("--interval", type=int, default=30); d.add_argument("--max-failures", type=int, default=0,
                                                                        help="failed probes tolerated per URL")
     r = sub.add_parser("artifact", help="register or verify a build artifact that is not a container image (zip, NuGet, DACPAC ...)")
@@ -437,10 +555,39 @@ def add_arguments(sub):
     r.add_argument("--issuer", help="cosign: OIDC issuer (default: GitHub Actions)")
     r.add_argument("--require-signed", action="store_true",
                    help="register: fail when the signature does not verify; verify: fail when the build was not signed")
+    m = sub.add_parser("manifest", help="seal what a release consists of (application, database, infrastructure items and digests), "
+                                         "or verify what you are about to deploy against it")
+    m.add_argument("action", choices=["create", "verify"])
+    m.add_argument("--repo", required=True); m.add_argument("--commit"); m.add_argument("--server"); m.add_argument("--version")
+    m.add_argument("--item", action="append", metavar="FILE[=ROLE]", help="a file (globs allowed) and optionally its role: application, "
+                   "database, infrastructure, configuration; repeat")
+    m.add_argument("--image", action="append", metavar="NAME@sha256:DIGEST", help="a container image by digest; repeat")
+    m.add_argument("--only-listed", action="store_true", help="create: do not add the artifacts already registered for the commit")
+    m.add_argument("--hash", help="verify: the manifest hash that was approved")
+    k = sub.add_parser("classify", help="G0: record an application's criticality, data classification, owner and threat-model review")
+    k.add_argument("--repo", required=True); k.add_argument("--server")
+    k.add_argument("--criticality", required=True, choices=["low", "medium", "high", "critical"])
+    k.add_argument("--data", required=True, choices=["public", "internal", "confidential", "restricted"], help="data classification")
+    k.add_argument("--owner", required=True, help="accountable application owner")
+    k.add_argument("--threat-model-url"); k.add_argument("--threat-model-reviewed", help="date of the review (ISO 8601)")
+    k.add_argument("--threat-model-reviewer"); k.add_argument("--notes")
+    e = sub.add_parser("emergency", help="break-glass: let one commit go to a stage without approvals for a few hours (audited, reviewed afterwards)")
+    e.add_argument("--repo", required=True); e.add_argument("--commit"); e.add_argument("--stage", required=True); e.add_argument("--server")
+    e.add_argument("--reason", required=True, help="why this cannot wait for the normal approvals"); e.add_argument("--incident", required=True)
+    e.add_argument("--hours", type=float, default=2, help="at most 4")
+    g = sub.add_parser("github-posture", help="check GitHub settings that decide whether the gate can be bypassed")
+    g.add_argument("--repo", required=True, help="owner/name"); g.add_argument("--settings", help="saved settings JSON instead of the API")
+    g.add_argument("--out"); g.add_argument("--fail-on", default="high", choices=["none", "low", "medium", "high", "critical"])
+    o = sub.add_parser("observe", help="report what is actually running on a target; it is compared with the last approved deployment")
+    o.add_argument("--repo", required=True); o.add_argument("--environment", required=True); o.add_argument("--server")
+    o.add_argument("--stage"); o.add_argument("--commit", help="commit the running build reports (version endpoint, assembly info)")
+    o.add_argument("--dir", help="deployed directory to hash"); o.add_argument("--exclude", action="append")
+    o.add_argument("--item", action="append", help="package file(s) on the server to hash by name; repeat"); o.add_argument("--source")
+    o.add_argument("--fail-on-drift", action="store_true", help="exit 1 when the target differs from what was approved")
     g = sub.add_parser("last-good", help="the version to roll back to: the last successful, healthy deployment of a stage")
     g.add_argument("--repo", required=True); g.add_argument("--stage", default="production"); g.add_argument("--server")
     g.add_argument("--environment"); g.add_argument("--commit"); g.add_argument("--exclude", help="commit to skip (default: this build's)")
     g.add_argument("--format", choices=["json", "commit", "artifact"], default="json")
 
 
-COMMANDS = {"quality": cmd_quality, "pentest": cmd_pentest, "promote": cmd_promote, "deployed": cmd_deployed, "last-good": cmd_last_good, "artifact": cmd_artifact}
+COMMANDS = {"quality": cmd_quality, "pentest": cmd_pentest, "promote": cmd_promote, "deployed": cmd_deployed, "last-good": cmd_last_good, "artifact": cmd_artifact, "manifest": cmd_manifest, "observe": cmd_observe, "classify": cmd_classify, "github-posture": cmd_github_posture, "emergency": cmd_emergency}

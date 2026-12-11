@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **171 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **181 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -222,12 +222,22 @@ The platform exposes **171 operations**. The live, interactive OpenAPI document 
 | `GET` | `/api/v1/releases/artifacts` | List Artifacts |
 | `POST` | `/api/v1/releases/artifacts` | Register a build artifact that is not a container image (zip, NuGet package, DACPAC, MSI ...) with its SHA-256 and |
 | `POST` | `/api/v1/releases/artifacts/verify` | Is this file exactly what the pipeline built for the commit? Call before deploying it (`myelin artifact verify`). |
+| `GET` | `/api/v1/releases/classification` | List Classification |
+| `POST` | `/api/v1/releases/classification` | G0: criticality, data classification, accountable owner and threat-model review of an application (`myelin classify`). |
 | `GET` | `/api/v1/releases/deployments` | List Deployments |
 | `POST` | `/api/v1/releases/deployments` | The outcome of a deployment after its post-deploy checks (`myelin deployed`): success, failure or rolled_back. |
 | `GET` | `/api/v1/releases/dora` | DORA's four keys from recorded deployments: deployment frequency, lead time for changes, change failure rate and |
+| `GET` | `/api/v1/releases/drift` | Release Drift |
+| `GET` | `/api/v1/releases/emergency` | List Emergency |
+| `POST` | `/api/v1/releases/emergency` | Break-glass: let one commit go to one stage without its approvals or change window for up to four hours. The security |
+| `POST` | `/api/v1/releases/emergency/{emergency_id}/review` | Review Emergency |
 | `GET` | `/api/v1/releases/evidence` | Release Evidence |
 | `GET` | `/api/v1/releases/gate` | Stage gate, called by the pipeline right before deploying: allow only an approved promotion whose checks still |
 | `GET` | `/api/v1/releases/last-good` | Rollback target: the last successful, healthy deployment of the repository to the stage, with the deployment gate's |
+| `GET` | `/api/v1/releases/manifests` | List Manifests |
+| `POST` | `/api/v1/releases/manifests` | Seal what a release consists of: application, database and infrastructure items with their digests |
+| `POST` | `/api/v1/releases/manifests/verify` | Is what is about to be deployed exactly what was sealed, approved and tested? (`myelin manifest verify`) |
+| `POST` | `/api/v1/releases/observed` | What is actually running on a target (`myelin observe`). It is compared with the last approved deployment: a different |
 | `POST` | `/api/v1/releases/pentests` | A penetration test result (manual or automated) for a repository, with open findings by severity. Its findings |
 | `GET` | `/api/v1/releases/promotions` | List Promotions |
 | `POST` | `/api/v1/releases/promotions` | Ask to promote repo@commit to a stage. Every check is evaluated now; the result says what passes, what fails |

@@ -226,12 +226,18 @@ promote a build to a stage through security, quality, pen-test and approval gate
 | `--dry-run` | check the gate without recording the deployment |
 | `--hotfix` | expedited route for a production incident: every check runs, the stage's hotfix approvals apply |
 | `--hotfix-reason` | incident or emergency change reference (required with --hotfix) |
+| `--window-start` | approved change window start (ISO 8601, UTC); approvals are bound to it |
+| `--window-end` | approved change window end (ISO 8601, UTC) |
+| `--target` | where it will be deployed, e.g. prod-azure; repeat. Approvals are bound to the targets |
+| `--manifest-hash` | hash of the manifest you are about to deploy (from `myelin manifest verify`); blocks if it was replaced |
 
 ```text
 usage: myelin promote [-h] --repo REPO [--commit COMMIT] [--server SERVER]
                       --stage STAGE [--dast-target DAST_TARGET] [--wait WAIT]
                       [--poll POLL] [--note NOTE] [--dry-run] [--hotfix]
                       [--hotfix-reason HOTFIX_REASON]
+                      [--window-start WINDOW_START] [--window-end WINDOW_END]
+                      [--target TARGET] [--manifest-hash MANIFEST_HASH]
 ```
 
 ## `myelin deployed`
@@ -254,6 +260,8 @@ report a deployment's outcome after post-deploy checks (DORA metrics, change clo
 | `--probe` | health endpoint to probe after deploy; repeat |
 | `--expect-status` | Default: `200`. |
 | `--watch-seconds` | keep probing for this long (G6 watch window) |
+| `--dir` | directory that was deployed: its hash is recorded so later manual changes can be detected |
+| `--exclude` | file pattern to leave out of --dir (logs, caches); repeat |
 | `--interval` | Default: `30`. |
 | `--max-failures` | failed probes tolerated per URL |
 
@@ -265,7 +273,8 @@ usage: myelin deployed [-h] --repo REPO [--commit COMMIT] [--server SERVER]
                        [--rolled-back-to ROLLED_BACK_TO]
                        [--health-check NAME=pass|fail] [--probe URL]
                        [--expect-status EXPECT_STATUS]
-                       [--watch-seconds WATCH_SECONDS] [--interval INTERVAL]
+                       [--watch-seconds WATCH_SECONDS] [--dir DIR]
+                       [--exclude EXCLUDE] [--interval INTERVAL]
                        [--max-failures MAX_FAILURES]
 ```
 
@@ -297,6 +306,117 @@ usage: myelin artifact [-h] --repo REPO [--commit COMMIT] [--server SERVER]
                        [--bundle BUNDLE] [--identity IDENTITY]
                        [--issuer ISSUER] [--require-signed]
                        {register,verify}
+```
+
+## `myelin manifest`
+
+seal what a release consists of (application, database, infrastructure items and digests), or verify what you are about to deploy against it
+
+| Option | Description |
+|---|---|
+| `action` | (create · verify) |
+| `--repo` |  |
+| `--commit` |  |
+| `--server` |  |
+| `--version` |  |
+| `--item` | a file (globs allowed) and optionally its role: application, database, infrastructure, configuration; repeat |
+| `--image` | a container image by digest; repeat |
+| `--only-listed` | create: do not add the artifacts already registered for the commit |
+| `--hash` | verify: the manifest hash that was approved |
+
+```text
+usage: myelin manifest [-h] --repo REPO [--commit COMMIT] [--server SERVER]
+                       [--version VERSION] [--item FILE[=ROLE]]
+                       [--image NAME@sha256:DIGEST] [--only-listed]
+                       [--hash HASH]
+                       {create,verify}
+```
+
+## `myelin classify`
+
+G0: record an application's criticality, data classification, owner and threat-model review
+
+| Option | Description |
+|---|---|
+| `--repo` |  |
+| `--server` |  |
+| `--criticality` | (low · medium · high · critical) |
+| `--data` | data classification (public · internal · confidential · restricted) |
+| `--owner` | accountable application owner |
+| `--threat-model-url` |  |
+| `--threat-model-reviewed` | date of the review (ISO 8601) |
+| `--threat-model-reviewer` |  |
+| `--notes` |  |
+
+```text
+usage: myelin classify [-h] --repo REPO [--server SERVER]
+                       --criticality {low,medium,high,critical}
+                       --data {public,internal,confidential,restricted}
+                       --owner OWNER [--threat-model-url THREAT_MODEL_URL]
+                       [--threat-model-reviewed THREAT_MODEL_REVIEWED]
+                       [--threat-model-reviewer THREAT_MODEL_REVIEWER]
+                       [--notes NOTES]
+```
+
+## `myelin emergency`
+
+break-glass: let one commit go to a stage without approvals for a few hours (audited, reviewed afterwards)
+
+| Option | Description |
+|---|---|
+| `--repo` |  |
+| `--commit` |  |
+| `--stage` |  |
+| `--server` |  |
+| `--reason` | why this cannot wait for the normal approvals |
+| `--incident` |  |
+| `--hours` | at most 4 Default: `2`. |
+
+```text
+usage: myelin emergency [-h] --repo REPO [--commit COMMIT] --stage STAGE
+                        [--server SERVER] --reason REASON --incident INCIDENT
+                        [--hours HOURS]
+```
+
+## `myelin github-posture`
+
+check GitHub settings that decide whether the gate can be bypassed
+
+| Option | Description |
+|---|---|
+| `--repo` | owner/name |
+| `--settings` | saved settings JSON instead of the API |
+| `--out` |  |
+| `--fail-on` | (none · low · medium · high · critical) Default: `high`. |
+
+```text
+usage: myelin github-posture [-h] --repo REPO [--settings SETTINGS]
+                             [--out OUT]
+                             [--fail-on {none,low,medium,high,critical}]
+```
+
+## `myelin observe`
+
+report what is actually running on a target; it is compared with the last approved deployment
+
+| Option | Description |
+|---|---|
+| `--repo` |  |
+| `--environment` |  |
+| `--server` |  |
+| `--stage` |  |
+| `--commit` | commit the running build reports (version endpoint, assembly info) |
+| `--dir` | deployed directory to hash |
+| `--exclude` |  |
+| `--item` | package file(s) on the server to hash by name; repeat |
+| `--source` |  |
+| `--fail-on-drift` | exit 1 when the target differs from what was approved |
+
+```text
+usage: myelin observe [-h] --repo REPO --environment ENVIRONMENT
+                      [--server SERVER] [--stage STAGE] [--commit COMMIT]
+                      [--dir DIR] [--exclude EXCLUDE] [--item ITEM]
+                      [--source SOURCE] [--fail-on-drift]
 ```
 
 ## `myelin last-good`

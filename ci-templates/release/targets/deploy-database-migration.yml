@@ -1,0 +1,63 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec — reusable deployment job: database schema change (Azure SQL or Oracle) with backup point and forward-fix rule.
+# Call it from your release workflow once per target (so every target is tracked and the change request stays open until
+# all of them succeed):  uses: ./.github/workflows/deploy-database-migration.yml  with: { app: ..., stage: production, environment: prod-azure }
+# Every step that decides is the same on all platforms: the release gate (approved, in its window, same manifest), the
+# files you are about to deploy are checked against the sealed manifest, the outcome is reported per target, a failed
+# health check rolls back to the last good version, and the target is re-observed afterwards so later drift is caught.
+# Pin every `uses:` to a commit SHA in your organisation. Secrets: MYELIN_API_KEY (an "integration" key); DB_USER / DB_PASSWORD in the GitHub environment (or a vault reference)
+name: deploy-database-migration
+on:
+  workflow_call:
+    inputs:
+      app:         { type: string, required: true }
+      stage:       { type: string, required: true }
+      environment: { type: string, required: true, description: "target name reported to the release record, e.g. prod-azure" }
+      package:     { type: string, default: "dist", description: "folder holding the files built and sealed in the manifest" }
+      engine:      { type: string, default: "azure-sql", description: "azure-sql or oracle" }
+      server:      { type: string, required: true }
+      database:    { type: string, required: true }
+    secrets:
+      MYELIN_API_KEY: { required: true }
+      DB_PASSWORD: { required: true }
+
+permissions:
+  contents: read
+  id-token: write                      # Entra ID workload identity (OIDC); no stored cloud keys
+env:
+  MYELIN_SERVER: ${{ vars.MYELIN_SERVER }}
+  MYELIN_API_KEY: ${{ secrets.MYELIN_API_KEY }}
+jobs:
+  deploy:
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}      # a runner group limited to this application for production
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: "${{ inputs.package }}" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - name: Gate - approved, inside its change window, and exactly the sealed manifest
+        run: myelin manifest verify --repo "${{ inputs.app }}" --only-listed --item "${{ inputs.package }}/*"
+      - name: Backup point before changing the schema
+        run: |
+          echo "azure-sql: PITR is automatic, note the time; oracle: create a guaranteed restore point"
+          echo "RESTORE_POINT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+      - name: Apply the sealed migration package (dacpac or SQL scripts), never a file that is not in the manifest
+        env: { DB_PASSWORD: "${{ secrets.DB_PASSWORD }}" }
+        run: |
+          if [ "${{ inputs.engine }}" = "azure-sql" ]; then
+            sqlpackage /Action:Publish /SourceFile:"$(ls ${{ inputs.package }}/*.dacpac | head -1)" /TargetServerName:"${{ inputs.server }}" \
+              /TargetDatabaseName:"${{ inputs.database }}" /TargetUser:"${{ vars.DB_USER }}" /TargetPassword:"$DB_PASSWORD" \
+              /p:BlockOnPossibleDataLoss=true /p:DropObjectsNotInSource=false
+          else
+            for f in $(ls ${{ inputs.package }}/*.sql | sort); do sqlplus -L -S "${{ vars.DB_USER }}/$DB_PASSWORD@${{ inputs.server }}" @"$f" || exit 3; done
+          fi
+      - name: Report the outcome
+        run: myelin deployed --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --dir "${{ inputs.package }}"
+      - name: A failed schema change is recovered by restoring the backup point or by a forward fix, never by an unreviewed script
+        if: failure()
+        run: |
+          echo "restore point: $RESTORE_POINT. Decide restore or forward fix with the application owner; the change request stays open."
+          myelin deployed --repo "${{ inputs.app }}" --stage "${{ inputs.stage }}" --environment "${{ inputs.environment }}" --outcome failure
