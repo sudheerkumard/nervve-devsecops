@@ -57,6 +57,29 @@ myelin promote --repo shop --stage production --hotfix --hotfix-reason "INC00123
 A hotfix needs a reason (the incident or emergency change number), is marked HOTFIX in the console and the audit log,
 and is counted separately in the DORA metrics.
 
+## Post-deploy verification and rollback target
+
+Verify the deployment before calling it done. `myelin deployed` can probe your health endpoints itself and watch them
+for a window; a failing probe turns the outcome into `failure` and the command exits 3:
+
+```bash
+myelin deployed --repo shop --stage production --environment prod-azure --artifact shop:2.5.0 \
+  --probe https://shop.example.com/health --expect-status 200 --watch-seconds 120 --interval 10 --max-failures 2
+# or report checks your own tooling ran:  --health-check smoke=pass --health-check db=fail
+```
+
+When a deployment fails, find the version to go back to. `myelin last-good` returns the latest successful, healthy
+deployment of the stage, skipping the commit that just failed:
+
+```bash
+myelin last-good --repo shop --stage production --exclude "$GITHUB_SHA" --format artifact   # json | commit | artifact
+myelin deployed --repo shop --stage production --outcome rolled_back --rolled-back-to "$LAST_GOOD_COMMIT"
+```
+
+It warns when the gate would now block that version (for example a new known-exploited finding), so the rollback is a
+decision, not a reflex. API: `GET /api/v1/releases/last-good`. Rolled-back and failed deployments feed change failure
+rate and time to restore.
+
 ## Approval by the change advisory board (CAB)
 
 A stage's approvals have a mode: `people` (default: named roles approve in RAT Flea DevSec), `change` (the change

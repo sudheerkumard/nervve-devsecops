@@ -482,6 +482,11 @@ def _triage(status, actor, reason, expires):
     return d
 
 
+def _utc_day(d: datetime):
+    """The UTC calendar day of a timestamp, whatever zone the database session returned it in."""
+    return (d.astimezone(timezone.utc) if d.tzinfo else d).date()
+
+
 def build_trend(findings: list[dict], days: int = 90) -> list[dict]:
     """Daily history reconstructed from first-seen and closed timestamps: open, open P0, introduced, fixed, MTTR."""
     from datetime import timedelta
@@ -489,11 +494,11 @@ def build_trend(findings: list[dict], days: int = 90) -> list[dict]:
     rows = []
     for f in findings:
         try:
-            fs = datetime.fromisoformat(f["first_seen"]).date()
+            fs = _utc_day(datetime.fromisoformat(f["first_seen"]))
         except (KeyError, TypeError, ValueError):
             continue
         ca = f.get("closed_at")
-        ce = datetime.fromisoformat(ca).date() if ca else None
+        ce = _utc_day(datetime.fromisoformat(ca)) if ca else None
         rows.append((fs, ce, f.get("status"), f.get("priority")))
     out = []
     for i in range(days - 1, -1, -1):

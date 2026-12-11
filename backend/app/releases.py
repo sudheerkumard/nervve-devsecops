@@ -59,6 +59,8 @@ OUTCOMES = ("success", "failure", "rolled_back")
 # Hooks run after a promotion is saved (the Enterprise change-control integration registers here): fn(store, p, actor).
 # A hook never changes the outcome of a request; its errors are logged and kept on the promotion.
 AFTER_SAVE = []
+AFTER_DEPLOYMENT = []            # hooks of the form fn(store, deployment, actor); same rules as AFTER_SAVE
+HEALTH = ("healthy", "unhealthy", "unknown")
 
 
 class ReleaseError(ValueError):
@@ -486,15 +488,23 @@ def record_deployment(store, body: dict, actor: str) -> dict:
     commit = str(body.get("commit") or "")
     if len(commit) < 7:
         raise ReleaseError("give the full commit SHA (at least 7 characters)")
+    health = _health(body.get("health"))
+    outcome, note = body["outcome"], str(body.get("note") or "")
+    if outcome == "success" and health["status"] == "unhealthy":
+        outcome = "failure"                      # post-deploy verification (G6) failed: the deployment did not succeed
+        note = (note + " " if note else "") + "Post-deploy health check failed: " + (", ".join(
+            c["name"] for c in health["checks"] if c["status"] != "pass") or "unhealthy") + "."
     finished = _dt(body.get("finished_at")) or now()
     if finished > now() + timedelta(hours=1):
         raise ReleaseError("finished_at is in the future")
     promo = next((x for x in sorted(store.release_records("promotion"), key=lambda x: x["requested_at"], reverse=True)
                   if x["repo"] == body["repo"] and same_commit(x["commit"], commit) and x["stage"] == st["name"]), None)
-    item = {"id": str(uuid.uuid4()), "repo": body["repo"], "commit": commit, "stage": st["name"], "status": body["outcome"],
-            "outcome": body["outcome"], "environment": str(body.get("environment") or "")[:100] or None,
+    item = {"id": str(uuid.uuid4()), "repo": body["repo"], "commit": commit, "stage": st["name"], "status": outcome,
+            "outcome": outcome, "environment": str(body.get("environment") or "")[:100] or None,
             "started_at": _iso(_dt(body.get("started_at")) or finished), "finished_at": _iso(finished),
-            "run_url": str(body.get("run_url") or "")[:500] or None, "note": str(body.get("note") or "")[:1000],
+            "artifact": str(body.get("artifact") or "")[:300] or None, "health": health,
+            "rolled_back_to": str(body.get("rolled_back_to") or "")[:64] or None,
+            "run_url": str(body.get("run_url") or "")[:500] or None, "note": note[:1000],
             "source": str(body.get("source") or "pipeline")[:40], "promotion_id": promo["id"] if promo else None,
             "hotfix": bool(promo and promo.get("hotfix")), "recorded_by": actor, "recorded_at": _iso(now())}
     rec = store.save_release_record("deployment", item, actor, f"release.deployment.{item['outcome']}")
@@ -502,7 +512,44 @@ def record_deployment(store, body: dict, actor: str) -> dict:
         promo.setdefault("deployments", []).append({"id": item["id"], "outcome": item["outcome"], "at": item["finished_at"],
                                                     "environment": item["environment"]})
         _saved(store, promo, actor, "release.deployment.recorded")
+    for hook in AFTER_DEPLOYMENT:
+        try:
+            hook(store, rec, actor)
+        except Exception:  # noqa: BLE001 - an integration never changes the record
+            import logging
+            logging.getLogger("myelin.releases").exception("deployment hook failed for %s", rec.get("id"))
     return rec
+
+
+def _health(h) -> dict:
+    """Post-deploy verification result: overall status and the named checks behind it."""
+    h = h if isinstance(h, dict) else {}
+    checks = [{"name": str(c.get("name") or "check")[:100], "status": "pass" if c.get("status") == "pass" else "fail",
+               "detail": str(c.get("detail") or "")[:300]} for c in (h.get("checks") or [])[:50] if isinstance(c, dict)]
+    status = h.get("status") if h.get("status") in HEALTH else ("unhealthy" if any(c["status"] == "fail" for c in checks)
+                                                                 else "healthy" if checks else "unknown")
+    if status == "healthy" and any(c["status"] == "fail" for c in checks):
+        status = "unhealthy"
+    return {"status": status, "checks": checks}
+
+
+def last_good(store, repo: str, stage_name: str = "production", exclude: str = "", environment: str = "") -> dict:
+    """The version to roll back to: the most recent successful, healthy deployment of this repository to the stage
+    (and environment, when given) that is not `exclude` (normally the commit that just failed)."""
+    st = stage(store, stage_name)
+    deps = sorted((d for d in store.release_records("deployment") if d["repo"] == repo and d["stage"] == st["name"]
+                   and (not environment or d.get("environment") == environment)),
+                  key=lambda d: d.get("finished_at") or "", reverse=True)
+    current = deps[0] if deps else None
+    good = next((d for d in deps if d["outcome"] == "success" and (d.get("health") or {}).get("status") != "unhealthy"
+                 and not (exclude and same_commit(d["commit"], exclude))), None)
+    if not good:
+        raise ReleaseError(f"no earlier successful deployment of {repo} to {st['name']} is recorded"
+                           + (f" in {environment}" if environment else "") + ": there is nothing to roll back to", 404)
+    return {"repo": repo, "stage": st["name"], "environment": good.get("environment"), "commit": good["commit"],
+            "artifact": good.get("artifact"), "deployed_at": good["finished_at"], "run_url": good.get("run_url"),
+            "promotion_id": good.get("promotion_id"),
+            "current": {"commit": current["commit"], "outcome": current["outcome"], "at": current["finished_at"]} if current else None}
 
 
 def _first_seen(store, repo, commit):

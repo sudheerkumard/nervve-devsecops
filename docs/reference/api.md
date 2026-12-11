@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **152 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **153 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -224,6 +224,7 @@ The platform exposes **152 operations**. The live, interactive OpenAPI document 
 | `GET` | `/api/v1/releases/dora` | DORA's four keys from recorded deployments: deployment frequency, lead time for changes, change failure rate and |
 | `GET` | `/api/v1/releases/evidence` | Release Evidence |
 | `GET` | `/api/v1/releases/gate` | Stage gate, called by the pipeline right before deploying: allow only an approved promotion whose checks still |
+| `GET` | `/api/v1/releases/last-good` | Rollback target: the last successful, healthy deployment of the repository to the stage, with the deployment gate's |
 | `POST` | `/api/v1/releases/pentests` | A penetration test result (manual or automated) for a repository, with open findings by severity. Its findings |
 | `GET` | `/api/v1/releases/promotions` | List Promotions |
 | `POST` | `/api/v1/releases/promotions` | Ask to promote repo@commit to a stage. Every check is evaluated now; the result says what passes, what fails |

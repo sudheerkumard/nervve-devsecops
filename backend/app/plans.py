@@ -44,6 +44,8 @@ FEATURES = {
     "sla_escalation": "SLA escalation: overdue findings escalated level by level to the team, the security lead and leadership",
     "change_control": "Change control: GitHub deployment protection rule held by the release gate, change requests with "
                       "evidence created in ServiceNow or your ITSM, and the CAB decision as the production approval",
+    "event_alerts": "Instant pipeline alerts: approval waiting, gate blocked, change request raised or decided, deployment "
+                    "failed or rolled back, sent to Teams, Slack, webhooks or email as they happen",
     "command_centre": "Enterprise command centre: risk, SLA compliance, release gate pass rate, DORA metrics and audit "
                       "readiness for every business unit and the whole organisation, with a board pack",
     "business_units": "Business units with delegated administration: repositories grouped by unit, each with its own "

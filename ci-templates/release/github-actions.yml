@@ -114,11 +114,27 @@ jobs:
     environment: production
     steps:
       - run: echo "deploy ${{ needs.image.outputs.digest }} to production"
-      # post-deploy verification (health checks, smoke tests), then report the outcome: DORA metrics, change closure
+      # post-deploy verification: probe the health endpoint for two minutes; a failing probe makes the outcome
+      # "failure" and the step exit 3, which starts the rollback job below
       - uses: actions/setup-python@v5
-        if: always()
         with: { python-version: "3.12" }
-      - if: always()
-        run: |
-          pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
-          myelin deployed --repo "$APP" --stage production --environment production --outcome ${{ job.status == 'success' && 'success' || 'failure' }}
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - run: |
+          myelin deployed --repo "$APP" --stage production --environment production \
+            --artifact "${{ needs.image.outputs.digest }}" \
+            --probe "${{ vars.PRODUCTION_HEALTH_URL }}" --watch-seconds 120 --interval 10 --max-failures 2
+
+  rollback-production:
+    needs: deploy-production
+    if: failure()
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - run: |
+          GOOD=$(myelin last-good --repo "$APP" --stage production --exclude "$GITHUB_SHA" --format artifact)
+          echo "roll back to $GOOD (helm rollback / az webapp deployment slot swap / kubectl rollout undo …)"
+          myelin deployed --repo "$APP" --stage production --environment production --outcome rolled_back \
+            --rolled-back-to "$(myelin last-good --repo "$APP" --stage production --exclude "$GITHUB_SHA" --format commit)"

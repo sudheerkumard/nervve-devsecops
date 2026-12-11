@@ -248,12 +248,45 @@ report a deployment's outcome after post-deploy checks (DORA metrics, change clo
 | `--outcome` | (success · failure · rolled_back) |
 | `--run-url` | link to the pipeline run (default: the GitHub Actions run) |
 | `--note` |  |
+| `--artifact` | version, image digest or package that was deployed (needed to roll back to it later) |
+| `--rolled-back-to` | commit restored (with --outcome rolled_back) |
+| `--health-check` | a post-deploy check your pipeline ran; repeat |
+| `--probe` | health endpoint to probe after deploy; repeat |
+| `--expect-status` | Default: `200`. |
+| `--watch-seconds` | keep probing for this long (G6 watch window) |
+| `--interval` | Default: `30`. |
+| `--max-failures` | failed probes tolerated per URL |
 
 ```text
 usage: myelin deployed [-h] --repo REPO [--commit COMMIT] [--server SERVER]
                        --stage STAGE [--environment ENVIRONMENT]
                        --outcome {success,failure,rolled_back}
-                       [--run-url RUN_URL] [--note NOTE]
+                       [--run-url RUN_URL] [--note NOTE] [--artifact ARTIFACT]
+                       [--rolled-back-to ROLLED_BACK_TO]
+                       [--health-check NAME=pass|fail] [--probe URL]
+                       [--expect-status EXPECT_STATUS]
+                       [--watch-seconds WATCH_SECONDS] [--interval INTERVAL]
+                       [--max-failures MAX_FAILURES]
+```
+
+## `myelin last-good`
+
+the version to roll back to: the last successful, healthy deployment of a stage
+
+| Option | Description |
+|---|---|
+| `--repo` |  |
+| `--stage` | Default: `production`. |
+| `--server` |  |
+| `--environment` |  |
+| `--commit` |  |
+| `--exclude` | commit to skip (default: this build's) |
+| `--format` | (json · commit · artifact) Default: `json`. |
+
+```text
+usage: myelin last-good [-h] --repo REPO [--stage STAGE] [--server SERVER]
+                        [--environment ENVIRONMENT] [--commit COMMIT]
+                        [--exclude EXCLUDE] [--format {json,commit,artifact}]
 ```
 
 ## `myelin mcp`

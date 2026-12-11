@@ -280,6 +280,15 @@ def get_quote(plan: str, devs: int = Query(ge=1), annual: bool = True):
 
 
 # ─── dashboard ────────────────────────────────────────────────────────────────
+def _utc_day_str(v) -> str:
+    """UTC calendar day (YYYY-MM-DD) of a timestamp string, whatever zone the database returned it in."""
+    try:
+        d = datetime.fromisoformat(str(v))
+        return (d.astimezone(timezone.utc) if d.tzinfo else d).date().isoformat()
+    except (TypeError, ValueError):
+        return str(v or "")[:10]
+
+
 @app.get("/api/summary")
 def summary(c: Ctx = Depends(ctx("findings:read"))):
     _expire(c)
@@ -384,7 +393,7 @@ def _dashboard(fs, o, repos, pl, trend=None):
     days = [(now - timedelta(days=i)).date().isoformat() for i in range(29, -1, -1)]
     gate = {d: {"date": d, "pass": 0, "warn": 0, "block": 0} for d in days}
     for p in pl:
-        d = str(p.get("started", ""))[:10]
+        d = _utc_day_str(p.get("started"))
         if d in gate and p.get("decision") in ("pass", "warn", "block"):
             gate[d][p["decision"]] += 1
     g30 = [gate[d] for d in days]
@@ -1011,6 +1020,9 @@ class DeploymentIn(BaseModel):
     finished_at: datetime | None = None
     run_url: str | None = Field(None, max_length=500)
     note: str = Field("", max_length=1000)
+    artifact: str | None = Field(None, max_length=300)              # version, image digest or package that was deployed
+    health: dict | None = None                                      # post-deploy verification: {status, checks: [{name, status, detail}]}
+    rolled_back_to: str | None = Field(None, max_length=64)         # commit restored, when outcome is rolled_back
 
 
 @app.post("/api/v1/releases/deployments", status_code=201)
@@ -1024,6 +1036,18 @@ def record_deployment(body: DeploymentIn, c: Ctx = Depends(ctx("scans:write"))):
 def list_deployments(repo: str | None = None, stage: str | None = None, c: Ctx = Depends(ctx("releases:read"))):
     items = [d for d in c.store.release_records("deployment") if (not repo or d["repo"] == repo) and (not stage or d["stage"] == stage)]
     return {"items": sorted(items, key=lambda d: d.get("finished_at") or "", reverse=True)[:500]}
+
+
+@app.get("/api/v1/releases/last-good")
+def last_good_deployment(repo: str = Query(min_length=1, max_length=300), stage: str = Query("production", max_length=40),
+                         exclude: str = Query("", max_length=64), environment: str = Query("", max_length=100),
+                         c: Ctx = Depends(ctx("releases:read"))):
+    """Rollback target: the last successful, healthy deployment of the repository to the stage, with the deployment gate's
+    current view of that commit (a rollback is never blocked by it; the answer says whether it would still pass)."""
+    r = _rel_call(lambda R: R.last_good(c.store, repo, stage, exclude, environment))
+    g = _gate_result(c, repo, r["commit"])
+    r["gate_now"] = None if g is None else {"decision": g["decision"], "blocking": g["blocking"], "open_p0": g["open_p0"]}
+    return r
 
 
 @app.get("/api/v1/releases/dora")

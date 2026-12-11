@@ -2475,10 +2475,13 @@ VIEWS.eereports = async () => {
       <div class="small" style="line-height:1.7">Posture score <b>82</b> (▲ 4 this week) · Open P0/P1 <b>6</b> (▼ 3)<br>Fixed this week <b>41</b> · Mean time to remediate <b>5.2 days</b><br>
       Releases: <b>9</b> promoted, <b>2</b> blocked at the production gate<br><span style="color:var(--crit)">SLA breaches: 3 — escalated to the security lead</span><br>
       <span class="muted">New known-exploited vulnerability in 1 dependency (2 repositories)</span></div></div>
+      <div class="entprev" style="margin-top:16px"><span class="lbl">PREVIEW · INSTANT PIPELINE ALERT IN SLACK</span>
+      <div class="small" style="line-height:1.7"><b>Deployment FAILED: payments-api@4f1c2e9ab in prod-azure</b><br>Failed check: https://payments/health — HTTP 503<br>Run: github.com/…/actions/runs/9021<br><b>Roll back to: 7d03b1e44 (payments-api:2.4.1)</b></div></div>
       <div class="entprev" style="margin-top:16px"><span class="lbl">PREVIEW · ESCALATION LADDER</span>
       <div class="small" style="line-height:1.9">Day 0 — SLA missed → <b>owning team</b><br>Day 7 overdue → <b>security lead</b><br>Day 14 overdue → <b>leadership</b> · each finding escalated once per level; fixed findings drop out</div></div></div>
     <div class="card"><h3>What you get</h3>${eeList([
       "<b>Four ready reports</b> — weekly security digest, SLA breaches, release status, new critical and known-exploited findings.",
+      "<b>Instant pipeline alerts</b> — approval needed, release blocked, change request raised or decided, deployment failed or rolled back, the moment it happens, with the version to roll back to.",
       "<b>Daily or weekly</b>, in each team's time zone, optionally for one business unit only.",
       "<b>Channels set up on the page</b> — add Teams, Slack, a webhook or an email list, send a test and a sample digest in a minute; addresses stay in your vault.",
       "<b>Preview and send now</b> from the console before scheduling.",
@@ -2516,7 +2519,8 @@ VIEWS.eeedition = async () => {
     ["<b>Command centre</b> for leadership with a board pack", "Executive overview for the organisation", E],
     ["<b>Business units</b> with delegated administrators and SLA goals", "One flat repository list", E],
     ["<b>AI assistant access to the whole platform</b>", "—", E], ["<b>Scheduled reports</b> to Teams, Slack, webhooks or email, per business unit", "—", E],
-    ["<b>SLA escalation</b> of overdue findings", "—", E],
+    ["<b>SLA escalation</b> of overdue findings", "—", E], ["<b>Instant pipeline alerts</b> to Teams, Slack, webhooks or email", "—", E],
+    ["Post-deploy health watch (<span class='mono'>--probe</span>) and rollback target (<span class='mono'>myelin last-good</span>)", Y, Y],
     ["<b>Change control</b>: GitHub deployment protection rule, ITSM change requests, CAB approval", "—", E], ["Licence", "GNU AGPL-3.0", "Commercial, without the AGPL's obligations"],
     ["Deployment", "Self-hosted: Compose, Helm, air-gapped", "Also hosted SaaS, dedicated and sovereign in-country"],
     ["Support", "Documentation and community", "Support with service levels and a named contact"]];

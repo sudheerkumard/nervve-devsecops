@@ -9,6 +9,9 @@ stage through the platform's security, quality and approval gates.
   myelin promote --repo shop --stage production --dast-target shop-qa --wait 86400   # wait up to a day for approvals
   myelin promote --repo shop --stage production --hotfix --hotfix-reason "INC0012345"  # expedited approvals, all checks
   myelin deployed --repo shop --stage production --outcome success                    # after post-deploy checks (DORA)
+  myelin deployed --repo shop --stage production --probe https://shop.example.com/health --watch-seconds 1800
+                                                         # G6: watch the live service; unhealthy = failure, exit 3
+  myelin last-good --repo shop --stage production --exclude "$GITHUB_SHA"             # the version to roll back to
 
 The commit defaults to the CI's commit variable. Needs MYELIN_SERVER and MYELIN_API_KEY.
 """
@@ -197,6 +200,43 @@ def cmd_promote(a):
     return 0
 
 
+def _probe(url, expect, timeout=15):
+    """One health probe: (passed, detail). Redirects are not followed, so a login page never counts as healthy."""
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kw):
+            return None
+    if not url.lower().startswith(("https://", "http://")):
+        return False, "not an http(s) URL"
+    try:
+        opener = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+        with opener.open(urllib.request.Request(url, headers={"User-Agent": "RAT-Flea-DevSec-verify"}), timeout=timeout) as r:  # myelin:ignore[NM-SAST-010] -- operator-supplied health endpoint
+            code = r.status
+    except urllib.error.HTTPError as e:
+        code = e.code
+    except (urllib.error.URLError, OSError) as e:
+        return False, f"unreachable: {getattr(e, 'reason', e)}"
+    return code == expect, f"HTTP {code}"
+
+
+def watch(urls, expect=200, seconds=0, interval=30, max_failures=0, sleep=time.sleep, probe=_probe):
+    """Probe each URL now and every `interval` seconds for `seconds`; a URL that fails more than `max_failures`
+    times is unhealthy. Returns the named checks."""
+    fails = {u: 0 for u in urls}
+    last = {u: "" for u in urls}
+    deadline = time.monotonic() + max(0, seconds)
+    while True:
+        for u in urls:
+            ok, detail = probe(u, expect)
+            last[u] = detail
+            if not ok:
+                fails[u] += 1
+        if time.monotonic() + interval > deadline:
+            break
+        sleep(interval)
+    return [{"name": u, "status": "pass" if fails[u] <= max_failures else "fail",
+             "detail": last[u] + (f" · {fails[u]} failed probe(s)" if fails[u] else "")} for u in urls]
+
+
 def cmd_deployed(a):
     commit = _commit(a)
     if len(commit) < 7:
@@ -205,10 +245,44 @@ def cmd_deployed(a):
     run_url = a.run_url
     if not run_url and os.getenv("GITHUB_RUN_ID"):
         run_url = f"{os.getenv('GITHUB_SERVER_URL', 'https://github.com')}/{os.getenv('GITHUB_REPOSITORY')}/actions/runs/{os.getenv('GITHUB_RUN_ID')}"
+    checks = []
+    for c in a.health_check or []:
+        name, _, st = c.partition("=")
+        if st not in ("pass", "fail"):
+            print(f"myelin deployed: --health-check wants name=pass or name=fail, got '{c}'", file=sys.stderr)
+            return 2
+        checks.append({"name": name, "status": st, "detail": "reported by the pipeline"})
+    if a.probe:
+        checks += watch(a.probe, a.expect_status, a.watch_seconds, a.interval, a.max_failures)
+    health = {"checks": checks} if checks else None
     r = _api(_server(a), "POST", "/api/v1/releases/deployments",
              {"repo": a.repo, "commit": commit, "stage": a.stage, "outcome": a.outcome, "environment": a.environment,
-              "run_url": run_url, "note": a.note or ""})
-    print(f"myelin deployed: {a.outcome} recorded for {a.repo}@{commit[:12]} in {a.stage} (id {r['id']})")
+              "run_url": run_url, "note": a.note or "", "artifact": a.artifact, "rolled_back_to": a.rolled_back_to,
+              "health": health})
+    print(f"myelin deployed: {r['outcome']} recorded for {a.repo}@{commit[:12]} in {a.stage} (id {r['id']})")
+    unhealthy = (r.get("health") or {}).get("status") == "unhealthy"
+    if unhealthy:
+        for c in r["health"]["checks"]:
+            if c["status"] != "pass":
+                print(f"  health check failed: {c['name']} — {c['detail']}", file=sys.stderr)
+        print("myelin deployed: post-deploy verification failed (exit 3: roll back)", file=sys.stderr)
+    return 3 if unhealthy else 0
+
+
+def cmd_last_good(a):
+    q = urllib.parse.urlencode({k: v for k, v in {"repo": a.repo, "stage": a.stage, "exclude": a.exclude or _commit(a),
+                                                  "environment": a.environment}.items() if v})
+    r = _api(_server(a), "GET", f"/api/v1/releases/last-good?{q}")
+    if a.format == "commit":
+        print(r["commit"])
+    elif a.format == "artifact":
+        print(r.get("artifact") or r["commit"])
+    else:
+        print(json.dumps(r, indent=2))
+    g = r.get("gate_now")
+    if g and g["decision"] == "block":
+        print(f"myelin last-good: note — the deployment gate would now block {r['commit'][:12]} "
+              f"({g['blocking']} blocking finding(s), {g['open_p0']} open P0); a rollback is still allowed", file=sys.stderr)
     return 0
 
 
@@ -245,6 +319,18 @@ def add_arguments(sub):
     d.add_argument("--stage", required=True); d.add_argument("--environment", help="target, e.g. prod-azure or prod-onprem")
     d.add_argument("--outcome", required=True, choices=["success", "failure", "rolled_back"])
     d.add_argument("--run-url", help="link to the pipeline run (default: the GitHub Actions run)"); d.add_argument("--note")
+    d.add_argument("--artifact", help="version, image digest or package that was deployed (needed to roll back to it later)")
+    d.add_argument("--rolled-back-to", help="commit restored (with --outcome rolled_back)")
+    d.add_argument("--health-check", action="append", metavar="NAME=pass|fail", help="a post-deploy check your pipeline ran; repeat")
+    d.add_argument("--probe", action="append", metavar="URL", help="health endpoint to probe after deploy; repeat")
+    d.add_argument("--expect-status", type=int, default=200); d.add_argument("--watch-seconds", type=int, default=0,
+                                                                              help="keep probing for this long (G6 watch window)")
+    d.add_argument("--interval", type=int, default=30); d.add_argument("--max-failures", type=int, default=0,
+                                                                       help="failed probes tolerated per URL")
+    g = sub.add_parser("last-good", help="the version to roll back to: the last successful, healthy deployment of a stage")
+    g.add_argument("--repo", required=True); g.add_argument("--stage", default="production"); g.add_argument("--server")
+    g.add_argument("--environment"); g.add_argument("--commit"); g.add_argument("--exclude", help="commit to skip (default: this build's)")
+    g.add_argument("--format", choices=["json", "commit", "artifact"], default="json")
 
 
-COMMANDS = {"quality": cmd_quality, "pentest": cmd_pentest, "promote": cmd_promote, "deployed": cmd_deployed}
+COMMANDS = {"quality": cmd_quality, "pentest": cmd_pentest, "promote": cmd_promote, "deployed": cmd_deployed, "last-good": cmd_last_good}
