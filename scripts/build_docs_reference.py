@@ -49,7 +49,7 @@ def ids_in(text, prefix):
 def rules():
     from myelin_engine import ai_security, builtin_rules, cd_posture, cicd_posture, secrets, supply_chain
     from myelin_engine.cloud import catalogue
-    from myelin_engine import iac_automation, iac_cloud, mobile, privacy
+    from myelin_engine import db_migrations, iac_automation, iac_cloud, mobile, privacy
     import glob
     import yaml
     eng = []
@@ -68,6 +68,7 @@ def rules():
     for r in iac_cloud.RULES:
         iac.setdefault(r["id"], (r["id"], r["title"], r["severity"], r.get("ref") or r.get("cwe") or ""))
     eng.append(("Infrastructure as Code", "iac", sorted(iac.values())))
+    eng.append(("Database migrations", "migrations", [(k, v[0], v[1], v[2]) for k, v in db_migrations.RULES.items()]))
     eng.append(("Ansible and Pulumi", "automation", [(k, v[2], v[1], v[4]) for k, v in iac_automation.RULES.items()]))
     cfg, ctext = {}, src("config_checks.py")
     for m in re.finditer(r'"(NM-CFG-\d+)",\s*(?:"[a-z_]+",\s*)?"(critical|high|medium|low|info)",\s*f?"([^"]{6,200})"', ctext):

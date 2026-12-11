@@ -2,7 +2,7 @@
 
 # Detection rules
 
-RAT Flea DevSec ships **743 built-in rules** across 17 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
+RAT Flea DevSec ships **754 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
 
 <div class="grid cards" markdown>
 
@@ -29,6 +29,12 @@ RAT Flea DevSec ships **743 built-in rules** across 17 rule sets. Runtime detect
     ---
 
     147 rules · [jump](#iac)
+
+-   **Database migrations**
+
+    ---
+
+    11 rules · [jump](#migrations)
 
 -   **Ansible and Pulumi**
 
@@ -574,6 +580,22 @@ RAT Flea DevSec ships **743 built-in rules** across 17 rule sets. Runtime detect
 | `NM-IAC-541` | Subnet has no VPC flow logs | :material-information-outline:{ .low } low | CIS Google Cloud Platform Foundation 3.8 |
 | `NM-IAC-542` | GKE logging or monitoring is disabled | :material-alert-circle-outline:{ .med } medium | CIS Google Kubernetes Engine 5.7 |
 | `NM-IAC-543` | DNS zone has DNSSEC turned off | :material-information-outline:{ .low } low | CIS Google Cloud Platform Foundation 3.3 |
+
+## Database migrations { #migrations }
+
+| Rule | What it finds | Severity | Reference |
+|---|---|---|---|
+| `NM-DB-001` | Migration destroys data (DROP / TRUNCATE) | :material-alert:{ .high } high | CWE-693 |
+| `NM-DB-002` | UPDATE or DELETE without a WHERE clause | :material-alert:{ .high } high | CWE-1285 |
+| `NM-DB-003` | Migration grants broad database privileges | :material-alert:{ .high } high | CWE-269 |
+| `NM-DB-004` | Credential written into a migration script | :material-alert-octagon:{ .crit } critical | CWE-798 |
+| `NM-DB-005` | Migration enables command execution or external access from the database | :material-alert:{ .high } high | CWE-78 |
+| `NM-DB-006` | Migration weakens a database security control | :material-alert-circle-outline:{ .med } medium | CWE-693 |
+| `NM-DB-007` | Schema change that can lock a large table | :material-alert-circle-outline:{ .med } medium | CWE-400 |
+| `NM-DB-008` | Liquibase change set has no rollback or ignores failures | :material-alert-circle-outline:{ .med } medium | CWE-754 |
+| `NM-DB-009` | Two migrations share the same version | :material-alert:{ .high } high | CWE-694 |
+| `NM-DB-010` | Database password stored in migration tool configuration | :material-alert:{ .high } high | CWE-798 |
+| `NM-DB-011` | Migration tool allowed to wipe the database | :material-alert:{ .high } high | CWE-693 |
 
 ## Ansible and Pulumi { #automation }
 

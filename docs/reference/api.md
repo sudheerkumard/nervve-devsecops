@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **153 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **156 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -219,6 +219,9 @@ The platform exposes **153 operations**. The live, interactive OpenAPI document 
 
 | Method | Path | Purpose |
 |---|---|---|
+| `GET` | `/api/v1/releases/artifacts` | List Artifacts |
+| `POST` | `/api/v1/releases/artifacts` | Register a build artifact that is not a container image (zip, NuGet package, DACPAC, MSI ...) with its SHA-256 and |
+| `POST` | `/api/v1/releases/artifacts/verify` | Is this file exactly what the pipeline built for the commit? Call before deploying it (`myelin artifact verify`). |
 | `GET` | `/api/v1/releases/deployments` | List Deployments |
 | `POST` | `/api/v1/releases/deployments` | The outcome of a deployment after its post-deploy checks (`myelin deployed`): success, failure or rolled_back. |
 | `GET` | `/api/v1/releases/dora` | DORA's four keys from recorded deployments: deployment frequency, lead time for changes, change failure rate and |

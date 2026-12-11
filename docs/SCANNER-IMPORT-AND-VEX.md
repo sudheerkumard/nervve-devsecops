@@ -2,7 +2,20 @@
 
 ## Bring your own scanner
 
-You can bring results from tools you already run. They are then handled the same way as findings from RAT Flea DevSec's own engines:
+You can bring results from tools you already run, including **Microsoft Defender for Cloud**: its active security alerts
+(threat detections on virtual machines, App Service, SQL and containers, including Windows and IIS hosts) arrive as runtime
+findings and its unhealthy recommendations as cloud-posture findings. Dismissed and resolved alerts are skipped.
+
+```bash
+az security alert list -o json > alerts.json
+az security assessment list -o json > recommendations.json
+myelin import --repo "azure:<subscription name>" alerts.json recommendations.json
+```
+
+Run it on a schedule (for example every hour from a pipeline with a reader identity on the subscription) to keep the
+runtime view current. The same files can be uploaded in the console under Governance, or to `POST /api/v1/scans/import`.
+
+Results from the other tools are handled the same way. They are then handled the same way as findings from RAT Flea DevSec's own engines:
 
 - de-duplicated
 - risk-scored (RAT Flea Risk Score, priority, SLA)

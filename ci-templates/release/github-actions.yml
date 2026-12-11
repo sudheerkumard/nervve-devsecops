@@ -70,8 +70,28 @@ jobs:
       - name: Container image scan
         run: myelin scan --image "${{ vars.ACR_NAME }}.azurecr.io/$APP@${{ steps.build.outputs.digest }}" --server "$MYELIN_SERVER" --fail-on block
 
+  package:                             # zip / NuGet / DACPAC outputs (delete this job if you only ship container images)
+    needs: [build-test, security-scan]
+    runs-on: ubuntu-latest
+    permissions: { contents: read, id-token: write }     # id-token: keyless signing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      - uses: sigstore/cosign-installer@v3
+      - run: echo "build the packages here (dotnet pack, msbuild /t:Package, zip -r dist/app.zip)"
+      - name: Register and sign what was built
+        run: myelin artifact register --repo "$APP" --file "dist/*.zip" --file "out/*.nupkg" --file "out/*.dacpac" --sign cosign --identity "github.com/${{ github.repository }}/.*"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            dist/*
+            out/*
+
   qa-gate:                             # security + quality gate and one approval before QA
-    needs: image
+    needs: [image, package]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-python@v5
@@ -113,6 +133,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
+      - uses: actions/download-artifact@v4
+        with: { name: packages }
+      - name: Check the packages are what the pipeline built (exit 1 blocks the deployment)
+        run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}" && myelin artifact verify --repo "$APP" --file "dist/*.zip" --file "out/*.nupkg" --file "out/*.dacpac" --require-signed
       - run: echo "deploy ${{ needs.image.outputs.digest }} to production"
       # post-deploy verification: probe the health endpoint for two minutes; a failing probe makes the outcome
       # "failure" and the step exit 3, which starts the rollback job below

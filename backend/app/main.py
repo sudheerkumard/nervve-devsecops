@@ -1032,6 +1032,49 @@ def record_deployment(body: DeploymentIn, c: Ctx = Depends(ctx("scans:write"))):
     return _rel_call(lambda R: R.record_deployment(c.store, {**body.model_dump(mode="json"), "source": "pipeline"}, c.p.actor))
 
 
+class ArtifactSigIn(BaseModel):
+    method: str = Field("none", max_length=20)
+    identity: str = Field("", max_length=300)
+    verified: bool = False
+
+
+class ArtifactIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    commit: str = Field(min_length=7, max_length=64)
+    name: str = Field(min_length=1, max_length=300)
+    sha256: str = Field(min_length=64, max_length=71)
+    version: str | None = Field(None, max_length=100)
+    size: int | None = Field(None, ge=0)
+    signature: ArtifactSigIn = Field(default_factory=ArtifactSigIn)
+    source: str = Field("", max_length=200)
+
+
+class ArtifactVerifyIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    commit: str = Field(min_length=7, max_length=64)
+    name: str = Field(min_length=1, max_length=300)
+    sha256: str = Field(min_length=64, max_length=71)
+
+
+@app.post("/api/v1/releases/artifacts")
+def record_artifact(body: ArtifactIn, c: Ctx = Depends(ctx("scans:write"))):
+    """Register a build artifact that is not a container image (zip, NuGet package, DACPAC, MSI ...) with its SHA-256 and
+    signature status (`myelin artifact register`). A stage can require registered, signed artifacts before promotion."""
+    return _rel_call(lambda R: R.record_artifact(c.store, body.model_dump(mode="json"), c.p.actor))
+
+
+@app.get("/api/v1/releases/artifacts")
+def list_artifacts(repo: str = Query(min_length=1, max_length=300), commit: str = Query(min_length=7, max_length=64),
+                   c: Ctx = Depends(ctx("releases:read"))):
+    return _rel_call(lambda R: {"items": R.artifacts(c.store, repo, commit)})
+
+
+@app.post("/api/v1/releases/artifacts/verify")
+def verify_artifact(body: ArtifactVerifyIn, c: Ctx = Depends(ctx("releases:read"))):
+    """Is this file exactly what the pipeline built for the commit? Call before deploying it (`myelin artifact verify`)."""
+    return _rel_call(lambda R: R.verify_artifact(c.store, body.repo, body.commit, body.name, body.sha256))
+
+
 @app.get("/api/v1/releases/deployments")
 def list_deployments(repo: str | None = None, stage: str | None = None, c: Ctx = Depends(ctx("releases:read"))):
     items = [d for d in c.store.release_records("deployment") if (not repo or d["repo"] == repo) and (not stage or d["stage"] == stage)]

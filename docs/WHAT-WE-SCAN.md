@@ -46,6 +46,20 @@ depth when present, and their duplicates of built-in checks are removed.
 | **Logging** | Log injection | — | — | CloudTrail, VPC/NSG/subnet flow logs, EKS/AKS/GKE audit logs, access logs, GuardDuty/Defender, SQL auditing and threat detection | — | — |
 | **Supply chain** | Unverified downloads piped to a shell | Malicious packages, licences | Registry tokens | CI/CD pipeline hardening, unpinned actions and images | Image provenance and signing (cosign) | — |
 
+## Database migrations
+
+Flyway (`V1__name.sql`, `flyway.conf`), Liquibase (formatted SQL, XML and YAML change logs, `liquibase.properties`), SQL
+Server database projects and DACPAC pre/post-deployment scripts, and plain SQL in `migration`, `db` or `schema` folders are
+read without a database connection (rule ids `NM-DB-*`, reported with the infrastructure-as-code findings and gated with
+them):
+
+- data destruction: DROP, TRUNCATE, UPDATE or DELETE without WHERE;
+- privileges and credentials: `GRANT ALL`, `db_owner`, `sysadmin`, PUBLIC grants, passwords written into scripts or tool configuration;
+- reach out of the database: `xp_cmdshell`, OPENROWSET, linked servers, `COPY ... PROGRAM`;
+- weakened controls: TRUSTWORTHY ON, disabled triggers or constraints, encryption, audit or row-level security turned off;
+- availability: changes that lock a large table (non-online index builds, column type changes, NOT NULL without default);
+- hygiene: Liquibase change sets without rollback or with `failOnError=false`, duplicate Flyway versions, Flyway `clean` left enabled.
+
 ## How to scan each kind of target
 
 | Target | Command or console action |

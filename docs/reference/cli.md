@@ -269,6 +269,36 @@ usage: myelin deployed [-h] --repo REPO [--commit COMMIT] [--server SERVER]
                        [--max-failures MAX_FAILURES]
 ```
 
+## `myelin artifact`
+
+register or verify a build artifact that is not a container image (zip, NuGet, DACPAC ...)
+
+| Option | Description |
+|---|---|
+| `action` | (register · verify) |
+| `--repo` |  |
+| `--commit` |  |
+| `--server` |  |
+| `--file` | artifact file(s); globs allowed; repeat for several |
+| `--name` | name to record (default: the file name) |
+| `--version` |  |
+| `--sign` | sign the file now (cosign keyless sign-blob), then verify it (cosign) |
+| `--verify-signature` | verify a signature made earlier with the signing tool you already use (cosign · nuget · authenticode · jarsigner · gpg) |
+| `--bundle` | cosign bundle or detached signature file (default: <file>.bundle / <file>.asc) |
+| `--identity` | cosign: who may have signed (regular expression on the certificate identity) |
+| `--issuer` | cosign: OIDC issuer (default: GitHub Actions) |
+| `--require-signed` | register: fail when the signature does not verify; verify: fail when the build was not signed |
+
+```text
+usage: myelin artifact [-h] --repo REPO [--commit COMMIT] [--server SERVER]
+                       --file FILE [--name NAME] [--version VERSION]
+                       [--sign {cosign}]
+                       [--verify-signature {cosign,nuget,authenticode,jarsigner,gpg}]
+                       [--bundle BUNDLE] [--identity IDENTITY]
+                       [--issuer ISSUER] [--require-signed]
+                       {register,verify}
+```
+
 ## `myelin last-good`
 
 the version to roll back to: the last successful, healthy deployment of a stage

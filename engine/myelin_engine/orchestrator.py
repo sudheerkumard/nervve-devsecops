@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from . import config_checks, coverage, domains, eol, iac_automation, iac_cloud, mobile, privacy, vendored, licence_scan, platform_scan, precision, reachability, verify, vulndb, remediation
-from . import (ai_security, builtin_rules, cd_posture, cicd_posture, crypto_inventory, iac_checks, normalize, repo_posture, sbom,
+from . import (ai_security, builtin_rules, cd_posture, cicd_posture, crypto_inventory, db_migrations, iac_checks, normalize, repo_posture, sbom,
                secrets, suppress, supply_chain)
 from .scoring import enrich
 
@@ -296,6 +296,7 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
             jobs.append(ex.submit(iac_cloud.scan, path, repo))        # Terraform / CloudFormation / ARM / Bicep / Kubernetes
             jobs.append(ex.submit(config_checks.scan_path, path, repo))  # mobile, framework, web-server and service settings
             jobs.append(ex.submit(iac_automation.scan, path, repo))      # Ansible and Pulumi
+            jobs.append(ex.submit(db_migrations.scan_path, path, repo))  # Flyway, Liquibase, SQL Server projects, DACPAC scripts
         mobile_job = _Job(ex, mobile.scan_with_components, (path, repo)) if "mobile" in engines else None
         if "privacy" in engines:
             jobs.append(_Job(ex, privacy.scan, (path, repo)))             # personal-data inventory, flows, storage, committed PII

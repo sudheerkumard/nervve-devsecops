@@ -28,6 +28,7 @@ checks everything again (fail closed) and records the promotion. Nothing here de
 from __future__ import annotations
 
 import copy
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -41,6 +42,7 @@ DEFAULT_STAGES = [
      "quality": {"required": True, "max_failed": 0, "min_coverage": 60, "max_age_days": 7},
      "dast": {"required": False, "max_open": {"critical": 0, "high": 0}, "max_age_days": 7},
      "pentest": {"required": False, "same_commit": False, "max_age_days": 365, "max_open": {"critical": 0, "high": 0}},
+     "artifacts": {"required": False, "require_signature": False},
      "approvals": {"count": 1, "roles": list(APPROVER_ROLES), "mfa": False, "valid_days": 7, "mode": "people"},
      "hotfix": {"enabled": False, "approvals": {"count": 1, "roles": list(APPROVER_ROLES), "mfa": False, "valid_days": 1, "mode": "people"}}},
     {"name": "production", "label": "Production", "after": ["qa"],
@@ -49,6 +51,7 @@ DEFAULT_STAGES = [
      "quality": {"required": True, "max_failed": 0, "min_coverage": 70, "max_age_days": 7},
      "dast": {"required": True, "max_open": {"critical": 0, "high": 0}, "max_age_days": 7},
      "pentest": {"required": True, "same_commit": False, "max_age_days": 365, "max_open": {"critical": 0, "high": 0}},
+     "artifacts": {"required": False, "require_signature": False},
      "approvals": {"count": 2, "roles": ["security_lead", "policy_approver", "tenant_admin"], "mfa": True, "valid_days": 3,
                    "mode": "people"},
      "hotfix": {"enabled": False, "approvals": {"count": 1, "roles": ["security_lead", "policy_approver", "tenant_admin"],
@@ -110,7 +113,7 @@ def validate_stages(stages) -> list[dict]:
             raise ReleaseError(f"stage '{name}' is listed twice")
         base = copy.deepcopy(next((s for s in DEFAULT_STAGES if s["name"] == name), DEFAULT_STAGES[0]))
         s = {"name": name, "label": str(raw.get("label") or name.title())[:60], "after": list(raw.get("after") or [])}
-        for part in ("security", "quality", "dast", "pentest", "approvals", "hotfix"):
+        for part in ("security", "quality", "dast", "pentest", "artifacts", "approvals", "hotfix"):
             merged = {**base[part], **(raw.get(part) or {})}
             if "max_open" in merged:
                 mo = merged["max_open"] or {}
@@ -199,6 +202,65 @@ def record_pentest(store, body: dict, actor: str) -> dict:
     if not item["tester"]:
         raise ReleaseError("tester is required (person or firm that performed the test)")
     return store.save_release_record("pentest", item, actor, "release.pentest.recorded")
+
+
+# --------------------------------------------------------------------------- build artifacts
+ARTIFACT_KINDS = {".zip": "zip", ".nupkg": "nuget", ".snupkg": "nuget", ".dacpac": "dacpac", ".bacpac": "dacpac", ".msi": "msi",
+                  ".exe": "exe", ".dll": "dll", ".jar": "jar", ".war": "war", ".whl": "wheel", ".tgz": "tarball", ".tar.gz": "tarball",
+                  ".bicep": "iac", ".sql": "sql", ".msix": "msix", ".apk": "apk", ".ipa": "ipa"}
+SIGNATURE_METHODS = ("none", "cosign", "authenticode", "nuget", "gpg", "jarsigner", "other")
+_SHA = re.compile(r"^[0-9a-f]{64}$")
+
+
+def artifact_kind(name: str) -> str:
+    low = name.lower()
+    return next((k for ext, k in ARTIFACT_KINDS.items() if low.endswith(ext)), "other")
+
+
+def record_artifact(store, body: dict, actor: str) -> dict:
+    """Register a build artifact (zip, NuGet package, DACPAC ...) built from a commit: its SHA-256 and, when it was signed,
+    how it was signed and whether the pipeline verified the signature."""
+    name = str(body.get("name") or "").strip()[:300]
+    sha = str(body.get("sha256") or "").lower().removeprefix("sha256:")
+    if not name:
+        raise ReleaseError("name is required (the artifact file name)")
+    if not _SHA.match(sha):
+        raise ReleaseError("sha256 must be the 64-character SHA-256 of the artifact")
+    sig = body.get("signature") or {}
+    method = str(sig.get("method") or "none").lower()
+    if method not in SIGNATURE_METHODS:
+        raise ReleaseError("signature.method must be " + ", ".join(SIGNATURE_METHODS))
+    item = {"id": str(uuid.uuid4()), "repo": body["repo"], "commit": body["commit"], "name": name,
+            "kind": artifact_kind(name), "version": str(body.get("version") or "")[:100] or None, "sha256": sha,
+            "size": int(body["size"]) if body.get("size") is not None else None,
+            "signature": {"method": method, "identity": str(sig.get("identity") or "")[:300] or None,
+                          "verified": bool(sig.get("verified")) and method != "none"},
+            "source": str(body.get("source") or "")[:200], "recorded_by": actor, "recorded_at": _iso(now())}
+    if item["size"] is not None and item["size"] < 0:
+        raise ReleaseError("size cannot be negative")
+    # the same file registered again for the same commit replaces the earlier record
+    for old in store.release_records("artifact"):
+        if old["repo"] == item["repo"] and same_commit(old["commit"], item["commit"]) and old["name"] == name:
+            item["id"] = old["id"]
+    return store.save_release_record("artifact", item, actor, "release.artifact.recorded")
+
+
+def artifacts(store, repo: str, commit: str) -> list[dict]:
+    return sorted((r for r in store.release_records("artifact") if r["repo"] == repo and same_commit(r["commit"], commit)),
+                  key=lambda r: r["name"])
+
+
+def verify_artifact(store, repo: str, commit: str, name: str, sha256: str) -> dict:
+    """Is this exact file the one the pipeline registered for the commit? Run before deploying it."""
+    sha = str(sha256 or "").lower().removeprefix("sha256:")
+    rec = next((r for r in artifacts(store, repo, commit) if r["name"] == name), None)
+    if rec is None:
+        return {"ok": False, "reason": f"{name} was never registered for this commit: it was not built by the pipeline", "recorded": None}
+    if rec["sha256"] != sha:
+        return {"ok": False, "reason": f"{name} does not match what the pipeline built (recorded {rec['sha256'][:12]}, found {sha[:12]})",
+                "recorded": rec}
+    return {"ok": True, "reason": "matches the build" + (f", signed ({rec['signature']['method']})" if rec["signature"]["verified"] else ", not signed"),
+            "recorded": rec}
 
 
 # --------------------------------------------------------------------------- checks
@@ -299,6 +361,18 @@ def evaluate(store, repo: str, commit: str, st: dict, *, security_gate, dast_tar
                 out.append(_check("dast.run", "Live application / API test", not over,
                                   f"{dast_target} tested {str(last['started'])[:16]}" + (" · over limit: " + "; ".join(over) if over else
                                                                                        " · within limits")))
+    # build artifacts
+    ar = st.get("artifacts") or {}
+    if ar.get("required"):
+        recs = artifacts(store, repo, commit)
+        if not recs:
+            out.append(_check("artifacts", "Build artifacts registered", False,
+                              "no artifact registered for this commit: run `myelin artifact register` after the build"))
+        else:
+            unsigned = [r["name"] for r in recs if not r["signature"]["verified"]] if ar.get("require_signature") else []
+            out.append(_check("artifacts", "Build artifacts registered" + (" and signed" if ar.get("require_signature") else ""), not unsigned,
+                              f"{len(recs)} registered: " + ", ".join(r["name"] for r in recs[:5])
+                              + (f" · not signed or not verified: {', '.join(unsigned[:5])}" if unsigned else "")))
     # penetration test
     pt = st["pentest"]
     if pt.get("required"):

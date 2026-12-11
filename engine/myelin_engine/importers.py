@@ -26,8 +26,31 @@ class ImportError_(ValueError):
     pass
 
 
+DEFENDER_SEV = {"high": "high", "medium": "medium", "low": "low", "informational": "info", "critical": "critical"}
+
+
+def _defender_items(doc) -> list[dict]:
+    """Alerts or assessments from `az security alert|assessment list`, the REST list (value[]) or Resource Graph (data[])."""
+    items = doc if isinstance(doc, list) else (doc.get("value") or doc.get("data") or doc.get("items") or []) if isinstance(doc, dict) else []
+    return [i for i in items if isinstance(i, dict)]
+
+
+def _defender_kind(doc) -> str:
+    for i in _defender_items(doc)[:5]:
+        pr = i.get("properties") if isinstance(i.get("properties"), dict) else i
+        if "alertDisplayName" in pr or ("alertType" in pr and "severity" in pr):
+            return "alerts"
+        st = pr.get("status")
+        if ("displayName" in pr and isinstance(st, dict) and "code" in st and ("resourceDetails" in pr or "metadata" in pr)) or \
+                ("resourceDetails" in pr and "metadata" in pr):
+            return "assessments"
+    return ""
+
+
 def detect(doc, filename: str = "") -> str:
     name = filename.lower()
+    if _defender_kind(doc):
+        return "defender"
     if isinstance(doc, list):
         if doc and isinstance(doc[0], dict) and "RuleID" in doc[0]:
             return "gitleaks"
@@ -60,7 +83,7 @@ def detect(doc, filename: str = "") -> str:
                 for i in (doc.get("issues") or doc.get("hotspots") or [])[:5]):
         return "sonar"
     raise ImportError_("unrecognised format: supported are SARIF, CycloneDX, Trivy, Grype, Semgrep, Gitleaks, Checkov, Bandit, "
-                       "ZAP, Sonar and Burp Suite XML")
+                       "ZAP, Sonar, Burp Suite XML and Microsoft Defender for Cloud")
 
 
 def sarif(doc: dict, repo: str) -> list[dict]:
@@ -227,7 +250,60 @@ def burp(root, repo: str) -> list[dict]:
     return out
 
 
-PARSERS = {"sarif": sarif, "cyclonedx": cyclonedx, "zap": zap, "trivy": normalize.trivy, "grype": normalize.grype,
+def defender(doc, repo: str) -> list[dict]:
+    """Microsoft Defender for Cloud: active security alerts (workload and App Service / VM / SQL threat detections, imported as
+    runtime findings) and unhealthy security recommendations (posture, imported as cloud-posture findings)."""
+    out = []
+    for item in _defender_items(doc):
+        pr = item.get("properties") if isinstance(item.get("properties"), dict) else item
+        if "alertDisplayName" in pr or ("alertType" in pr and "severity" in pr):
+            if str(pr.get("status") or "Active").lower() in ("dismissed", "resolved"):
+                continue
+            ids = [x for x in (pr.get("resourceIdentifiers") or []) if isinstance(x, dict) and x.get("azureResourceId")]
+            rid = (ids[0]["azureResourceId"] if ids else "") or str(pr.get("compromisedEntity") or "")
+            steps = pr.get("remediationSteps") or []
+            ent = pr.get("entities") or []
+            out.append({"engine": "runtime", "rule_id": "DFC-" + str(pr.get("alertType") or item.get("name") or "alert")[:80],
+                        "title": str(pr.get("alertDisplayName") or pr.get("alertType") or "Defender for Cloud alert")[:300],
+                        "severity": DEFENDER_SEV.get(str(pr.get("severity") or "").lower(), "medium"),
+                        "file": rid or "azure", "line": None, "category": "runtime", "provider": "azure", "account": _sub(rid),
+                        "resource": {"id": rid, "type": _rtype(rid), "name": rid.rsplit("/", 1)[-1] or str(pr.get("compromisedEntity") or "")},
+                        "evidence": str(pr.get("description") or "")[:300],
+                        "remediation": " ".join(steps if isinstance(steps, list) else [str(steps)])[:600] or
+                        "Investigate the resource in Defender for Cloud and isolate it if the activity is not expected.",
+                        "tactics": [t.strip() for t in str(pr.get("intent") or "").split(",") if t.strip()],
+                        "first_event": pr.get("startTimeUtc") or pr.get("timeGeneratedUtc"), "last_event": pr.get("endTimeUtc"),
+                        "entities": len(ent), "reachable": True, "exposure": "internal", "source_tool": "defender-for-cloud",
+                        "external_id": str(item.get("name") or pr.get("systemAlertId") or "") or None, "url": pr.get("alertUri")})
+        else:
+            st = (pr.get("status") or {}).get("code")
+            if str(st or "").lower() != "unhealthy":
+                continue
+            meta = pr.get("metadata") or {}
+            rd = pr.get("resourceDetails") or {}
+            rid = str(rd.get("Id") or rd.get("id") or "")
+            out.append({"engine": "cspm", "rule_id": "DFC-" + str(item.get("name") or pr.get("displayName") or "assessment")[:80],
+                        "title": str(pr.get("displayName") or meta.get("displayName") or "Defender for Cloud recommendation")[:300],
+                        "severity": DEFENDER_SEV.get(str(meta.get("severity") or "").lower(), "medium"),
+                        "file": rid or "azure", "line": None, "category": "configuration", "provider": "azure", "account": _sub(rid),
+                        "resource": {"id": rid, "type": _rtype(rid), "name": rid.rsplit("/", 1)[-1]},
+                        "evidence": str(meta.get("description") or pr.get("description") or "")[:300],
+                        "remediation": str(meta.get("remediationDescription") or "")[:600] or "Follow the recommendation in Defender for Cloud.",
+                        "exposure": "internal", "source_tool": "defender-for-cloud", "external_id": str(item.get("name") or "") or None})
+    return out
+
+
+def _sub(rid: str) -> str:
+    m = re.search(r"/subscriptions/([0-9a-fA-F-]{36})", rid or "")
+    return m.group(1).lower() if m else ""
+
+
+def _rtype(rid: str) -> str:
+    m = re.search(r"/providers/([^/]+/[^/]+)", rid or "")
+    return m.group(1).lower() if m else ""
+
+
+PARSERS = {"sarif": sarif, "defender": defender, "cyclonedx": cyclonedx, "zap": zap, "trivy": normalize.trivy, "grype": normalize.grype,
            "semgrep": normalize.semgrep, "gitleaks": normalize.gitleaks, "checkov": normalize.checkov, "bandit": normalize.bandit,
            "sonar": sonar}
 XML_PARSERS = {"burp": burp}

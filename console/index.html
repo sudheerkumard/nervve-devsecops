@@ -1994,6 +1994,7 @@ VIEWS.releases = async () => {
     `<b>Security</b>: ${(s.security.required_engines || []).join(", ")} · ${s.security.allow_warn ? "pass or warn" : "pass only"} · open ≤ ${lim(s.security.max_open)}`,
     s.quality.required ? `<b>Quality</b>: tests pass (≤ ${s.quality.max_failed || 0} failed)${s.quality.min_coverage != null ? ` · coverage ≥ ${s.quality.min_coverage}%` : ""}` : "<b>Quality</b>: not required",
     s.dast.required ? `<b>DAST</b>: after the previous stage, ≤ ${s.dast.max_age_days} days · open ≤ ${lim(s.dast.max_open)}` : "<b>DAST</b>: not required",
+    (s.artifacts || {}).required ? `<b>Build artifacts</b>: registered for this commit${s.artifacts.require_signature ? " and signed" : ""}` : "",
     s.pentest.required ? `<b>Pen test</b>: ${s.pentest.same_commit ? "this commit" : "within " + s.pentest.max_age_days + " days"} · passed · open ≤ ${lim(s.pentest.max_open)}` : "<b>Pen test</b>: not required",
     (s.approvals.mode === "change" ? "<b>Approvals</b>: change request approved by the CAB in your ITSM" :
       `<b>Approvals</b>: ${s.approvals.count} by ${(s.approvals.roles || []).join(" / ")}${s.approvals.mfa ? " · MFA" : ""} · valid ${s.approvals.valid_days} days${s.approvals.mode === "both" ? " + CAB approval of the change request" : ""}`),

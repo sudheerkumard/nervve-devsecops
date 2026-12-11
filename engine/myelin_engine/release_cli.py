@@ -12,6 +12,9 @@ stage through the platform's security, quality and approval gates.
   myelin deployed --repo shop --stage production --probe https://shop.example.com/health --watch-seconds 1800
                                                          # G6: watch the live service; unhealthy = failure, exit 3
   myelin last-good --repo shop --stage production --exclude "$GITHUB_SHA"             # the version to roll back to
+  myelin artifact register --repo shop --file dist/shop.zip --file out/Shop.1.2.0.nupkg --sign cosign
+                                                         # zip / NuGet / DACPAC: SHA-256 + signature, recorded for the commit
+  myelin artifact verify --repo shop --file dist/shop.zip --require-signed   # before deploying: is this what was built?
 
 The commit defaults to the CI's commit variable. Needs MYELIN_SERVER and MYELIN_API_KEY.
 """
@@ -22,7 +25,9 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import ssl
+import subprocess
 import sys
 import time
 import urllib.error
@@ -286,6 +291,98 @@ def cmd_last_good(a):
     return 0
 
 
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _run(cmd, timeout=300):
+    """Run an external signing / verification tool. Tests replace this."""
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)  # myelin:ignore[NM-SAST-010] -- fixed argument list, no shell
+    return r.returncode, (r.stdout + r.stderr).strip()
+
+
+def _need(tool, why):
+    if not shutil.which(tool):
+        raise SystemExit(f"myelin artifact: {tool} is not installed here, but is needed to {why}")
+
+
+def _signature(a, path):
+    """Sign and/or verify one artifact with the signing tool the team already uses. verified is true only when the tool
+    itself said so (exit 0)."""
+    method = a.sign or a.verify_signature
+    if not method:
+        return {"method": "none", "identity": "", "verified": False}
+    bundle = a.bundle or path + ".bundle"
+    issuer = a.issuer or "https://token.actions.githubusercontent.com"
+    if method == "cosign":
+        _need("cosign", "sign or verify with cosign")
+        if a.sign:
+            rc, out = _run(["cosign", "sign-blob", "--yes", "--bundle", bundle, path])
+            if rc:
+                raise SystemExit(f"myelin artifact: cosign could not sign {os.path.basename(path)}: {out[-300:]}")
+        if not a.identity:
+            raise SystemExit("myelin artifact: --identity (who may sign, e.g. the workflow's identity) is required to verify a cosign signature")
+        rc, out = _run(["cosign", "verify-blob", "--bundle", bundle, "--certificate-identity-regexp", a.identity,
+                        "--certificate-oidc-issuer", issuer, path])
+    elif method == "nuget":
+        _need("dotnet", "verify a NuGet package signature")
+        rc, out = _run(["dotnet", "nuget", "verify", path])
+    elif method == "authenticode":
+        if sys.platform == "win32":
+            rc, out = _run(["powershell", "-NoProfile", "-Command",
+                            f"if ((Get-AuthenticodeSignature -LiteralPath '{path}').Status -eq 'Valid') {{ exit 0 }} else {{ exit 1 }}"])
+        else:
+            _need("osslsigncode", "verify an Authenticode signature")
+            rc, out = _run(["osslsigncode", "verify", "-in", path])
+    elif method == "jarsigner":
+        _need("jarsigner", "verify a signed JAR")
+        rc, out = _run(["jarsigner", "-verify", path])
+    elif method == "gpg":
+        _need("gpg", "verify a GPG signature")
+        rc, out = _run(["gpg", "--verify", a.bundle or path + ".asc", path])
+    else:
+        raise SystemExit(f"myelin artifact: unknown signature method {method}")
+    if rc and a.require_signed:
+        raise SystemExit(f"myelin artifact: {os.path.basename(path)} failed {method} verification: {out[-300:]}")
+    return {"method": method, "identity": a.identity or "", "verified": rc == 0}
+
+
+def cmd_artifact(a):
+    files = _files(a.file)
+    if not files:
+        raise SystemExit("myelin artifact: --file matched nothing")
+    if a.name and len(files) > 1:
+        raise SystemExit("myelin artifact: --name works with a single --file")
+    commit, bad = _commit(a), 0
+    if not commit:
+        raise SystemExit("myelin artifact: no commit (set --commit or run inside CI)")
+    for path in files:
+        name, sha = a.name or os.path.basename(path), _sha256_file(path)
+        if a.action == "register":
+            sig = _signature(a, path)
+            r = _api(_server(a), "POST", "/api/v1/releases/artifacts",
+                     {"repo": a.repo, "commit": commit, "name": name, "sha256": sha, "version": a.version, "size": os.path.getsize(path),
+                      "signature": sig, "source": os.getenv("GITHUB_RUN_ID") and f"run {os.getenv('GITHUB_RUN_ID')}" or ""})
+            state = f"signed ({sig['method']})" if sig["verified"] else "not signed"
+            print(f"myelin artifact: registered {name} sha256:{sha[:12]} for {a.repo}@{commit[:12]} · {state} (id {r['id']})")
+        else:
+            r = _api(_server(a), "POST", "/api/v1/releases/artifacts/verify", {"repo": a.repo, "commit": commit, "name": name, "sha256": sha})
+            rec = r.get("recorded")
+            if not r["ok"]:
+                print(f"myelin artifact: BLOCKED {name}: {r['reason']}", file=sys.stderr)
+                bad += 1
+            elif a.require_signed and not rec["signature"]["verified"]:
+                print(f"myelin artifact: BLOCKED {name}: matches the build but was not signed", file=sys.stderr)
+                bad += 1
+            else:
+                print(f"myelin artifact: {name} {r['reason']}")
+    return 1 if bad else 0
+
+
 def add_arguments(sub):
     q = sub.add_parser("quality", help="upload test results and code coverage for a commit (quality gate evidence)")
     q.add_argument("--repo", required=True); q.add_argument("--commit"); q.add_argument("--server")
@@ -327,10 +424,23 @@ def add_arguments(sub):
                                                                               help="keep probing for this long (G6 watch window)")
     d.add_argument("--interval", type=int, default=30); d.add_argument("--max-failures", type=int, default=0,
                                                                        help="failed probes tolerated per URL")
+    r = sub.add_parser("artifact", help="register or verify a build artifact that is not a container image (zip, NuGet, DACPAC ...)")
+    r.add_argument("action", choices=["register", "verify"])
+    r.add_argument("--repo", required=True); r.add_argument("--commit"); r.add_argument("--server")
+    r.add_argument("--file", action="append", required=True, help="artifact file(s); globs allowed; repeat for several")
+    r.add_argument("--name", help="name to record (default: the file name)"); r.add_argument("--version")
+    r.add_argument("--sign", choices=["cosign"], help="sign the file now (cosign keyless sign-blob), then verify it")
+    r.add_argument("--verify-signature", choices=["cosign", "nuget", "authenticode", "jarsigner", "gpg"],
+                   help="verify a signature made earlier with the signing tool you already use")
+    r.add_argument("--bundle", help="cosign bundle or detached signature file (default: <file>.bundle / <file>.asc)")
+    r.add_argument("--identity", help="cosign: who may have signed (regular expression on the certificate identity)")
+    r.add_argument("--issuer", help="cosign: OIDC issuer (default: GitHub Actions)")
+    r.add_argument("--require-signed", action="store_true",
+                   help="register: fail when the signature does not verify; verify: fail when the build was not signed")
     g = sub.add_parser("last-good", help="the version to roll back to: the last successful, healthy deployment of a stage")
     g.add_argument("--repo", required=True); g.add_argument("--stage", default="production"); g.add_argument("--server")
     g.add_argument("--environment"); g.add_argument("--commit"); g.add_argument("--exclude", help="commit to skip (default: this build's)")
     g.add_argument("--format", choices=["json", "commit", "artifact"], default="json")
 
 
-COMMANDS = {"quality": cmd_quality, "pentest": cmd_pentest, "promote": cmd_promote, "deployed": cmd_deployed, "last-good": cmd_last_good}
+COMMANDS = {"quality": cmd_quality, "pentest": cmd_pentest, "promote": cmd_promote, "deployed": cmd_deployed, "last-good": cmd_last_good, "artifact": cmd_artifact}

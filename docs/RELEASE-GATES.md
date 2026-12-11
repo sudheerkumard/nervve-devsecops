@@ -80,6 +80,30 @@ It warns when the gate would now block that version (for example a new known-exp
 decision, not a reflex. API: `GET /api/v1/releases/last-good`. Rolled-back and failed deployments feed change failure
 rate and time to restore.
 
+## Build artifacts that are not container images
+
+Container images are signed and verified with cosign. For everything else you ship (zip packages, NuGet packages,
+DACPACs, MSI and installer files, JARs) register the exact file the pipeline built, then check it again just before it
+is deployed:
+
+```bash
+# after the build: SHA-256 (and, when you sign, the signature) recorded for the commit
+myelin artifact register --repo shop --file dist/shop.zip --file out/Shop.1.2.0.nupkg --file out/Shop.dacpac \
+  --version 1.2.0 --sign cosign --identity "github.com/acme/shop/.github/workflows/.*"
+# in the deploy job, on the machine or runner that will deploy it (exit 1 blocks):
+myelin artifact verify --repo shop --file dist/shop.zip --require-signed
+```
+
+`--sign cosign` signs the file keyless with the pipeline's identity and verifies it straight away. If you sign with
+another tool, run it first and pass `--verify-signature nuget` (`dotnet nuget verify`), `authenticode`
+(`Get-AuthenticodeSignature`, or `osslsigncode` off Windows), `jarsigner` or `gpg`; the result is recorded only when the
+tool itself says the signature is valid. `verify` fails when the file was never registered for the commit, or when its
+SHA-256 differs from what the pipeline built (a swapped or tampered file).
+
+A stage can require this: set `artifacts.required` (and `artifacts.require_signature`) in the stage definition, and
+the promotion waits until every file registered for the commit is signed. API: `POST /api/v1/releases/artifacts`,
+`GET /api/v1/releases/artifacts?repo=&commit=`, `POST /api/v1/releases/artifacts/verify`.
+
 ## Approval by the change advisory board (CAB)
 
 A stage's approvals have a mode: `people` (default: named roles approve in RAT Flea DevSec), `change` (the change
