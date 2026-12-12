@@ -648,12 +648,12 @@ const NAV = [
   ["Cloud & runtime", [["cnapp", "Cloud overview"], ["cloud", "Cloud posture"], ["kubernetes", "Kubernetes posture"], ["identities", "Identities & entitlements"], ["runtime", "Runtime protection"]]],
   ["Demo", [["live", "Live scan"]]],
   ["Governance", [["compliance", "Compliance"], ["cra", "EU CRA readiness"], ["policies", "Policy as code"], ["policyLifecycle", "Policy lifecycle"], ["exceptions", "Exception register"], ["memory", "Triage memory"], ["audit", "Audit log"], ["tokens", "Access tokens"], ["integrations", "Integrations"]]],
-  ["Enterprise", [["eecc", "Command centre"], ["eeunits", "Business units"], ["eereports", "Reports & escalation"], ["eechange", "Change control"], ["eeai", "AI assistant access"], ["eeedition", "Community vs Enterprise"]]],
+  ["Enterprise", [["eecc", "Command centre"], ["eeunits", "Business units"], ["eereports", "Reports & escalation"], ["eechange", "Change control"], ["eesync", "Ticket sync"], ["eescim", "User provisioning"], ["eedrift", "Drift & break-glass alerts"], ["eeai", "AI assistant access"], ["eeedition", "Community vs Enterprise"]]],
   ["About", [["why", "Why RAT Flea DevSec"]]]
 ];
 /* Enterprise pages a Community console shows as previews; an Enterprise build replaces them with the working pages. */
-const ENT_LOCKED = new Set(["eecc", "eeunits", "eeai", "eereports", "eechange"]);
-const TITLES = {integrity:["Release integrity","Sealed manifests, per-target rollout, drift and unauthorised changes, classification and break-glass"],eecc:["Command centre","Enterprise edition — one page for leadership across every business unit"],eeunits:["Business units","Enterprise edition — repositories grouped by unit, with delegated administrators and SLA goals"],eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
+const ENT_LOCKED = new Set(["eecc", "eeunits", "eeai", "eereports", "eechange", "eesync", "eescim", "eedrift"]);
+const TITLES = {eesync:["Ticket sync","Enterprise edition — ticket state and owner read back onto every finding; a closed ticket is never taken as a fix"],eescim:["User provisioning","Enterprise edition — people and groups follow Entra ID or Okta, and leavers lose access at once"],eedrift:["Drift & break-glass alerts","Enterprise edition — instant alerts when something runs that nobody approved"],integrity:["Release integrity","Sealed manifests, per-target rollout, drift and unauthorised changes, classification and break-glass"],eecc:["Command centre","Enterprise edition — one page for leadership across every business unit"],eeunits:["Business units","Enterprise edition — repositories grouped by unit, with delegated administrators and SLA goals"],eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
 function renderNav(cur) {
   const ct = {findings: S.api["/api/summary"].kpis.open_findings, pipelines: S.api["/api/summary"].kpis.blocked_24h};
   $("#nav").innerHTML = NAV.map(([g, items]) => `<div class="grp">${g}</div>` + items.map(([id, l]) =>
@@ -679,7 +679,10 @@ const SEGMENT_EE = {
   "Demo": ["eeai", "scans requested and results explained from Claude, GitHub Copilot or Cursor, with each person's own permissions"],
   "Governance": ["eecc", "audit readiness per business unit, a board pack to print or save as PDF, and change requests with evidence in ServiceNow or your ITSM with the CAB as the approval"],
   "Commercial": ["eeedition", "a commercial licence, supported and sovereign deployments, and the automation pages marked ENT"]};
-const SEGMENT_PAGE_EE = {releases: ["eechange", "GitHub deployments held by this release gate, change requests raised with the evidence, and the CAB decision as the production approval"],
+const SEGMENT_PAGE_EE = {findings: ["eesync", "ticket state and owner read back from Jira, ServiceNow, Azure Boards or myRequest, and a ticket closed without a fix flagged or reopened"],
+  integrity: ["eedrift", "an instant alert when a target runs something that nobody approved, or when break-glass access is granted or used"],
+  tokens: ["eescim", "user provisioning from Entra ID or Okta: a person who leaves loses access, sessions and tokens at once"],
+  releases: ["eechange", "GitHub deployments held by this release gate, change requests raised with the evidence, and the CAB decision as the production approval"],
   pipelines: ["eechange", "the same gate enforced inside GitHub through a deployment protection rule, with ITSM change requests"]};
 async function segmentStrip(v) {
   const seg = (NAV.find(([, items]) => items.some(([id]) => id === v)) || [])[0];
@@ -2686,6 +2689,67 @@ VIEWS.eechange = async () => {
       "<b>Secure by design</b> — signed webhooks, secrets in your vault, every decision in the audit trail."])}</div></div>`;
 };
 
+VIEWS.eesync = async () => {
+  $("#view").innerHTML = `<div class="hero"><span class="entbadge">ENTERPRISE EDITION</span>
+    <h2 style="margin-top:10px">Tickets that tell the truth: a closed ticket is never taken as a fix.</h2>
+    <div class="muted">Every finding already gets a ticket in Jira, ServiceNow, Azure Boards or myRequest. Enterprise reads the ticket back: state and owner appear on the finding, and a ticket closed while the issue is still there is flagged or reopened with a comment.</div>${eeCTA()}</div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><div class="entprev"><span class="lbl">PREVIEW · TICKETS READ BACK</span>
+      <table><tr><th>Finding</th><th>Ticket</th><th>State</th><th>Owner</th></tr>
+      <tr><td>SQL injection in orders/search.py</td><td class="mono">PAY-1423</td><td><span class="chip ok">In progress</span></td><td>A. Khan</td></tr>
+      <tr><td>Log4j 2.14.1 in payments-api</td><td class="mono">PAY-1391</td><td><span class="chip bad">Closed · not fixed</span></td><td>R. Iyer</td></tr>
+      <tr><td>Public storage bucket</td><td class="mono">CHG-88120</td><td><span class="chip warn">Reopened</span></td><td>Cloud team</td></tr></table>
+      <div class="small muted" style="margin-top:8px">PAY-1391 was closed, but the next scan still sees the vulnerable package. It is flagged, or reopened with a comment, until the scan confirms the fix.</div></div></div>
+    <div class="card"><h3>Why it matters</h3>${eeList([
+      "<b>No false “done”</b> — closing a ticket does not close a finding. Only a verified fix does.",
+      "<b>One picture of who is on it</b> — ticket state and assignee shown on every finding, from any of the four systems.",
+      "<b>Polling or webhooks</b> — the background worker syncs on your schedule, or Jira and Azure DevOps push changes the moment they happen.",
+      "<b>Reopen policy</b> — flag only, or reopen the ticket with a comment (at most three times).",
+      "<b>Safe by design</b> — webhook secrets in your vault, and one failing ticket system never stops the others."])}
+      <p class="muted small">Community edition: a ticket is raised for each finding and resolved when the finding is fixed.</p></div></div>`;
+};
+
+VIEWS.eescim = async () => {
+  $("#view").innerHTML = `<div class="hero"><span class="entbadge">ENTERPRISE EDITION</span>
+    <h2 style="margin-top:10px">Someone leaves the company. Their access ends in seconds, not at the next review.</h2>
+    <div class="muted">Entra ID, Okta or any SCIM 2.0 client creates, updates and deactivates people and groups. A person deactivated there is refused at their very next request, and their console sessions and personal tokens are revoked at once.</div>${eeCTA()}</div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><div class="entprev"><span class="lbl">PREVIEW · A LEAVER, END TO END</span>
+      <div class="small" style="line-height:2">
+      <b>09:02</b> HR marks <span class="mono">dora@acme.com</span> as left in Entra ID<br>
+      <b>09:02</b> Entra sends <span class="mono">PATCH /scim/v2/Users</span> · <span class="chip bad">active = false</span><br>
+      <b>09:02</b> Console sessions revoked · 2 personal access tokens revoked<br>
+      <b>09:03</b> Dora's next API call → <span class="chip bad">403 account deactivated</span><br>
+      <span class="muted">Audit log records who, when and why.</span></div></div></div>
+    <div class="card"><h3>What you get</h3>${eeList([
+      "<b>Joiners, movers and leavers handled by your identity provider</b> — no second place to remember to remove people.",
+      "<b>Instant lock-out</b> — JWT, console session and personal token are all refused; deleted people stay out until provisioned again.",
+      "<b>Roles can follow groups</b> — map identity groups to roles, or keep sign-in roles in charge.",
+      "<b>Minimal data</b> — only the attributes used are stored; the SCIM token is shown once and kept in your vault.",
+      "<b>Auditor-friendly</b> — evidence that access follows the HR record."])}
+      <p class="muted small">Community edition: single sign-on with MFA and roles; people are removed in your identity provider and by an administrator.</p></div></div>`;
+};
+
+VIEWS.eedrift = async () => {
+  $("#view").innerHTML = `<div class="hero"><span class="entbadge">ENTERPRISE EDITION</span>
+    <h2 style="margin-top:10px">If something runs that nobody approved, your team hears about it first.</h2>
+    <div class="muted">Community shows drift and unauthorised changes on the Release integrity page. Enterprise sends the alert the moment a target differs from what was approved, or when break-glass access is granted or used, and counts them on the command centre.</div>${eeCTA()}</div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><div class="entprev"><span class="lbl">PREVIEW · ALERT IN MICROSOFT TEAMS</span>
+      <div style="font-weight:700;margin:6px 0 4px;color:var(--crit)">UNAUTHORISED change: shop-web on prod-iis-02</div>
+      <div class="small" style="line-height:1.7">Running <span class="mono">7c1d90ee4b23</span>, which never passed the release gate for production.<br>Reported by <b>ci-observer</b> at 14:32. Investigate the change, then redeploy the approved release or approve the new one through the gate.</div></div>
+      <div class="entprev" style="margin-top:16px"><span class="lbl">PREVIEW · BREAK-GLASS ALERT IN SLACK</span>
+      <div style="font-weight:700;margin:6px 0 4px;color:var(--high)">BREAK-GLASS granted: payments-api to Production</div>
+      <div class="small" style="line-height:1.7">oncall.lead allowed releasing <span class="mono">41d8e6c0aa19</span> without the normal approvals. Incident INC0012345: payment outage, rollback not possible.<br>Expires 16:40 UTC · review due in 3 days by someone else.</div></div></div>
+    <div class="card"><h3>What you get</h3>${eeList([
+      "<b>Instant alerts</b> to Teams, Slack, webhooks or email, once per problem, not once per scan.",
+      "<b>Drift versus unauthorised</b> — a missed deployment or a manual file change is different from something that never passed the gate.",
+      "<b>Break-glass never goes unnoticed</b> — granted and used are both announced, with the incident and the review date.",
+      "<b>On the command centre</b> — unauthorised or drifted targets and break-glass use in the last 30 days, per business unit.",
+      "<b>Same rules as other alerts</b> — choose stages and business units, send a sample, audited delivery."])}
+      <p class="muted small">Community edition: the Release integrity page lists drift, unauthorised changes and break-glass reviews.</p></div></div>`;
+};
+
 VIEWS.eeedition = async () => {
   const Y = '<span class="chip ok">Included</span>', E = '<span class="entbadge">ENTERPRISE</span>';
   const rows = [["All engines, the scan CLI and this console", Y, Y], ["Policy as code, release gates and approvals for every stage", Y, Y],
@@ -2698,6 +2762,10 @@ VIEWS.eeedition = async () => {
     ["<b>AI assistant access to the whole platform</b>", "—", E], ["<b>Scheduled reports</b> to Teams, Slack, webhooks or email, per business unit", "—", E],
     ["<b>SLA escalation</b> of overdue findings", "—", E], ["<b>Instant pipeline alerts</b> to Teams, Slack, webhooks or email", "—", E],
     ["Post-deploy health watch (<span class='mono'>--probe</span>) and rollback target (<span class='mono'>myelin last-good</span>)", Y, Y],
+    ["<b>Two-way ticket sync</b>: ticket state and owner on every finding, closed-but-not-fixed flagged or reopened", "Ticket raised and resolved", E],
+    ["<b>User provisioning (SCIM)</b> from Entra ID or Okta, with instant lock-out of leavers", "Single sign-on, manual removal", E],
+    ["<b>Drift and break-glass alerts</b> to Teams, Slack, webhooks or email", "Listed on the Release integrity page", E],
+    ["Release manifest, approvals bound to what ships, drift detection, break-glass, G0 classification", Y, Y],
     ["<b>Change control</b>: GitHub deployment protection rule, ITSM change requests, CAB approval", "—", E], ["Licence", "GNU AGPL-3.0", "Commercial, without the AGPL's obligations"],
     ["Deployment", "Self-hosted: Compose, Helm, air-gapped", "Also hosted SaaS, dedicated and sovereign in-country"],
     ["Support", "Documentation and community", "Support with service levels and a named contact"]];
