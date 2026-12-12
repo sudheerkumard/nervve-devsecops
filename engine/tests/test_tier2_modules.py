@@ -131,3 +131,14 @@ def test_model_suggestions_are_labelled_and_never_executable():
     got = pp.model_suggestions(plan, "{}", lambda *a, **k: '[{"title": "Try X", "why": "w", "steps": ["a", "b"]}, {"bad": 1}]')
     assert len(got) == 1 and got[0]["origin"] == "model" and got[0]["status"] == "proposed"
     assert pp.model_suggestions(plan, "{}", lambda *a, **k: None) == []
+
+
+def test_dockerfile_signature_credential_and_permission_checks():
+    from myelin_engine import iac_checks
+    bad = ("FROM python:3.12\nRUN apt-get install -y --allow-unauthenticated curl\nCOPY .ssh /root/.ssh\n"
+           "RUN chmod -R 777 /app\nUSER 10001\n")
+    ids = {f["rule_id"] for f in iac_checks.dockerfile(bad, "Dockerfile", "r")}
+    assert {"NM-IAC-017", "NM-IAC-018", "NM-IAC-019"} <= ids
+    good = "FROM python:3.12\nRUN apt-get install -y curl\nCOPY app/ /app/\nRUN chmod 750 /app\nUSER 10001\n"
+    ids = {f["rule_id"] for f in iac_checks.dockerfile(good, "Dockerfile", "r")}
+    assert not ({"NM-IAC-017", "NM-IAC-018", "NM-IAC-019"} & ids)

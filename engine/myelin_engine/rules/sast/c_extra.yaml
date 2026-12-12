@@ -1,0 +1,55 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for C and C++: wrong sizes in bounded copies, unchecked allocation and stack allocation.
+# Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.c.copy-size-from-source
+    languages: [c, cpp]
+    severity: ERROR
+    message: >-
+      A bounded copy uses the size of the source, or the length of the source, as the limit. The limit must come from
+      the destination, otherwise the call still overruns it. Use the destination size minus one and terminate the string.
+    metadata: {cwe: "CWE-787", owasp: "A04:2021", confidence: high, category: memory}
+    pattern-either:
+      - pattern: strncpy($D, $S, sizeof($S))
+      - pattern: strncpy($D, $S, strlen($S))
+      - pattern: memcpy($D, $S, strlen($S))
+      - pattern: strncat($D, $S, strlen($S))
+      - pattern: strncat($D, $S, sizeof($D))
+  - id: nervve.c.allocation-not-checked
+    languages: [c, cpp]
+    severity: WARNING
+    message: >-
+      The result of an allocation is used without checking for NULL. When memory is short the program writes through a
+      null pointer and crashes, and on some systems the write lands in mapped memory an attacker controls. Test the
+      pointer before using it.
+    metadata: {cwe: "CWE-476", owasp: "A04:2021", confidence: medium, category: memory}
+    patterns:
+      - pattern: |
+          $P = $ALLOC(...);
+          $P->$F = $V;
+      - pattern-not: |
+          $P = $ALLOC(...);
+          if ($P == NULL) {...}
+          ...
+      - pattern-not: |
+          $P = $ALLOC(...);
+          if (!$P) {...}
+          ...
+      - metavariable-regex:
+          metavariable: $ALLOC
+          regex: '^(malloc|calloc|realloc|xmalloc)$'
+  - id: nervve.c.stack-allocation-from-variable
+    languages: [c, cpp]
+    severity: WARNING
+    message: >-
+      Stack memory is allocated with a size taken from a variable. A large value overflows the stack and, on many
+      platforms, lets an attacker move the stack pointer into other memory. Use the heap with a checked, bounded size.
+    metadata: {cwe: "CWE-770", owasp: "A04:2021", confidence: medium, category: memory}
+    patterns:
+      - pattern-either:
+          - pattern: alloca($N)
+          - pattern: __builtin_alloca($N)
+      - metavariable-regex:
+          metavariable: $N
+          regex: '^[A-Za-z_][A-Za-z0-9_\.\->]*$'

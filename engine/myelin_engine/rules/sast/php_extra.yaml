@@ -1,0 +1,50 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for PHP: information disclosure, uploads, native code and logging of secrets.
+# Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.php.phpinfo-left-in-code
+    languages: [php]
+    severity: WARNING
+    message: >-
+      phpinfo() prints the PHP version, loaded modules, paths and environment variables, which is a map for an attacker.
+      Remove it from code that runs on servers.
+    metadata: {cwe: "CWE-200", owasp: "A05:2021", confidence: high, category: disclosure}
+    pattern: phpinfo(...)
+  - id: nervve.php.upload-moved-under-client-name
+    languages: [php]
+    severity: ERROR
+    message: >-
+      An uploaded file is moved to a path built from the name the client sent. A crafted name such as shell.php plants
+      a script that the server then runs, or escapes the folder. Generate the stored name, allow-list the extension and
+      keep uploads outside the web root.
+    metadata: {cwe: "CWE-434", owasp: "A04:2021", confidence: high, category: file}
+    pattern-either:
+      - pattern: move_uploaded_file($T, $D . $_FILES[...][...])
+      - pattern: move_uploaded_file($T, $D . basename($_FILES[...][...]))
+      - pattern: move_uploaded_file($T, "...{$_FILES[...][...]}...")
+  - id: nervve.php.native-code-bridge
+    languages: [php]
+    severity: WARNING
+    message: >-
+      FFI loads a native library and declares its functions at runtime. A library or declaration taken from a variable
+      lets an attacker run their own native code. Use a fixed, absolute library path and fixed declarations.
+    metadata: {cwe: "CWE-829", owasp: "A08:2021", confidence: low, category: configuration}
+    patterns:
+      - pattern-either:
+          - pattern: FFI::cdef($DECL, $LIB)
+          - pattern: FFI::cdef($DECL)
+          - pattern: FFI::load($F)
+      - pattern-not: FFI::cdef("...", "...")
+      - pattern-not: FFI::load("...")
+  - id: nervve.php.secret-written-to-log
+    languages: [php]
+    severity: WARNING
+    message: >-
+      A value that looks like a password, token or key is written to the log. Logs are widely readable and kept for
+      long. Log an identifier or a masked value instead.
+    metadata: {cwe: "CWE-532", owasp: "A09:2021", confidence: medium, category: logging}
+    pattern-either:
+      - pattern: error_log("..." . $PASSWORD)
+      - pattern: $LOG->$M("...", [..., "password" => $X, ...])
+      - pattern: error_log(..., $_POST["password"], ...)

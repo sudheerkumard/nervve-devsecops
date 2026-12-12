@@ -2,7 +2,7 @@
 
 # Detection rules
 
-RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
+RAT Flea DevSec ships **808 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
 
 <div class="grid cards" markdown>
 
@@ -16,7 +16,7 @@ RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detect
 
     ---
 
-    186 rules · [jump](#sast-taint)
+    226 rules · [jump](#sast-taint)
 
 -   **Secrets**
 
@@ -28,7 +28,7 @@ RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detect
 
     ---
 
-    147 rules · [jump](#iac)
+    150 rules · [jump](#iac)
 
 -   **Database migrations**
 
@@ -199,6 +199,9 @@ RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.c.double-free` | The same pointer is freed twice with no new allocation in between. | :material-alert:{ .high } high | CWE-415 |
 | `nervve.c.use-after-free` | The pointer is used after it was freed. | :material-alert:{ .high } high | CWE-416 |
 | `nervve.c.allocation-size-overflow` | The allocation size is computed with unchecked arithmetic. | :material-alert-circle-outline:{ .med } medium | CWE-190 |
+| `nervve.c.copy-size-from-source` | A bounded copy uses the size of the source, or the length of the source, as the limit. | :material-alert:{ .high } high | CWE-787 |
+| `nervve.c.allocation-not-checked` | The result of an allocation is used without checking for NULL. | :material-alert-circle-outline:{ .med } medium | CWE-476 |
+| `nervve.c.stack-allocation-from-variable` | Stack memory is allocated with a size taken from a variable. | :material-alert-circle-outline:{ .med } medium | CWE-770 |
 | `nervve.csharp.sql-injection` | SQL statement built from untrusted request data. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.csharp.command-injection` | Process started with a command line built from untrusted input. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.csharp.path-traversal` | File path built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
@@ -208,6 +211,11 @@ RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.csharp.unsafe-deserialisation` | An insecure .NET serializer (BinaryFormatter, NetDataContractSerializer, LosFormatter, SoapFormatter) | :material-alert:{ .high } high | CWE-502 |
 | `nervve.csharp.tls-verification-disabled` | TLS certificate validation always succeeds, so any machine on the network path can impersonate the server. | :material-alert:{ .high } high | CWE-295 |
 | `nervve.csharp.weak-crypto` | Broken or weak cryptography (MD5, SHA1, DES, TripleDES, RC2 or ECB mode). | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.csharp.regex-without-timeout` | A regular expression is built or used without a time limit. | :material-alert-circle-outline:{ .med } medium | CWE-1333 |
+| `nervve.csharp.runtime-code-evaluation` | Text is compiled and run as C# at runtime. | :material-alert:{ .high } high | CWE-94 |
+| `nervve.csharp.assembly-loaded-from-variable` | An assembly or native library is loaded from a path or bytes held in a variable. | :material-alert-circle-outline:{ .med } medium | CWE-427 |
+| `nervve.csharp.secret-written-to-log` | A value that looks like a password, token or key is written to the log. | :material-alert-circle-outline:{ .med } medium | CWE-532 |
+| `nervve.csharp.upload-saved-under-client-name` | An uploaded file is stored under the name the client sent. | :material-alert:{ .high } high | CWE-434 |
 | `nervve.csharp.jwt-validation-disabled` | JWT validation is switched off for the signature, issuer, audience or lifetime; forged or expired tokens are accepted. | :material-alert:{ .high } high | CWE-347 |
 | `nervve.csharp.jwt-issuer-audience-not-validated` | JWT issuer or audience validation is off, so tokens issued for another application are accepted. | :material-alert-circle-outline:{ .med } medium | CWE-287 |
 | `nervve.csharp.cors-any-origin-with-credentials` | CORS accepts every origin with credentials (SetIsOriginAllowed(_ => true) | :material-alert:{ .high } high | CWE-942 |
@@ -225,6 +233,11 @@ RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.go.tls-verification-disabled` | TLS certificate verification is disabled (InsecureSkipVerify), so any machine on the network path can impersonate the server. | :material-alert:{ .high } high | CWE-295 |
 | `nervve.go.weak-crypto` | Broken or weak cryptography (MD5, SHA-1, DES, 3DES or RC4). | :material-alert-circle-outline:{ .med } medium | CWE-327 |
 | `nervve.go.weak-random` | math/rand is predictable. | :material-information-outline:{ .low } low | CWE-338 |
+| `nervve.go.upload-saved-under-client-name` | An uploaded file is saved under the name the client sent. | :material-alert:{ .high } high | CWE-434 |
+| `nervve.go.world-writable-file-mode` | A file or directory is created writable by every user, so any local account can replace it. | :material-alert-circle-outline:{ .med } medium | CWE-732 |
+| `nervve.go.http-client-without-timeout` | The HTTP client has no timeout, so a server that never answers holds the goroutine and its connection forever. | :material-alert-circle-outline:{ .med } medium | CWE-400 |
+| `nervve.go.secret-written-to-log` | A value that looks like a password, token or key is written to the log. | :material-alert-circle-outline:{ .med } medium | CWE-532 |
+| `nervve.go.object-reference-from-request` | A record is fetched by an identifier taken straight from the request, with no check that it belongs to the caller. | :material-information-outline:{ .low } low | CWE-639 |
 | `nervve.go.jwt-unverified` | The JWT is parsed without verifying its signature; anyone can forge its claims. | :material-alert:{ .high } high | CWE-347 |
 | `nervve.go.insecure-tls-version` | TLS 1.0/1.1 is allowed. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
 | `nervve.go.zip-slip` | An archive entry name is joined to the target path without checking it stays inside it (zip slip). | :material-alert-circle-outline:{ .med } medium | CWE-22 |
@@ -251,6 +264,11 @@ RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.java.unsafe-deserialisation` | Java native deserialisation (ObjectInputStream.readObject, XMLDecoder) | :material-alert:{ .high } high | CWE-502 |
 | `nervve.java.xxe` | An XML parser is created without disabling DOCTYPE declarations or external entities (XXE). | :material-alert-circle-outline:{ .med } medium | CWE-611 |
 | `nervve.java.tls-verification-disabled` | TLS certificate or host-name verification is disabled (trust-all TrustManager or HostnameVerifier), so any machine on the network path can i | :material-alert:{ .high } high | CWE-295 |
+| `nervve.java.pbkdf2-low-iterations` | Password-based key derivation runs too few iterations, so stolen hashes or keys can be guessed quickly. | :material-alert-circle-outline:{ .med } medium | CWE-916 |
+| `nervve.java.allocation-sized-by-request` | A buffer is sized by a number taken from the request, so one request can ask for gigabytes and bring the service down. | :material-alert-circle-outline:{ .med } medium | CWE-789 |
+| `nervve.java.secret-written-to-log` | A value that looks like a password, token or key is written to the log. | :material-alert-circle-outline:{ .med } medium | CWE-532 |
+| `nervve.java.object-reference-from-request` | A record is fetched by an identifier taken straight from the request, with no check that it belongs to the caller. | :material-information-outline:{ .low } low | CWE-639 |
+| `nervve.java.upload-saved-under-client-name` | An uploaded file is written under the name the client sent. | :material-alert:{ .high } high | CWE-434 |
 | `nervve.java.spring-csrf-disabled` | CSRF protection is disabled. | :material-alert-circle-outline:{ .med } medium | CWE-352 |
 | `nervve.java.cors-any-origin-with-credentials` | CORS allows every origin with credentials; any site can call the API as the signed-in user. | :material-alert:{ .high } high | CWE-942 |
 | `nervve.java.jwt-signature-not-verified` | The token is parsed without verifying its signature (parse / parseClaimsJwt / unsecured), so anyone can forge claims. | :material-alert:{ .high } high | CWE-347 |
@@ -278,6 +296,12 @@ RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.js.nosql-where-injection` | A MongoDB $where clause (server-side JavaScript) | :material-alert:{ .high } high | CWE-943 |
 | `nervve.js.log-injection` | Request data is written to the log unmodified. | :material-information-outline:{ .low } low | CWE-117 |
 | `nervve.js.mass-assignment` | The whole request body is written to a database model, so a client can set fields it should not control (role, isAdmin, balance). | :material-alert-circle-outline:{ .med } medium | CWE-915 |
+| `nervve.js.graphql-no-depth-limit` | The GraphQL server is created without validation rules, so a deeply nested or very wide query can use unlimited CPU and memory. | :material-alert-circle-outline:{ .med } medium | CWE-770 |
+| `nervve.js.graphql-introspection-enabled` | GraphQL introspection is switched on explicitly. | :material-information-outline:{ .low } low | CWE-200 |
+| `nervve.js.upload-without-limits` | File uploads are accepted with no size limit and no file filter, so a client can fill the disk or store any type of file. | :material-alert-circle-outline:{ .med } medium | CWE-434 |
+| `nervve.js.admin-route-without-middleware` | A route under an administrative path is registered with a handler and nothing in front of it, so no authentication or role check runs for it | :material-alert-circle-outline:{ .med } medium | CWE-862 |
+| `nervve.js.secret-written-to-log` | A value that looks like a password, token or key is written to the log. | :material-alert-circle-outline:{ .med } medium | CWE-532 |
+| `nervve.js.object-reference-from-request` | A record is fetched by an identifier taken straight from the request, with no check that it belongs to the caller. | :material-information-outline:{ .low } low | CWE-639 |
 | `nervve.js.cors-reflect-origin` | CORS trusts every origin (or echoes the caller's origin) | :material-alert:{ .high } high | CWE-942 |
 | `nervve.js.postmessage-any-origin` | postMessage to "*" sends the data to whatever page is in the target window. | :material-alert-circle-outline:{ .med } medium | CWE-345 |
 | `nervve.js.weak-random-token` | Math.random() | :material-alert-circle-outline:{ .med } medium | CWE-338 |
@@ -303,6 +327,10 @@ RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.php.xss` | Request data is echoed into the page without HTML encoding (cross-site scripting). | :material-alert-circle-outline:{ .med } medium | CWE-79 |
 | `nervve.php.open-redirect` | Redirect to a location from request data, usable for phishing. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
 | `nervve.php.weak-crypto` | A fast hash (md5/sha1) | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.php.phpinfo-left-in-code` | phpinfo() | :material-alert-circle-outline:{ .med } medium | CWE-200 |
+| `nervve.php.upload-moved-under-client-name` | An uploaded file is moved to a path built from the name the client sent. | :material-alert:{ .high } high | CWE-434 |
+| `nervve.php.native-code-bridge` | FFI loads a native library and declares its functions at runtime. | :material-alert-circle-outline:{ .med } medium | CWE-829 |
+| `nervve.php.secret-written-to-log` | A value that looks like a password, token or key is written to the log. | :material-alert-circle-outline:{ .med } medium | CWE-532 |
 | `nervve.php.unsafe-deserialisation` | unserialize() | :material-alert:{ .high } high | CWE-502 |
 | `nervve.php.path-traversal` | A file path comes straight from the request; ../ reads or writes any file the web server can access. | :material-alert:{ .high } high | CWE-22 |
 | `nervve.php.xxe` | External entities are enabled for the XML parser; crafted XML reads local files. | :material-alert:{ .high } high | CWE-611 |
@@ -327,6 +355,14 @@ RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.python.weak-cipher` | Broken or weak cryptography (DES, RC4, Blowfish, or a block cipher in ECB mode). | :material-alert-circle-outline:{ .med } medium | CWE-327 |
 | `nervve.python.weak-password-hash` | A fast general-purpose hash (MD5, SHA-1 or SHA-256) | :material-alert-circle-outline:{ .med } medium | CWE-916 |
 | `nervve.python.flask-secret-hardcoded` | The web framework's session-signing key is a constant in the source code. | :material-alert:{ .high } high | CWE-798 |
+| `nervve.python.unrestricted-file-upload` | An uploaded file is saved under the name the client chose. | :material-alert:{ .high } high | CWE-434 |
+| `nervve.python.http-request-without-timeout` | The request has no timeout, so a server that never answers holds the worker forever and a few slow responses can exhaust the service. | :material-alert-circle-outline:{ .med } medium | CWE-400 |
+| `nervve.python.secret-written-to-log` | A value that looks like a password, token or key is written to the log. | :material-alert-circle-outline:{ .med } medium | CWE-532 |
+| `nervve.python.object-reference-from-request` | A record is fetched by an identifier taken straight from the request, with no check that it belongs to the caller. | :material-information-outline:{ .low } low | CWE-639 |
+| `nervve.python.native-library-by-bare-name` | A native library is loaded by a bare file name, so the operating system searches its own folders and the current directory and a planted fil | :material-alert-circle-outline:{ .med } medium | CWE-427 |
+| `nervve.python.os-system-built-string` | A shell command is assembled from variables and run through the shell. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.python.clickjacking-protection-removed` | The view opts out of Django's frame protection, so any site can embed it in a hidden frame and trick users into clicking. | :material-alert-circle-outline:{ .med } medium | CWE-1021 |
+| `nervve.python.unbounded-body-read` | The whole request body or an uploaded file is read into memory with no size limit, so one large request can exhaust memory. | :material-information-outline:{ .low } low | CWE-770 |
 | `nervve.python.archive-extraction` | Every member of the archive is extracted without checking its path, so a crafted archive writes outside the target directory (zip slip). | :material-alert-circle-outline:{ .med } medium | CWE-22 |
 | `nervve.python.cors-any-origin-with-credentials` | CORS allows every origin together with credentials, so any web site can make authenticated calls as the user. | :material-alert:{ .high } high | CWE-942 |
 | `nervve.python.insecure-session-cookie` | Session or CSRF cookies are sent over plain HTTP or readable by scripts. | :material-alert-circle-outline:{ .med } medium | CWE-614 |
@@ -354,6 +390,10 @@ RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.rust.tls-verification-disabled` | Certificate or host name verification is turned off, so connections can be intercepted. | :material-alert:{ .high } high | CWE-295 |
 | `nervve.rust.weak-crypto` | MD5, SHA-1, DES or RC4 is used. | :material-alert-circle-outline:{ .med } medium | CWE-327 |
 | `nervve.rust.insecure-random` | A non-cryptographic generator seeded with a fixed or time-based value is predictable. | :material-information-outline:{ .low } low | CWE-338 |
+| `nervve.rust.unchecked-index` | An index is used without a bounds check inside unsafe code. | :material-alert-circle-outline:{ .med } medium | CWE-787 |
+| `nervve.rust.raw-slice-from-parts` | A slice is built from a raw pointer and a length. | :material-alert-circle-outline:{ .med } medium | CWE-125 |
+| `nervve.rust.transmute` | transmute reinterprets bits as another type without any check. | :material-alert-circle-outline:{ .med } medium | CWE-704 |
+| `nervve.rust.uninitialised-memory` | Memory is declared initialised without being written. | :material-alert:{ .high } high | CWE-908 |
 | `nervve.scala.sql-injection` | SQL built by concatenation or s"" interpolation. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.scala.command-injection` | A shell command is built from a string at run time. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.scala.weak-crypto` | A broken algorithm or mode (MD5, SHA-1, DES, RC4, ECB) | :material-alert-circle-outline:{ .med } medium | CWE-327 |
@@ -447,6 +487,9 @@ RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detect
 | `NM-IAC-014` | Remote script piped to a shell during build | :material-alert-circle-outline:{ .med } medium |  |
 | `NM-IAC-015` | ADD downloads a remote file without verification | :material-alert-circle-outline:{ .med } medium |  |
 | `NM-IAC-016` | Secret baked into the image (… …) | :material-alert:{ .high } high |  |
+| `NM-IAC-017` | Package installs without signature verification | :material-alert:{ .high } high |  |
+| `NM-IAC-018` | Credential or key material copied into the image | :material-alert:{ .high } high |  |
+| `NM-IAC-019` | Files made writable by every user in the image | :material-alert-circle-outline:{ .med } medium |  |
 | `NM-IAC-020` | Compose service '…' runs privileged | :material-alert-octagon:{ .crit } critical |  |
 | `NM-IAC-021` | Compose service '…' mounts the Docker socket | :material-alert-octagon:{ .crit } critical |  |
 | `NM-IAC-022` | Compose service '…' shares host namespaces | :material-alert:{ .high } high |  |

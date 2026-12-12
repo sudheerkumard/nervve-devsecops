@@ -1,0 +1,125 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for Python: file upload, resource limits, logging of secrets, object references and native
+# library loading. Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.python.unrestricted-file-upload
+    languages: [python]
+    severity: ERROR
+    message: >-
+      An uploaded file is saved under the name the client chose. A crafted name writes outside the upload folder or
+      replaces a script, and nothing limits its type. Use werkzeug.utils.secure_filename, generate the name yourself and
+      check the extension and content type against an allow-list.
+    metadata: {cwe: "CWE-434", owasp: "A04:2021", confidence: medium, category: file}
+    patterns:
+      - pattern-either:
+          - pattern: $F.save(os.path.join($D, $U.filename))
+          - pattern: $F.save($D + $U.filename)
+          - pattern: $F.save(f"...{$U.filename}...")
+          - pattern: $F.save($U.filename)
+      - pattern-not-inside: |
+          $X = secure_filename(...)
+          ...
+  - id: nervve.python.http-request-without-timeout
+    languages: [python]
+    severity: WARNING
+    message: >-
+      The request has no timeout, so a server that never answers holds the worker forever and a few slow responses can
+      exhaust the service. Pass timeout=(connect, read).
+    metadata: {cwe: "CWE-400", owasp: "A05:2021", confidence: high, category: resource}
+    patterns:
+      - pattern-either:
+          - pattern: requests.get(...)
+          - pattern: requests.post(...)
+          - pattern: requests.put(...)
+          - pattern: requests.delete(...)
+          - pattern: requests.patch(...)
+          - pattern: requests.head(...)
+          - pattern: requests.request(...)
+      - pattern-not: requests.$M(..., timeout=$T, ...)
+  - id: nervve.python.secret-written-to-log
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A value that looks like a password, token or key is written to the log. Logs are widely readable and kept for
+      long. Log an identifier or a masked value instead.
+    metadata: {cwe: "CWE-532", owasp: "A09:2021", confidence: medium, category: logging}
+    patterns:
+      - pattern-either:
+          - pattern: $L.$M(..., $X, ...)
+          - pattern: $L.$M(f"...{$X}...", ...)
+      - metavariable-regex:
+          metavariable: $L
+          regex: '(?i)^(log|logger|logging|_log|_logger)$'
+      - metavariable-regex:
+          metavariable: $M
+          regex: '^(debug|info|warning|warn|error|exception|critical)$'
+      - metavariable-regex:
+          metavariable: $X
+          regex: '(?i)^(.*[_.])?(password|passwd|pwd|secret|api_?key|access_?token|auth_?token|private_?key|credit_?card|card_?number|ssn)$'
+  - id: nervve.python.object-reference-from-request
+    languages: [python]
+    severity: INFO
+    message: >-
+      A record is fetched by an identifier taken straight from the request, with no check that it belongs to the caller.
+      If nothing else restricts it, any user can read or change another user's record by changing the number. Filter by
+      the signed-in user or check ownership before returning it.
+    metadata: {cwe: "CWE-639", owasp: "A01:2021", confidence: low, category: authorisation}
+    pattern-either:
+      - pattern: $M.objects.get($K=request.$A[...])
+      - pattern: $M.objects.get($K=request.$A.get(...))
+      - pattern: get_object_or_404($M, $K=request.$A[...])
+      - pattern: get_object_or_404($M, $K=request.$A.get(...))
+      - pattern: $S.query.get(request.$A[...])
+      - pattern: $S.query.get(request.$A.get(...))
+  - id: nervve.python.native-library-by-bare-name
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A native library is loaded by a bare file name, so the operating system searches its own folders and the current
+      directory and a planted file with that name runs with this process's rights. Load it by absolute path.
+    metadata: {cwe: "CWE-427", owasp: "A08:2021", confidence: medium, category: configuration}
+    patterns:
+      - pattern-either:
+          - pattern: ctypes.CDLL($L, ...)
+          - pattern: ctypes.cdll.LoadLibrary($L)
+          - pattern: ctypes.WinDLL($L, ...)
+          - pattern: ctypes.windll.LoadLibrary($L)
+      - metavariable-regex:
+          metavariable: $L
+          regex: '^["''][^/\\"'']+["'']$'
+  - id: nervve.python.os-system-built-string
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A shell command is assembled from variables and run through the shell. Anything that reaches those variables can
+      add commands. Call subprocess.run with an argument list and no shell.
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: medium, category: injection}
+    pattern-either:
+      - pattern: os.system(f"...{$X}...")
+      - pattern: os.system($A + $B)
+      - pattern: os.system("...".format(...))
+      - pattern: os.system("..." % ...)
+      - pattern: os.popen(f"...{$X}...")
+      - pattern: os.popen($A + $B)
+  - id: nervve.python.clickjacking-protection-removed
+    languages: [python]
+    severity: WARNING
+    message: The view opts out of Django's frame protection, so any site can embed it in a hidden frame and trick users into clicking.
+    metadata: {cwe: "CWE-1021", owasp: "A05:2021", confidence: high, category: configuration}
+    pattern-either:
+      - pattern: |
+          @xframe_options_exempt
+          def $F(...): ...
+      - pattern: X_FRAME_OPTIONS = "ALLOWALL"
+  - id: nervve.python.unbounded-body-read
+    languages: [python]
+    severity: INFO
+    message: >-
+      The whole request body or an uploaded file is read into memory with no size limit, so one large request can
+      exhaust memory. Cap the size in the server or read in bounded chunks.
+    metadata: {cwe: "CWE-770", owasp: "A05:2021", confidence: low, category: resource}
+    pattern-either:
+      - pattern: request.get_data()
+      - pattern: request.stream.read()
+      - pattern: request.body.read()

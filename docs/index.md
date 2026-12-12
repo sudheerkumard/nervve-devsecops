@@ -97,7 +97,7 @@ an attacker would actually use it, gated by one policy, routed to its owner and 
 <div class="grid" markdown>
 
 <div class="nm-stat" markdown>**17**<br><span>engines from code to runtime in one finding schema</span></div>
-<div class="nm-stat" markdown>**765**<br><span>built-in rules across the engines, with test coverage listed in the reference</span></div>
+<div class="nm-stat" markdown>**808**<br><span>built-in rules across the engines, with test coverage listed in the reference</span></div>
 <div class="nm-stat" markdown>**1**<br><span>policy enforced in the IDE, the pipeline, admission and the cloud</span></div>
 <div class="nm-stat" markdown>**0**<br><span>lines of source code leave your runner</span></div>
 

@@ -1,0 +1,81 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for C#: regular expression time limits, runtime compilation, native and assembly loading,
+# logging of secrets and uploads. Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.csharp.regex-without-timeout
+    languages: [csharp]
+    severity: WARNING
+    message: >-
+      A regular expression is built or used without a time limit. A crafted input makes some patterns run for minutes
+      and ties up a thread (ReDoS). Pass a TimeSpan match timeout, or use RegexOptions.NonBacktracking.
+    metadata: {cwe: "CWE-1333", owasp: "A05:2021", confidence: medium, category: resource}
+    patterns:
+      - pattern-either:
+          - pattern: new Regex($P)
+          - pattern: new Regex($P, $O)
+          - pattern: Regex.IsMatch($I, $P)
+          - pattern: Regex.IsMatch($I, $P, $O)
+          - pattern: Regex.Match($I, $P)
+          - pattern: Regex.Replace($I, $P, $R)
+      - pattern-not: new Regex($P, RegexOptions.NonBacktracking)
+      - pattern-not: new Regex($P, $O | RegexOptions.NonBacktracking)
+  - id: nervve.csharp.runtime-code-evaluation
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      Text is compiled and run as C# at runtime. If any part of it comes from a user, file or message, the attacker
+      runs code in your process. Remove the dynamic compilation or restrict it to fixed, reviewed scripts.
+    metadata: {cwe: "CWE-94", owasp: "A03:2021", confidence: medium, category: injection}
+    patterns:
+      - pattern-either:
+          - pattern: CSharpScript.EvaluateAsync($S, ...)
+          - pattern: CSharpScript.RunAsync($S, ...)
+          - pattern: $P.CompileAssemblyFromSource($O, $S)
+      - pattern-not: CSharpScript.EvaluateAsync("...", ...)
+      - pattern-not: CSharpScript.RunAsync("...", ...)
+  - id: nervve.csharp.assembly-loaded-from-variable
+    languages: [csharp]
+    severity: WARNING
+    message: >-
+      An assembly or native library is loaded from a path or bytes held in a variable. If an attacker can influence
+      that value or the folder, their code runs in your process. Load from a fixed, protected location.
+    metadata: {cwe: "CWE-427", owasp: "A08:2021", confidence: low, category: configuration}
+    patterns:
+      - pattern-either:
+          - pattern: Assembly.LoadFrom($X)
+          - pattern: Assembly.LoadFile($X)
+          - pattern: NativeLibrary.Load($X)
+          - pattern: Assembly.Load($X)
+      - pattern-not: Assembly.LoadFrom("...")
+      - pattern-not: Assembly.LoadFile("...")
+      - pattern-not: NativeLibrary.Load("...")
+      - pattern-not: Assembly.Load("...")
+  - id: nervve.csharp.secret-written-to-log
+    languages: [csharp]
+    severity: WARNING
+    message: >-
+      A value that looks like a password, token or key is written to the log. Logs are widely readable and kept for
+      long. Log an identifier or a masked value instead.
+    metadata: {cwe: "CWE-532", owasp: "A09:2021", confidence: medium, category: logging}
+    patterns:
+      - pattern: $L.$M(..., $X, ...)
+      - metavariable-regex:
+          metavariable: $L
+          regex: '(?i)^_?(log|logger)$'
+      - metavariable-regex:
+          metavariable: $M
+          regex: '^(Log(Trace|Debug|Information|Warning|Error|Critical)|Debug|Info|Warn|Error)$'
+      - metavariable-regex:
+          metavariable: $X
+          regex: '(?i)^(.*[_.])?(password|passwd|pwd|secret|apikey|accesstoken|authtoken|token|privatekey|creditcard|cardnumber|ssn)$'
+  - id: nervve.csharp.upload-saved-under-client-name
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      An uploaded file is stored under the name the client sent. A crafted name escapes the upload folder or replaces an
+      application file, and nothing limits the type. Generate the stored name yourself and check type and size.
+    metadata: {cwe: "CWE-434", owasp: "A04:2021", confidence: medium, category: file}
+    pattern-either:
+      - pattern: Path.Combine($D, $F.FileName)
+      - pattern: $F.SaveAs($D + $F.FileName)

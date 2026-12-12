@@ -96,6 +96,19 @@ def dockerfile(text, rel, repo):
         if op == "ADD" and re.search(r"https?://", args):
             out.append(_f("NM-IAC-015", "ADD downloads a remote file without verification", "medium", rel, ln, repo, f"ADD {args}",
                           "Use RUN with curl and a checksum check (or ADD --checksum=sha256:...).", "CWE-494"))
+        if op == "RUN" and re.search(r"apt(-get)?\s+[^|;&]*(--allow-unauthenticated|--force-yes|--allow-insecure-repositories)|"
+                                     r"apt-key\s+adv\b[^|;&]*--keyserver\s+http://|\[trusted=yes\]", args, re.I):
+            out.append(_f("NM-IAC-017", "Package installs without signature verification", "high", rel, ln, repo, f"RUN {args}",
+                          "Remove --allow-unauthenticated, --force-yes and trusted=yes; add the repository's signing key "
+                          "to a keyring and reference it with signed-by.", "CWE-347"))
+        if op in ("COPY", "ADD") and re.search(r"(^|[\s/\"'])(\.ssh|\.aws|\.kube|\.gnupg|\.docker|\.netrc|\.npmrc|\.pypirc|\.git-credentials|"
+                                              r"id_rsa|id_ed25519|credentials|\.env(\.[a-z]+)?)([\s/\"']|$)", args, re.I):
+            out.append(_f("NM-IAC-018", "Credential or key material copied into the image", "high", rel, ln, repo, f"{op} {args}",
+                          "Keep keys and credential files out of the build context (.dockerignore) and mount them at run "
+                          "time or as BuildKit secrets; anything copied into a layer can be read back from the image.", "CWE-538"))
+        if op == "RUN" and re.search(r"\bchmod\s+(-[A-Za-z]+\s+)*(0?777|a\+rwx|ugo\+rwx)\b", args):
+            out.append(_f("NM-IAC-019", "Files made writable by every user in the image", "medium", rel, ln, repo, f"RUN {args}",
+                          "Give the owning user the access it needs (chown, 0750 or 0640) instead of 0777.", "CWE-732"))
         if op in ("ENV", "ARG"):
             for name, val in re.findall(r"([A-Za-z_][A-Za-z0-9_]*)\s*[= ]\s*(\"[^\"]*\"|'[^']*'|\S+)", args):
                 if _literal_secret(name, val.strip("\"'")):

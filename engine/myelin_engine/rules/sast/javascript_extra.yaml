@@ -1,0 +1,101 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for JavaScript and TypeScript: GraphQL limits, uploads, unauthenticated admin routes, logging
+# of secrets and object references. Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.js.graphql-no-depth-limit
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      The GraphQL server is created without validation rules, so a deeply nested or very wide query can use unlimited
+      CPU and memory. Add a depth limit and a cost limit through validationRules.
+    metadata: {cwe: "CWE-770", owasp: "A05:2021", confidence: medium, category: resource}
+    patterns:
+      - pattern-either:
+          - pattern: new ApolloServer({...})
+          - pattern: createYoga({...})
+          - pattern: graphqlHTTP({...})
+      - pattern-not: 'new ApolloServer({..., validationRules: $V, ...})'
+      - pattern-not: 'createYoga({..., plugins: $V, ...})'
+      - pattern-not: 'graphqlHTTP({..., validationRules: $V, ...})'
+  - id: nervve.js.graphql-introspection-enabled
+    languages: [javascript, typescript]
+    severity: INFO
+    message: >-
+      GraphQL introspection is switched on explicitly. In production it hands attackers a full map of the API. Disable
+      it outside development.
+    metadata: {cwe: "CWE-200", owasp: "A05:2021", confidence: medium, category: configuration}
+    pattern-either:
+      - pattern: 'new ApolloServer({..., introspection: true, ...})'
+      - pattern: 'graphqlHTTP({..., graphiql: true, ...})'
+  - id: nervve.js.upload-without-limits
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      File uploads are accepted with no size limit and no file filter, so a client can fill the disk or store any type of
+      file. Set limits (fileSize, files) and a fileFilter that checks type, and store under a generated name.
+    metadata: {cwe: "CWE-434", owasp: "A04:2021", confidence: medium, category: file}
+    patterns:
+      - pattern-either:
+          - pattern: multer({...})
+          - pattern: multer()
+      - pattern-not: 'multer({..., limits: $L, ...})'
+      - pattern-not: 'multer({..., fileFilter: $F, ...})'
+  - id: nervve.js.admin-route-without-middleware
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      A route under an administrative path is registered with a handler and nothing in front of it, so no
+      authentication or role check runs for it unless it is applied globally. Put an authentication and authorisation
+      middleware before the handler.
+    metadata: {cwe: "CWE-862", owasp: "A01:2021", confidence: low, category: authorisation}
+    patterns:
+      - pattern-either:
+          - pattern: $APP.$M($P, ($REQ, $RES) => {...})
+          - pattern: $APP.$M($P, function ($REQ, $RES) {...})
+          - pattern: $APP.$M($P, async ($REQ, $RES) => {...})
+      - metavariable-regex:
+          metavariable: $APP
+          regex: '^(app|router|server)$'
+      - metavariable-regex:
+          metavariable: $M
+          regex: '^(get|post|put|patch|delete|all)$'
+      - metavariable-regex:
+          metavariable: $P
+          regex: '^["''`]/(api/)?(admin|internal|manage|debug)'
+  - id: nervve.js.secret-written-to-log
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      A value that looks like a password, token or key is written to the log. Logs are widely readable and kept for
+      long. Log an identifier or a masked value instead.
+    metadata: {cwe: "CWE-532", owasp: "A09:2021", confidence: medium, category: logging}
+    patterns:
+      - pattern: $L.$M(..., $X, ...)
+      - metavariable-regex:
+          metavariable: $L
+          regex: '^(console|log|logger)$'
+      - metavariable-regex:
+          metavariable: $M
+          regex: '^(log|debug|info|warn|error|trace)$'
+      - metavariable-regex:
+          metavariable: $X
+          regex: '(?i)^(.*[_.])?(password|passwd|pwd|secret|apikey|api_key|accesstoken|authtoken|token|privatekey|creditcard|cardnumber|ssn)$'
+  - id: nervve.js.object-reference-from-request
+    languages: [javascript, typescript]
+    severity: INFO
+    message: >-
+      A record is fetched by an identifier taken straight from the request, with no check that it belongs to the caller.
+      If nothing else restricts it, any user can read or change another user's record by changing the identifier. Query
+      with the signed-in user's id as well, or check ownership before returning it.
+    metadata: {cwe: "CWE-639", owasp: "A01:2021", confidence: low, category: authorisation}
+    patterns:
+      - pattern-either:
+          - pattern: $M.findById(req.params.$P)
+          - pattern: $M.findByPk(req.params.$P)
+          - pattern: '$M.findOne({ _id: req.params.$P, ... })'
+          - pattern: '$M.findOne({ where: { id: req.params.$P, ... }, ... })'
+      - pattern-not: '$M.findOne({ _id: req.params.$P, $K: $V, ... })'
+      - pattern-not: '$M.findOne({ $K: $V, _id: req.params.$P, ... })'
+      - pattern-not: '$M.findOne({ where: { id: req.params.$P, $K: $V, ... }, ... })'
+      - pattern-not: '$M.findOne({ where: { $K: $V, id: req.params.$P, ... }, ... })'

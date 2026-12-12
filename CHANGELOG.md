@@ -9,6 +9,11 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 ## [1.10.0] - 2026-11-29
 
 ### Highlights
+- **43 more detection rules (808 in total).** New checks for unrestricted file upload, missing request limits and timeouts,
+  secrets written to logs, object lookups by request identifier (review prompts), native library and assembly loading, GraphQL
+  depth and introspection, weak key-derivation iterations, and unsafe memory use in C and Rust. Dockerfile checks for unsigned
+  package installs, credential files copied into the image and world-writable files. Each rule has labelled positive and
+  negative samples; they have not yet been measured for false positives on large real-world projects.
 - **A clean start for customers.** An instance without demo data now starts truly empty (the bundled sample cloud accounts
   are no longer loaded), the Welcome and Executive overview pages show a Getting started checklist driven by your real setup
   instead of "100, Strong", the demo-only controls are hidden in live mode, readiness and post-quantum scores show a dash

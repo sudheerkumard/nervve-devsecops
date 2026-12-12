@@ -1,0 +1,49 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for Rust: unsafe memory access and unchecked conversions.
+# Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.rust.unchecked-index
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      An index is used without a bounds check inside unsafe code. A wrong index reads or writes memory outside the
+      buffer. Use the checked accessors (get, get_mut) unless a measured need and a proof of the bound exist.
+    metadata: {cwe: "CWE-787", owasp: "A04:2021", confidence: medium, category: memory}
+    pattern-either:
+      - pattern: $S.get_unchecked($I)
+      - pattern: $S.get_unchecked_mut($I)
+  - id: nervve.rust.raw-slice-from-parts
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      A slice is built from a raw pointer and a length. If the length or pointer is wrong, or comes from outside, reads
+      and writes go past the allocation. Keep the pointer and length together in a safe type and validate before use.
+    metadata: {cwe: "CWE-125", owasp: "A04:2021", confidence: medium, category: memory}
+    pattern-either:
+      - pattern: std::slice::from_raw_parts($P, $N)
+      - pattern: std::slice::from_raw_parts_mut($P, $N)
+      - pattern: slice::from_raw_parts($P, $N)
+      - pattern: slice::from_raw_parts_mut($P, $N)
+  - id: nervve.rust.transmute
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      transmute reinterprets bits as another type without any check. A wrong size, alignment or invalid value is
+      undefined behaviour and can corrupt memory. Use a checked conversion such as from_le_bytes, TryFrom or bytemuck.
+    metadata: {cwe: "CWE-704", owasp: "A04:2021", confidence: high, category: memory}
+    pattern-either:
+      - pattern: std::mem::transmute($X)
+      - pattern: mem::transmute($X)
+      - pattern: transmute($X)
+  - id: nervve.rust.uninitialised-memory
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      Memory is declared initialised without being written. Reading it is undefined behaviour and may expose old data.
+      Use MaybeUninit and write every field before assume_init.
+    metadata: {cwe: "CWE-908", owasp: "A04:2021", confidence: high, category: memory}
+    pattern-either:
+      - pattern: std::mem::uninitialized()
+      - pattern: mem::uninitialized()
+      - pattern: std::mem::zeroed::<$T>()

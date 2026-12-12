@@ -1,0 +1,74 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for Java: key derivation, memory sizing, logging of secrets, object references and uploads.
+# Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.java.pbkdf2-low-iterations
+    languages: [java]
+    severity: WARNING
+    message: >-
+      Password-based key derivation runs too few iterations, so stolen hashes or keys can be guessed quickly. Use at
+      least 210,000 iterations with PBKDF2-HMAC-SHA256, or switch to a memory-hard function such as Argon2 or scrypt.
+    metadata: {cwe: "CWE-916", owasp: "A02:2021", confidence: high, category: crypto}
+    patterns:
+      - pattern-either:
+          - pattern: new PBEKeySpec($P, $S, $N, ...)
+          - pattern: new PBEParameterSpec($S, $N)
+      - metavariable-comparison:
+          metavariable: $N
+          comparison: $N < 100000
+  - id: nervve.java.allocation-sized-by-request
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A buffer is sized by a number taken from the request, so one request can ask for gigabytes and bring the service
+      down. Check the value against a fixed maximum before allocating.
+    metadata: {cwe: "CWE-789", owasp: "A05:2021", confidence: medium, category: resource}
+    pattern-either:
+      - pattern: new byte[Integer.parseInt($R.getParameter(...))]
+      - pattern: new StringBuilder(Integer.parseInt($R.getParameter(...)))
+      - pattern: new ArrayList<>(Integer.parseInt($R.getParameter(...)))
+      - pattern: new ByteArrayOutputStream(Integer.parseInt($R.getParameter(...)))
+  - id: nervve.java.secret-written-to-log
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A value that looks like a password, token or key is written to the log. Logs are widely readable and kept for
+      long. Log an identifier or a masked value instead.
+    metadata: {cwe: "CWE-532", owasp: "A09:2021", confidence: medium, category: logging}
+    patterns:
+      - pattern: $L.$M(..., $X, ...)
+      - metavariable-regex:
+          metavariable: $L
+          regex: '(?i)^(log|logger|LOG|LOGGER)$'
+      - metavariable-regex:
+          metavariable: $M
+          regex: '^(trace|debug|info|warn|warning|error|severe|fine|finer)$'
+      - metavariable-regex:
+          metavariable: $X
+          regex: '(?i)^(.*[_.])?(password|passwd|pwd|secret|apikey|api_key|accesstoken|authtoken|token|privatekey|creditcard|cardnumber|ssn)$'
+  - id: nervve.java.object-reference-from-request
+    languages: [java]
+    severity: INFO
+    message: >-
+      A record is fetched by an identifier taken straight from the request, with no check that it belongs to the caller.
+      If nothing else restricts it, any user can read or change another user's record by changing the number. Look the
+      record up through the signed-in user or check ownership before returning it.
+    metadata: {cwe: "CWE-639", owasp: "A01:2021", confidence: low, category: authorisation}
+    pattern-either:
+      - pattern: $REPO.findById(Long.parseLong($R.getParameter(...)))
+      - pattern: $REPO.findById(Integer.parseInt($R.getParameter(...)))
+      - pattern: $REPO.getById(Long.parseLong($R.getParameter(...)))
+      - pattern: $EM.find($C, Long.parseLong($R.getParameter(...)))
+  - id: nervve.java.upload-saved-under-client-name
+    languages: [java]
+    severity: ERROR
+    message: >-
+      An uploaded file is written under the name the client sent. A crafted name escapes the upload folder or replaces
+      an application file, and nothing limits the type. Generate the stored name yourself and check type and size.
+    metadata: {cwe: "CWE-434", owasp: "A04:2021", confidence: medium, category: file}
+    pattern-either:
+      - pattern: $F.transferTo(new File($D, $F.getOriginalFilename()))
+      - pattern: $F.transferTo(new File($D + $F.getOriginalFilename()))
+      - pattern: Files.copy($F.getInputStream(), Paths.get($D, $F.getOriginalFilename()), ...)
+      - pattern: new File($D, $F.getOriginalFilename())
