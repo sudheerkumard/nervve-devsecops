@@ -1,0 +1,297 @@
+{
+ "engine": "Opengrep 1.33.0 + RAT Flea rule pack",
+ "java": {
+  "project": "BenchmarkJava",
+  "split": "all",
+  "average": 0.874,
+  "categories": [
+   {
+    "category": "cmdi",
+    "cases": 251,
+    "tpr": 1.0,
+    "fpr": 0.12,
+    "score": 0.88
+   },
+   {
+    "category": "crypto",
+    "cases": 246,
+    "tpr": 1.0,
+    "fpr": 0.233,
+    "score": 0.767
+   },
+   {
+    "category": "hash",
+    "cases": 236,
+    "tpr": 0.69,
+    "fpr": 0.0,
+    "score": 0.69
+   },
+   {
+    "category": "ldapi",
+    "cases": 59,
+    "tpr": 1.0,
+    "fpr": 0.156,
+    "score": 0.844
+   },
+   {
+    "category": "pathtraver",
+    "cases": 268,
+    "tpr": 1.0,
+    "fpr": 0.074,
+    "score": 0.926
+   },
+   {
+    "category": "securecookie",
+    "cases": 67,
+    "tpr": 1.0,
+    "fpr": 0.0,
+    "score": 1.0
+   },
+   {
+    "category": "sqli",
+    "cases": 504,
+    "tpr": 1.0,
+    "fpr": 0.116,
+    "score": 0.884
+   },
+   {
+    "category": "trustbound",
+    "cases": 126,
+    "tpr": 1.0,
+    "fpr": 0.14,
+    "score": 0.86
+   },
+   {
+    "category": "weakrand",
+    "cases": 493,
+    "tpr": 1.0,
+    "fpr": 0.087,
+    "score": 0.913
+   },
+   {
+    "category": "xpathi",
+    "cases": 35,
+    "tpr": 1.0,
+    "fpr": 0.05,
+    "score": 0.95
+   },
+   {
+    "category": "xss",
+    "cases": 455,
+    "tpr": 1.0,
+    "fpr": 0.1,
+    "score": 0.9
+   }
+  ]
+ },
+ "python_tuned_half": {
+  "project": "BenchmarkPython",
+  "split": "even",
+  "average": 0.441,
+  "categories": [
+   {
+    "category": "cmdi",
+    "cases": 10,
+    "tpr": 0.8,
+    "fpr": 1.0,
+    "score": -0.2
+   },
+   {
+    "category": "codeinj",
+    "cases": 28,
+    "tpr": 0.0,
+    "fpr": 0.0,
+    "score": 0.0
+   },
+   {
+    "category": "deserialization",
+    "cases": 29,
+    "tpr": 1.0,
+    "fpr": 0.35,
+    "score": 0.65
+   },
+   {
+    "category": "hash",
+    "cases": 74,
+    "tpr": 1.0,
+    "fpr": 0.0,
+    "score": 1.0
+   },
+   {
+    "category": "ldapi",
+    "cases": 14,
+    "tpr": 0.571,
+    "fpr": 0.0,
+    "score": 0.571
+   },
+   {
+    "category": "pathtraver",
+    "cases": 85,
+    "tpr": 0.357,
+    "fpr": 0.333,
+    "score": 0.024
+   },
+   {
+    "category": "redirect",
+    "cases": 18,
+    "tpr": 0.7,
+    "fpr": 0.5,
+    "score": 0.2
+   },
+   {
+    "category": "securecookie",
+    "cases": 19,
+    "tpr": 1.0,
+    "fpr": 0.0,
+    "score": 1.0
+   },
+   {
+    "category": "sqli",
+    "cases": 6,
+    "tpr": 0.5,
+    "fpr": 0.0,
+    "score": 0.5
+   },
+   {
+    "category": "trustbound",
+    "cases": 18,
+    "tpr": 0.375,
+    "fpr": 0.1,
+    "score": 0.275
+   },
+   {
+    "category": "weakrand",
+    "cases": 161,
+    "tpr": 1.0,
+    "fpr": 0.0,
+    "score": 1.0
+   },
+   {
+    "category": "xpathi",
+    "cases": 95,
+    "tpr": 0.3,
+    "fpr": 0.2,
+    "score": 0.1
+   },
+   {
+    "category": "xss",
+    "cases": 44,
+    "tpr": 0.538,
+    "fpr": 0.258,
+    "score": 0.28
+   },
+   {
+    "category": "xxe",
+    "cases": 14,
+    "tpr": 1.0,
+    "fpr": 0.222,
+    "score": 0.778
+   }
+  ]
+ },
+ "python_held_out_half": {
+  "project": "BenchmarkPython",
+  "split": "odd",
+  "average": 0.401,
+  "categories": [
+   {
+    "category": "cmdi",
+    "cases": 10,
+    "tpr": 0.375,
+    "fpr": 1.0,
+    "score": -0.625
+   },
+   {
+    "category": "codeinj",
+    "cases": 25,
+    "tpr": 0.0,
+    "fpr": 0.0,
+    "score": 0.0
+   },
+   {
+    "category": "deserialization",
+    "cases": 25,
+    "tpr": 1.0,
+    "fpr": 0.312,
+    "score": 0.688
+   },
+   {
+    "category": "hash",
+    "cases": 77,
+    "tpr": 1.0,
+    "fpr": 0.0,
+    "score": 1.0
+   },
+   {
+    "category": "ldapi",
+    "cases": 15,
+    "tpr": 0.778,
+    "fpr": 0.333,
+    "score": 0.444
+   },
+   {
+    "category": "pathtraver",
+    "cases": 83,
+    "tpr": 0.595,
+    "fpr": 0.196,
+    "score": 0.399
+   },
+   {
+    "category": "redirect",
+    "cases": 16,
+    "tpr": 0.667,
+    "fpr": 0.462,
+    "score": 0.205
+   },
+   {
+    "category": "securecookie",
+    "cases": 20,
+    "tpr": 1.0,
+    "fpr": 0.0,
+    "score": 1.0
+   },
+   {
+    "category": "sqli",
+    "cases": 10,
+    "tpr": 0.333,
+    "fpr": 0.0,
+    "score": 0.333
+   },
+   {
+    "category": "trustbound",
+    "cases": 19,
+    "tpr": 0.2,
+    "fpr": 0.222,
+    "score": -0.022
+   },
+   {
+    "category": "weakrand",
+    "cases": 165,
+    "tpr": 1.0,
+    "fpr": 0.0,
+    "score": 1.0
+   },
+   {
+    "category": "xpathi",
+    "cases": 91,
+    "tpr": 0.524,
+    "fpr": 0.171,
+    "score": 0.352
+   },
+   {
+    "category": "xss",
+    "cases": 45,
+    "tpr": 0.556,
+    "fpr": 0.259,
+    "score": 0.296
+   },
+   {
+    "category": "xxe",
+    "cases": 14,
+    "tpr": 1.0,
+    "fpr": 0.455,
+    "score": 0.545
+   }
+  ]
+ }
+}

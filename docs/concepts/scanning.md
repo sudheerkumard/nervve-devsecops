@@ -25,16 +25,20 @@ for Kotlin. Other languages (Scala, Rust, C/C++, Swift) are listed under "not co
 
 ## Accuracy
 
-The Java rule pack is measured against the [OWASP Benchmark](https://owasp.org/www-project-benchmark/) v1.2: 2,740
-labelled test cases across 11 categories (command, SQL, LDAP and XPath injection, path traversal, XSS, weak encryption,
-weak hashing, weak randomness, insecure cookies, trust boundary). The score is the true-positive rate minus the
-false-positive rate, averaged over the categories, as in the official scorecard:
+RAT Flea DevSec is measured against the [OWASP Benchmark](https://owasp.org/www-project-benchmark/), the public
+labelled test set for code scanners. The score is the official one: true-positive rate minus false-positive rate per
+category, averaged over the categories. Everything here can be reproduced with
+`scripts/benchmark/owasp_benchmark.py` (see [Accuracy](../ACCURACY.md#measured-against-the-owasp-benchmark)); the raw
+results are in `docs/benchmark/results.json`.
+
+**Java (OWASP Benchmark v1.2, 2,740 cases, deep engine).** The Java rules were tuned against this set, so read the
+figure as an upper bound for Java servlet code:
 
 | Category | True positives found | False positive rate | Score |
 |---|---|---|---|
 | Command injection | 100% | 12% | 88% |
-| Weak encryption | 100% | 0% | 100% |
-| Weak hashing | 100% | 0% | 100% |
+| Weak encryption | 100% | 23% | 77% |
+| Weak hashing | 69% | 0% | 69% |
 | LDAP injection | 100% | 16% | 84% |
 | Path traversal | 100% | 7% | 93% |
 | Insecure cookie | 100% | 0% | 100% |
@@ -43,10 +47,14 @@ false-positive rate, averaged over the categories, as in the official scorecard:
 | Weak randomness | 100% | 9% | 91% |
 | XPath injection | 100% | 5% | 95% |
 | Cross-site scripting | 100% | 10% | 90% |
-| **Average** | | | **92%** |
+| **Average** | | | **87%** |
 
-The rules were tuned with this benchmark, so treat the figure as an upper bound for Java servlet code, not a promise
-for every code base. Two techniques produce it:
+**Python (OWASP Benchmark for Python v0.1, 1,230 cases).** The Python rules were tuned on the even-numbered cases only.
+The figure below is the odd-numbered half, which the rules never saw: 40% on average, with strong results for weak
+hashing, weak randomness and insecure cookies and clear gaps elsewhere (published in full in Accuracy). Treat the held-out
+number, not the tuned one, as the expectation for code you have not shown us.
+
+Two techniques produce it:
 
 - **Precision pass.** After the data-flow analysis, findings whose path is proven impossible are removed: a branch
   under a constant condition, a `switch` on a constant, or a list or map element that is known to hold a literal. A

@@ -170,6 +170,36 @@ def evaluate(token: str | None, deployment_id: str = "", now: datetime | None = 
     return LicenseStatus("restricted", "licence expired and the grace period has ended", p, days)
 
 
+class ClockGuard:
+    """Remembers the latest time this installation has seen and never lets the licence clock run backwards.
+    Winding the system clock back (to stretch a trial or an expired licence) then has no effect: the effective
+    'now' is the later of the real time and the highest time seen before. The mark lives in a small file
+    (MYELIN_LICENSE_STATE, default ~/.myelin/licence-clock). This stops casual clock changes; an operator who controls
+    the whole host can still defeat any offline check, which is why trial licences are also bound to one
+    installation (--deployment-id) and covered by the licence agreement."""
+
+    def __init__(self, path: str = ""):
+        self.path = path or os.environ.get("MYELIN_LICENSE_STATE") or os.path.join(os.path.expanduser("~"), ".myelin", "licence-clock")
+
+    def now(self) -> datetime:
+        real = datetime.now(timezone.utc)
+        seen = None
+        try:
+            seen = datetime.fromtimestamp(float(open(self.path).read().strip()), timezone.utc)
+        except (OSError, ValueError, OverflowError):
+            pass
+        eff = max(real, seen) if seen else real
+        if seen is None or eff > seen:
+            try:
+                os.makedirs(os.path.dirname(self.path), exist_ok=True)
+                tmp = self.path + ".tmp"
+                open(tmp, "w").write(str(eff.timestamp()))
+                os.replace(tmp, self.path)
+            except OSError:
+                pass
+        return eff
+
+
 class LicenseManager:
     """Resolves the licence from a secret reference and re-evaluates it periodically, so replacing the
     licence secret takes effect without a restart."""
@@ -177,6 +207,7 @@ class LicenseManager:
     def __init__(self, ref: str, deployment_id: str = "", ttl: int = 300, keys: dict | None = None):
         self.ref, self.deployment_id, self.ttl, self.keys = ref, deployment_id, ttl, keys
         self._status, self._at = None, 0.0
+        self.clock = ClockGuard()
 
     def status(self) -> LicenseStatus:
         if self._status is None or time.monotonic() - self._at > self.ttl:
@@ -187,7 +218,7 @@ class LicenseManager:
                     token = sm.resolve(self.ref)
                 except sm.SecretError:
                     token = None
-            self._status, self._at = evaluate(token, self.deployment_id, keys=self.keys), time.monotonic()
+            self._status, self._at = evaluate(token, self.deployment_id, now=self.clock.now(), keys=self.keys), time.monotonic()
         return self._status
 
     def refresh(self) -> LicenseStatus:

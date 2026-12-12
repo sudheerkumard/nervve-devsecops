@@ -18,3 +18,54 @@ No static scanner can promise zero false positives on every codebase. RAT Flea D
    if the issue returns.
 
 Report suspected false positives with the finding id; each confirmed case becomes a new `SAFE` sample in the corpus.
+
+
+## Measured against the OWASP Benchmark
+
+The corpus gate above guards against regressions. To show how well the rules find real weaknesses in code they were not
+written for, we score them against the public [OWASP Benchmark](https://owasp.org/www-project-benchmark/) projects and
+publish the result, including the weak spots.
+
+Reproduce it yourself (about two minutes per project, needs the Opengrep engine the product ships with):
+
+```bash
+git clone --depth 1 https://github.com/OWASP-Benchmark/BenchmarkPython /tmp/BenchmarkPython
+python3 scripts/benchmark/owasp_benchmark.py /tmp/BenchmarkPython --split odd
+```
+
+- **Score** = true-positive rate minus false-positive rate per category, averaged over categories (the official method).
+  A case is flagged when a finding with the category's weakness id (or a close sibling) is reported in its file.
+- **Java v1.2: 87%** on 2,740 cases. The Java rules were tuned on this set, so this is an upper bound.
+- **Python v0.1, held-out half: 40%.** The Python rules were tuned on the even-numbered cases only (44%); the odd-numbered
+  cases below were never used, so this is the honest number. Before this work the same engine scored 5% (Semgrep CE
+  without the precision pass) to 18% on the full set.
+
+| Category | True positives found | False positive rate | Score |
+|---|---|---|---|
+| Command injection | 38% | 100% | -62% |
+| Code injection | 0% | 0% | 0% |
+| Insecure deserialisation | 100% | 31% | 69% |
+| Weak hashing | 100% | 0% | 100% |
+| LDAP injection | 78% | 33% | 44% |
+| Path traversal | 60% | 20% | 40% |
+| Open redirect | 67% | 46% | 20% |
+| Insecure cookie | 100% | 0% | 100% |
+| SQL injection | 33% | 0% | 33% |
+| Trust boundary | 20% | 22% | -2% |
+| Weak randomness | 100% | 0% | 100% |
+| XPath injection | 52% | 17% | 35% |
+| Cross-site scripting | 56% | 26% | 30% |
+| XML external entities | 100% | 46% | 55% |
+| **Average** | | | **40%** |
+
+What this tells you:
+
+- **Strong:** weak hashing, weak randomness, insecure cookies, insecure deserialisation (true positives), SQL, command and
+  path injection in Java.
+- **Weak, and being worked on:** Python code injection (the Benchmark routes data through configuration objects and lists,
+  which the engine does not follow), command injection and XXE false positives, trust boundary. We do not prune
+  constant-condition branches in Python the way we do in Java, so safe variants are over-reported there.
+- Real code is easier than this benchmark in some ways and harder in others. Run it on your own repositories before you
+  rely on any figure, ours included.
+
+Raw numbers: `docs/benchmark/results.json`.

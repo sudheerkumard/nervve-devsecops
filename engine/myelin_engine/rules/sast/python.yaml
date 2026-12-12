@@ -193,6 +193,15 @@ rules:
           - pattern-either:
               - pattern: open($P, ...)
               - pattern: io.open($P, ...)
+              - pattern: codecs.open($P, ...)
+              - pattern: os.listdir($P)
+              - pattern: os.makedirs($P, ...)
+              - pattern: os.mkdir($P, ...)
+              - pattern: os.rename($P, ...)
+              - pattern: shutil.move($P, ...)
+              - pattern: shutil.copy2($P, ...)
+              - pattern: os.path.exists($P)
+              - pattern: os.path.isfile($P)
               - pattern: os.remove($P)
               - pattern: os.unlink($P)
               - pattern: shutil.rmtree($P, ...)
@@ -336,6 +345,96 @@ rules:
           - metavariable-regex:
               metavariable: $HTML
               regex: (?s).*<[a-zA-Z!/].*
+      - patterns:
+          # a Flask view that accumulates its body in a string and returns it: the variable is the response
+          - pattern-inside: |
+              @$APP.route(...)
+              def $F(...):
+                ...
+                $R = ""
+                ...
+          - pattern-either:
+              - pattern: $R += $BODY
+              - pattern: $R = $R + $BODY
+          - focus-metavariable: $BODY
+
+  - id: nervve.python.weak-random
+    mode: search
+    languages: [python]
+    severity: WARNING
+    message: >-
+      random.$F is not a cryptographically secure generator. Its output can be predicted from earlier values, so
+      it must not produce tokens, passwords, session or cookie values, keys or nonces. Use the secrets module
+      (secrets.token_urlsafe, secrets.choice) or random.SystemRandom.
+    metadata:
+      cwe: "CWE-330"
+      owasp: "A02:2021 Cryptographic Failures"
+      confidence: medium
+      category: crypto
+    patterns:
+      - pattern-inside: |
+          @$APP.route(...)
+          def $F(...):
+            ...
+      - pattern-either:
+          - pattern: random.random(...)
+          - pattern: random.randint(...)
+          - pattern: random.randrange(...)
+          - pattern: random.choice(...)
+          - pattern: random.choices(...)
+          - pattern: random.getrandbits(...)
+          - pattern: random.uniform(...)
+          - pattern: random.normalvariate(...)
+          - pattern: random.gauss(...)
+          - pattern: random.sample(...)
+          - pattern: random.shuffle(...)
+          - pattern: random.randbytes(...)
+
+  - id: nervve.python.xpath-injection
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: >-
+      XPath query built from untrusted input. An attacker can change the query to read nodes they should not see.
+      Pass the value as an XPath variable (xpath("//a[@id=$v]", v=value)) or escape it.
+    metadata:
+      cwe: "CWE-643"
+      owasp: "A03:2021 Injection"
+      confidence: high
+      category: injection
+    pattern-sources: *py_sources
+    pattern-sanitizers: *py_sanitizers
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: lxml.etree.XPath($Q, ...)
+              - pattern: etree.XPath($Q, ...)
+              - pattern: $X.xpath($Q, ...)
+              - pattern: $X.find($Q, ...)
+              - pattern: $X.findall($Q, ...)
+          - focus-metavariable: $Q
+
+  - id: nervve.python.trust-boundary
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Untrusted input is used as a session key. Data from the request crosses into trusted session state, where
+      later code may treat it as validated. Validate it against an allow-list before storing it.
+    metadata:
+      cwe: "CWE-501"
+      owasp: "A04:2021 Insecure Design"
+      confidence: medium
+      category: injection
+    pattern-sources: *py_sources
+    pattern-sanitizers: *py_sanitizers
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: flask.session[$K] = ...
+              - pattern: session[$K] = ...
+              - pattern: $S.session[$K] = ...
+          - focus-metavariable: $K
 
   - id: nervve.python.insecure-deserialisation
     # equivalent built-in rule: NM-SAST-006
@@ -392,7 +491,8 @@ rules:
               ...
           - pattern-not: lxml.etree.$F(..., parser=$PARSER, ...)
       - pattern: xml.dom.pulldom.parse(...)
-      - pattern: xml.sax.make_parser(...)
+      - pattern: $P.setFeature(xml.sax.handler.feature_external_ges, True)
+      - pattern: $P.setFeature(xml.sax.handler.feature_external_pes, True)
 
   - id: nervve.python.ldap-injection
     mode: taint
@@ -425,6 +525,12 @@ rules:
               - pattern-inside: |
                   with ldap3.Connection(...) as $CONN:
                     ...
+              - pattern-inside: |
+                  import ldap3
+                  ...
+              - pattern-inside: |
+                  import ldap
+                  ...
           - pattern-either:
               - pattern: $CONN.search_s($BASE, $SCOPE, $F, ...)
               - pattern: $CONN.search_st($BASE, $SCOPE, $F, ...)

@@ -93,3 +93,19 @@ def test_trial_ends_and_locks_enterprise_but_keeps_community_working():
         assert cap not in over.features
     paid = lic(plan="enterprise", expires_at="2027-11-29T00:00:00+00:00")
     assert "scim" in L.evaluate(paid, now=NOW + timedelta(days=16), keys=KEYS).features
+
+
+def test_clock_guard_stops_rolling_the_clock_back(tmp_path):
+    g = L.ClockGuard(str(tmp_path / "clock"))
+    first = g.now()
+    (tmp_path / "clock").write_text(str((first + timedelta(days=20)).timestamp()))   # the installation has seen day 20
+    assert g.now() >= first + timedelta(days=20)                                     # a rewound system clock changes nothing
+    t = lic(plan="enterprise", evaluation=True, grace_days=0, expires_at=(first + timedelta(days=15)).isoformat())
+    assert L.evaluate(t, now=g.now(), keys=KEYS).state == "trial_ended"
+
+
+def test_trial_licence_must_be_bound_to_an_installation():
+    r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "licensing", "myelin_license.py"),
+                        "issue", "--key", "/nonexistent", "--licensee", "X", "--plan", "enterprise", "--trial"],
+                       capture_output=True, text=True)
+    assert r.returncode != 0 and "deployment-id" in (r.stderr + r.stdout)
