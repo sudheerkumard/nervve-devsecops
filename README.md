@@ -5,7 +5,7 @@
 > Free and open source under the [GNU AGPL-3.0](LICENSE). © 2026 Sudheer Kumar.
 > RAT Flea DevSec Product designed and developed by Sudheer Kumar.
 
-RAT Flea DevSec is a DevSecOps and cloud-native application protection platform. Fifteen engines from code to cloud
+RAT Flea DevSec is a DevSecOps and cloud-native application protection platform. Seventeen engines from code to cloud
 to runtime write into one finding schema, one exploitability-based risk score (the RAT Flea Risk Score) and one policy,
 enforced from the developer's laptop through the pull request and pipeline gate to Kubernetes admission.
 
@@ -36,6 +36,17 @@ enforced from the developer's laptop through the pull request and pipeline gate 
 Around the engines: a web console, VEX and CSAF triage, AutoFix pull requests, policy as code (YAML or OPA/Rego),
 compliance mapping (OWASP, PCI DSS, ISO 27001, NIST SSDF, SOC 2, EU CRA), ticketing, a pre-commit hook, an MCP server
 for AI coding assistants, and an offline AI assistant.
+
+## What is new in 1.10
+
+- **Trust and proof.** A [trust center](docs/TRUST-CENTER.md), `security.txt` and a [verify-a-release guide](docs/security/VERIFY-A-RELEASE.md).
+- **First result in minutes.** `myelin quickstart` scans a folder, writes an HTML report and prints the time it took; every scan records what it did and did not examine.
+- **Regulation packs.** EU CRA Article 14 notification drafts (never submitted) and an Indian regulation page (CERT-In SBOM guidelines, RBI, SEBI CSCRF, DPDP).
+- **Agent governance.** `myelin mcp-guard scan | pin | verify` checks MCP tool descriptions for hidden instructions and reports tools that change after approval.
+- **Developers.** Pull request comments with a suggested change and reachability badge, per-team fix rates, a VS Code extension, and a live-API test planner for a person to run.
+- **Better SBOMs.** Lockfile checksums and supplier names where known.
+
+See [Regulation packs, agents and the test planner](docs/REGULATION-AND-AGENTS.md) and [Editions](docs/EDITIONS.md).
 
 ## Quick start (demo in 60 seconds)
 

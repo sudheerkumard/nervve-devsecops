@@ -8,6 +8,118 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 
 ## [1.10.0] - 2026-11-29
 
+### Highlights
+- **A clean start for customers.** An instance without demo data now starts truly empty (the bundled sample cloud accounts
+  are no longer loaded), the Welcome and Executive overview pages show a Getting started checklist driven by your real setup
+  instead of "100, Strong", the demo-only controls are hidden in live mode, readiness and post-quantum scores show a dash
+  until something has been scanned, and singular and plural wording is correct.
+- **Customer-ready reports.** The SBOM report is rewritten as a document you can send: cover, document control, a summary
+  written in plain sentences, scope and method, component inventory, each vulnerability with the exact upgrade, licences that
+  need a decision, end of life, limitations, a sign-off block and an appendix. It prints to a paginated A4 PDF from any
+  browser. The console asks for edition (internal or external), who it is prepared for, classification and title before it
+  opens or downloads a report; the external edition leaves out internal file names.
+- **Fix all in one pull request.** Every safe automatic fix for a repository, combined into a single pull or merge request
+  (GitHub, GitLab, Azure DevOps), with the diff shown first. New fixes for Dockerfile root user and privileged containers.
+  Findings with no safe change are listed, not patched.
+- **Runtime signal.** `scripts/runtime/collect.py` sends the cluster's workload list; findings in deployed code are marked
+  Running, and Exploitable here when the workload is reachable from outside and the finding is known or likely to be
+  exploited. Exposure feeds the CISA SSVC decision.
+- **VS Code extension.** Findings in the Problems panel on the file and line (`integrations/vscode`).
+- **Trust center and release proof.** A public [trust center](docs/TRUST-CENTER.md) states what leaves your network, who processes
+  your data (nobody), what we do not scan and the status of independent assurance, with `security.txt`. Each release now
+  carries our own scan of it (summary, SARIF, plain-language page that lists what was left out and what was not
+  examined), an OpenVEX file attested to the image, signature bundles for every release file, build provenance and a
+  weekly OpenSSF Scorecard run. `docs/security/VERIFY-A-RELEASE.md` has the commands. A proof is not published when the
+  advisory database was unreachable, because it would understate vulnerabilities.
+- **Regulation packs, MCP governance and developer extras.** Article 14 notification drafts for the EU CRA (drafts only, never
+  submitted); an Indian regulation page and report against the CERT-In bill of materials guidelines, RBI, SEBI and the DPDP
+  Act and Rules, with "your evidence needed" where a scan cannot show a control; `myelin mcp-guard` and a console page that
+  scan MCP tool descriptions for hidden instructions and pin their hashes so a later change is reported; a pull request
+  comment with a suggested change and reachability badge; per-team fix rates. SBOMs now include lockfile checksums and a supplier where one is known. A test planner for registered live APIs lists hypotheses for a person to test (nothing is sent to the application), and `docs/EDITIONS.md` explains Community and Enterprise. See `docs/REGULATION-AND-AGENTS.md`.
+- **Coverage with every scan.** The console shows, per repository, what the scan examined, what it examined partly and
+  why, what did not apply, and the kinds of testing no scan here performs.
+- **`myelin quickstart`.** Your first result with a stopwatch: scans a folder, writes an HTML report and prints how long it
+  took (8 s from an empty environment in quick mode on the measurement machine; method in the quick start).
+- **A governance layer** for regulated, self-hosted teams (`docs/GOVERNANCE-LAYER.md`).
+- **Published, reproducible detection benchmark.** `scripts/benchmark/owasp_benchmark.py` scores the SAST engine against
+  the OWASP Benchmark for Java (87%) and Python (40% on the half the rules were not tuned on, up from 18%); the full tables,
+  weak spots included, are in `docs/ACCURACY.md`. New Python rules: weak randomness, XPath injection, trust boundary,
+  more path-traversal sinks, request-handler XSS and ldap3 filters; XXE no longer flags parsers that are safe by default.
+- **15-day Enterprise trial that cannot be stretched.** Trial licences must be bound to one installation
+  (`--trial --deployment-id`), a clock guard stops the system clock being wound back, and a finished trial locks the
+  Enterprise capabilities while the platform keeps working as Community. `scripts/pilot/preflight.py` checks a customer
+  installation before a pilot; a pilot guide and a prepared security questionnaire are added.
+- **A brighter, more interactive console, and a Release integrity page.** New default theme (light, colourful, with
+  hover and entrance effects; the dark theme stays available) in both editions. The new page shows sealed manifests
+  with per-target rollout, drift and unauthorised changes, application classification and break-glass reviews, with
+  sample data until your pipelines report. Enterprise command centre adds a tile for unauthorised or drifted targets.
+- **Release manifest and approvals bound to what ships.** `myelin manifest create|verify` seals the application package,
+  database migration and infrastructure code with one hash. Approvals, change requests and the CAB decision are bound to
+  the manifest, change window and targets, so a changed release needs new approvals; a replayed or duplicate CAB
+  callback is refused. Stages can require a manifest and a change window.
+- **Several targets, one change request.** The change request stays open until every declared target is deployed and
+  names the target that needs recovery.
+- **Drift and unauthorised changes.** `myelin observe` compares what is running with the last approved deployment
+  (in sync, drift, unauthorised); `myelin deployed --dir` records a hash of what was deployed. Enterprise alerts on it.
+- **Application classification (G0)**, **break-glass release** (time-limited, audited, reviewed afterwards, never waives
+  the security evidence), **GitHub settings posture checks** (`myelin github-posture`), a **Wiz importer**, and
+  deployment templates for App Service slots, IIS, Service Fabric and database migrations. Database migration 0020.
+- **Post-deploy verification and a rollback target.** `myelin deployed --probe URL --watch-seconds N` watches the
+  health endpoint and fails the deployment when it stays unhealthy; `myelin last-good` returns the latest healthy
+  deployment to roll back to. Deployments record the artifact and what they rolled back to.
+- **Signing and verification of artifacts that are not container images.** `myelin artifact register|verify` records the
+  SHA-256 and signature (cosign, NuGet, Authenticode, jarsigner, GPG) of zip, NuGet, DACPAC and installer files for the commit
+  and blocks a file that was never built by the pipeline or was changed after the build; a stage can require signed artifacts.
+- **Database migration checks.** Flyway, Liquibase, SQL Server projects and DACPAC scripts are checked for data
+  destruction, broad privileges, passwords in scripts, command execution, weakened controls and table-locking changes.
+- **Microsoft Defender for Cloud import.** Alerts (Windows, IIS, App Service, VM, SQL) become runtime findings and
+  unhealthy recommendations become cloud-posture findings, through `myelin import`.
+- **Enterprise edition: instant pipeline alerts.** Approval needed, release blocked, change request raised or decided,
+  deployment failed or rolled back, sent once to Teams, Slack, webhooks or email, with the version to roll back to.
+- **Enterprise edition: two-way ticket sync.** The state and assignee of each ticket in Jira, ServiceNow, Azure Boards
+  or myRequest are read back onto the finding, by polling or by webhook. A ticket closed while the issue is still present is
+  flagged (or reopened with a comment); a closed ticket is never taken as a fix. New ticketing kind `rest` for myRequest
+  and any other REST ticketing API.
+- **Enterprise edition: SCIM 2.0 user provisioning.** People and groups follow Entra ID or Okta. A person deactivated
+  or deleted there is refused at their next request and their console sessions and personal tokens are revoked at once.
+  Roles can optionally follow SCIM groups. The SCIM token opens only `/scim/v2` and is kept in the vault.
+- **Enterprise edition: AI assistant access (MCP gateway).** The whole platform as Model Context Protocol tools for
+  Claude, GitHub Copilot, Cursor and other MCP clients at `/mcp` (Streamable HTTP): 30 tools for findings, triage,
+  releases, compliance, cloud, SBOMs and tickets. Off by default, switched on per organisation, Enterprise and
+  Sovereign plans only. Each person connects with their own sign-in or personal access token and every call goes through the
+  platform API with their permissions; read-only unless the organisation allows changes; approvals, policy changes,
+  keys, settings and deletion are never tools; every call audited; secrets scrubbed; rate limited.
+- **Enterprise edition: scheduled reports and SLA escalation.** Weekly security digest, SLA breaches, release status
+  and new criticals to Microsoft Teams, Slack, webhooks or email on a schedule per time zone, and overdue findings
+  escalated level by level. Run by the background worker; preview and send-now in the console.
+- Enterprise console section with both pages (added only to Enterprise builds). The Community export excludes the
+  `backend/app/enterprise` package and fails if any of it remains.
+- **Release gates and approvals for every stage.** A build is promoted through ordered stages (QA, then production,
+  or your own) only when its stage rules are met: a security scan of the exact commit with every required check
+  completed, the policy decision, open findings by severity, test results and code coverage (quality gate), a live
+  application / API test of the previous stage's deployment (DAST with authorised active attack checks), a recorded
+  penetration test, and approvals by named roles (never the requester, distinct people, MFA for production,
+  approvals expire). The stage gate re-checks everything at deployment time and fails closed. New: `myelin quality`
+  (JUnit, Cobertura, JaCoCo, LCOV, coverage.py, Istanbul), `myelin pentest`, `myelin promote`; the **Releases &
+  approvals** console page; complete pipelines in `ci-templates/release/` for GitHub Actions, GitLab and Azure
+  Pipelines; `docs/RELEASE-GATES.md`. Database migration 0014 (`release_records`, row-level security).
+- **Every finding is verified.** Each finding gets a confidence and a verdict (confirmed, likely real, needs review, likely
+  false positive) with the checks behind it. "Confirmed" means proven. An optional model review reads the code around
+  uncertain findings; it can use a model server inside your network.
+- **Function-level reachability.** Dependency vulnerabilities show whether your code calls the vulnerable function, not
+  only whether it imports the package, with the file and line of the call.
+- **Triage memory.** Repeated false-positive decisions become suggested memories. Once approved, they triage matching new
+  findings automatically, but never proven, known-exploited or critical ones.
+- **Malicious packages caught before an advisory exists.** Very recent releases, brand-new packages with install scripts,
+  and install-time malware behaviour are reported from the release itself.
+- **Mobile application security.** A new `mobile` engine checks Android, iOS, Flutter and React Native source, Gradle
+  builds and Firebase rules against OWASP MASVS v2 and the Mobile Top 10 (2024), and analyses built APK, AAB and IPA
+  files without running them: compiled manifest, signing, provisioning, ATS, embedded secrets and bundled libraries.
+- **Privacy and personal data.** A new `privacy` engine builds a personal-data inventory and reports personal data in
+  logs, URLs, analytics and AI prompts, unencrypted high-risk identifiers and real-looking personal data committed to the
+  repository, mapped to GDPR, the DPDP Act 2023, PCI DSS and HIPAA.
+- **Ansible and Pulumi** are now covered by the IaC engine.
+
 ### Added
 - The organisation details and the product credit moved from the bottom of the sidebar to a page footer.
 - **Delete repositories with their whole history** from the repository table, including repositories whose scan
