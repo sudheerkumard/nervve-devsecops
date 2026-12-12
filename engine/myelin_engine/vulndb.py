@@ -160,7 +160,11 @@ def parse_lockfiles(root: str) -> list[dict]:
                     for section, scope in (("packages", "transitive"), ("packages-dev", "dev")):
                         for item in data.get(section) or []:
                             if item.get("name") and item.get("version"):
-                                out.append(_c("composer", item["name"], str(item["version"]).lstrip("v"), rel, scope))
+                                c = _c("composer", item["name"], str(item["version"]).lstrip("v"), rel, scope)
+                                sha = str((item.get("dist") or {}).get("shasum") or "")
+                                if re.fullmatch(r"[0-9a-f]{40}", sha):
+                                    c["hash"] = {"alg": "SHA-1", "content": sha}
+                                out.append(c)
                 elif fn == "Gemfile.lock":
                     with open(p, encoding="utf-8", errors="ignore") as fh:
                         out += _gem_lock(fh.read(), rel)
@@ -268,7 +272,11 @@ def _pnpm_lock(text, rel):
         version = version.split("_", 1)[0]
         if name and version and re.match(r"^[0-9]", version):
             dev = bool((meta or {}).get("dev"))
-            out.append(_c("npm", name, version, rel, "dev" if dev else "transitive"))
+            c = _c("npm", name, version, rel, "dev" if dev else "transitive")
+            res = (meta or {}).get("resolution") or {}
+            if isinstance(res, dict) and sri_to_hash(res.get("integrity")):
+                c["hash"] = sri_to_hash(res["integrity"])
+            out.append(c)
     # v9 stores package snapshots separately; packages remains authoritative for package identity.
     return out
 
@@ -284,9 +292,14 @@ def _cargo_lock(path, rel):
             return []
     with open(path, "rb") as fh:
         data = tomllib.load(fh)
-    return [_c("cargo", item["name"], str(item["version"]), rel, "transitive")
-            for item in data.get("package") or []
-            if item.get("name") and item.get("version") and item.get("source", "").startswith("registry+")]
+    out = []
+    for item in data.get("package") or []:
+        if item.get("name") and item.get("version") and item.get("source", "").startswith("registry+"):
+            c = _c("cargo", item["name"], str(item["version"]), rel, "transitive")
+            if re.fullmatch(r"[0-9a-f]{64}", str(item.get("checksum") or "")):
+                c["hash"] = {"alg": "SHA-256", "content": item["checksum"]}
+            out.append(c)
+    return out
 
 
 def _gem_lock(text, rel):
@@ -353,21 +366,31 @@ def _npm_lock(data, rel):
                 scope = "required"
             else:
                 scope = "transitive"
-            out.append(_c("npm", name, meta["version"], rel, scope))
+            c = _c("npm", name, meta["version"], rel, scope)
+            if sri_to_hash(meta.get("integrity")):
+                c["hash"] = sri_to_hash(meta["integrity"])
+            out.append(c)
     else:  # lockfile v1: first-level entries are direct dependencies.
         def walk(deps, depth=0):
             for name, meta in (deps or {}).items():
                 if (meta or {}).get("version"):
                     scope = ("dev" if meta.get("dev") else "optional" if meta.get("optional") else "required") if depth == 0 else "transitive"
-                    out.append(_c("npm", name, meta["version"], rel, scope))
+                    c = _c("npm", name, meta["version"], rel, scope)
+                    if sri_to_hash(meta.get("integrity")):
+                        c["hash"] = sri_to_hash(meta["integrity"])
+                    out.append(c)
                 walk((meta or {}).get("dependencies"), depth + 1)
         walk(data.get("dependencies"))
     return out
 
 def _yarn_lock(text, rel):
     out = []
-    for m in re.finditer(r'^"?((?:@[^@/\s"]+/)?[^@\s"]+)@[^\n]*:\n\s+version:? "?([^"\n]+)"?', text, re.M):
-        out.append(_c("npm", m.group(1), m.group(2), rel, "transitive"))
+    for m in re.finditer(r'^"?((?:@[^@/\s"]+/)?[^@\s"]+)@[^\n]*:\n\s+version:? "?([^"\n]+)"?((?:\n[ \t]+[^\n]*)*)', text, re.M):
+        c = _c("npm", m.group(1), m.group(2), rel, "transitive")
+        i = re.search(r'^\s+integrity:? "?(sha\d+-[A-Za-z0-9+/=]+)', m.group(3), re.M)     # classic yarn; berry checksums are not standard digests
+        if i and sri_to_hash(i.group(1)):
+            c["hash"] = sri_to_hash(i.group(1))
+        out.append(c)
     return out
 
 
@@ -417,6 +440,20 @@ def _podfile_lock(text, rel):
             name = match.group(1).split("/", 1)[0]
             out.append(_c("cocoapods", name, match.group(2), rel, "transitive"))
     return out
+
+def sri_to_hash(value) -> dict | None:
+    """Subresource-integrity string ("sha512-<base64>") from a lockfile as a hash record {alg, content (hex)}."""
+    import base64
+    m = re.match(r"^(sha(?:1|256|384|512))-([A-Za-z0-9+/=]+)$", str(value or "").strip().split(" ")[0])
+    if not m:
+        return None
+    try:
+        raw = base64.b64decode(m.group(2), validate=True)
+    except ValueError:
+        return None
+    alg = {"sha1": "SHA-1", "sha256": "SHA-256", "sha384": "SHA-384", "sha512": "SHA-512"}[m.group(1)]
+    return {"alg": alg, "content": raw.hex()}
+
 
 def _c(eco, name, version, file, scope, via=None):
     name = norm_name(eco, name)
@@ -526,6 +563,9 @@ def licence_text(url: str) -> str:
 def licence(c) -> str:
     if c["ecosystem"] == "pypi":
         info = ((_safe(_pypi_release, c["name"], c["version"]) or {}).get("info") or {})
+        who = (info.get("author") or info.get("maintainer") or "").strip()
+        if who and "@" not in who and not c.get("publisher"):
+            c["publisher"] = who[:120]
         if info.get("license_expression"):
             return info["license_expression"]
         for cl in info.get("classifiers") or []:
@@ -538,6 +578,12 @@ def licence(c) -> str:
             return lic
     elif c["ecosystem"] == "npm":
         meta = _safe(_http_json, f"{NPM_URL}/{c['name'].replace('/', '%2F')}/{c['version']}") or {}
+        au = meta.get("author")
+        au = au.get("name") if isinstance(au, dict) else au
+        if isinstance(au, str) and au.strip() and not c.get("publisher"):
+            c["publisher"] = au.split("<")[0].strip()[:120]
+        if not c.get("hash") and sri_to_hash((meta.get("dist") or {}).get("integrity")):
+            c["hash"] = sri_to_hash(meta["dist"]["integrity"])
         lic = meta.get("license")
         if isinstance(lic, dict):
             lic = lic.get("type")

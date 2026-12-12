@@ -80,3 +80,29 @@ def test_cra_drafts_leave_unknowns_as_placeholders_and_set_clocks():
     assert d["legal_advice"] is False and d["to_complete"] > 0 and "[to complete" in d["markdown"]
     due = cra_pack.due_times(aware)
     assert due["early_warning"] - aware == timedelta(hours=24) and due["notification"] - aware == timedelta(hours=72)
+
+
+def test_sbom_carries_lockfile_checksums_and_namespace_suppliers(tmp_path, monkeypatch):
+    import base64
+    import json
+
+    from myelin_engine import sbom
+    monkeypatch.setenv("MYELIN_OFFLINE", "1")
+    sri = "sha512-" + base64.b64encode(b"a" * 64).decode()
+    (tmp_path / "package.json").write_text('{"dependencies":{"@acme/x":"1.0.0","lodash":"4.17.21"}}')
+    (tmp_path / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": {
+        "": {"dependencies": {"@acme/x": "1.0.0", "lodash": "4.17.21"}},
+        "node_modules/@acme/x": {"version": "1.0.0", "integrity": sri}, "node_modules/lodash": {"version": "4.17.21"}}}))
+    comps = {c["name"]: c for c in sbom.cyclonedx(sbom.inventory(str(tmp_path), external=False), "t")["components"]}
+    assert comps["@acme/x"]["hashes"] == [{"alg": "SHA-512", "content": (b"a" * 64).hex()}]
+    assert comps["@acme/x"]["supplier"] == {"name": "@acme"}
+    assert "hashes" not in comps["lodash"] and "supplier" not in comps["lodash"]      # nothing invented when the data is absent
+
+
+def test_supplier_from_coordinates_only_where_they_exist():
+    from myelin_engine.sbom import supplier_of
+    assert supplier_of({"ecosystem": "maven", "name": "org.apache.logging.log4j:log4j-core"})[0] == "org.apache.logging.log4j"
+    assert supplier_of({"ecosystem": "composer", "name": "symfony/console"})[0] == "symfony"
+    assert supplier_of({"ecosystem": "go", "name": "github.com/gin-gonic/gin"})[0] == "github.com/gin-gonic"
+    assert supplier_of({"ecosystem": "pypi", "name": "requests"}) is None
+    assert supplier_of({"ecosystem": "pypi", "name": "requests", "publisher": "Kenneth Reitz"})[1] == "registry metadata"

@@ -29,6 +29,12 @@ log retention, breach-response process and audits are outside what a scan can se
 quotations or clause numbers. The SBOM check reports how many components carry each field the guidelines list that this
 product can check, so a gap such as a missing supplier or checksum is visible rather than assumed.
 
+SBOMs now carry **checksums** taken from lockfiles (npm, yarn classic, pnpm, Cargo, Composer; the algorithm is the one the
+lockfile states) and a **supplier** where one is known: the publisher named by the package registry on an online scan, or the
+organisation in the package's own coordinates (npm scope, Maven group, Composer vendor, Go module path). The basis is recorded
+in a `myelin:supplier-basis` property. Where neither exists, for example an unscoped package scanned offline, the field stays
+empty rather than guessed, and the page shows the share that is covered.
+
 This is a readiness aid, not an audit opinion. Have your compliance team read the wording against the current text.
 
 ## MCP governance

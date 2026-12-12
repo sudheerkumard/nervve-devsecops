@@ -178,8 +178,12 @@ def inventory(root: str, external: bool = True) -> list[dict]:
         if k not in seen:
             seen[k] = c
             comps.append(c)
-        elif seen[k].get("license", "unknown") == "unknown" and c.get("license", "unknown") != "unknown":
-            seen[k]["license"] = c["license"]
+        else:
+            if seen[k].get("license", "unknown") == "unknown" and c.get("license", "unknown") != "unknown":
+                seen[k]["license"] = c["license"]
+            for extra in ("hash", "publisher"):
+                if c.get(extra) and not seen[k].get(extra):
+                    seen[k][extra] = c[extra]
     if not vulndb.offline():
         from concurrent.futures import ThreadPoolExecutor
         todo = [c for c in comps if c.get("license", "unknown") == "unknown"]
@@ -300,6 +304,24 @@ def _cdx_licences(lic) -> list:
     return [{"license": {"id": lic}}] if re.fullmatch(r"[A-Za-z0-9.+-]+", lic) else [{"license": {"name": lic}}]
 
 
+def supplier_of(c: dict) -> tuple[str, str] | None:
+    """(name, basis). A publisher recorded from the registry is used as is; otherwise the organisation in the package's own
+    coordinates (npm scope, Maven group, Composer vendor, Go module host/organisation). Plain packages with neither stay
+    without a supplier rather than get a guess."""
+    if c.get("publisher"):
+        return c["publisher"], "registry metadata"
+    eco, name = c.get("ecosystem"), str(c.get("name") or "")
+    if eco == "npm" and name.startswith("@") and "/" in name:
+        return name.split("/")[0], "npm scope"
+    if eco == "maven" and ":" in name:
+        return name.split(":")[0], "Maven group"
+    if eco == "composer" and "/" in name:
+        return name.split("/")[0], "Composer vendor"
+    if eco == "go" and "/" in name:
+        return "/".join(name.split("/")[:2] if name.split("/")[0] in ("github.com", "gitlab.com", "bitbucket.org") else name.split("/")[:1]), "Go module path"
+    return None
+
+
 def cyclonedx(comps: list[dict], name: str = "application") -> dict:
     """Build a CycloneDX BOM with stable component refs and an explicit dependency graph.
 
@@ -317,11 +339,14 @@ def cyclonedx(comps: list[dict], name: str = "application") -> dict:
             "type": "library", "bom-ref": purl, "name": c["name"], "version": c["version"],
             "purl": purl,
             "licenses": _cdx_licences(c.get("license")),
+            **({"supplier": {"name": sup[0]}} if (sup := supplier_of(c)) else {}),
+            **({"hashes": [{"alg": c["hash"]["alg"], "content": c["hash"]["content"]}]} if c.get("hash") else {}),
             "scope": "optional" if c.get("scope") in ("optional", "dev") else "required",
             "properties": [
                 {"name": "myelin:dependency", "value": _dep_type(c)},
                 {"name": "myelin:manifest", "value": c.get("file", "")},
             ] + ([{"name": "myelin:introduced-by", "value": c["via"]}] if c.get("via") else [])
+              + ([{"name": "myelin:supplier-basis", "value": sup[1]}] if (sup := supplier_of(c)) else [])
               + ([{"name": "myelin:licence-source", "value": c["license_source"]}] if c.get("license_source") else [])
               + ([{"name": "myelin:detection", "value": c["detection"]}] if c.get("detection") else []),
             **({"evidence": {"identity": {"field": "purl", "confidence": 0.8 if "banner" in c["detection"] or "constant" in c["detection"]
