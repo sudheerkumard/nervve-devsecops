@@ -53,7 +53,7 @@ def test_sbom_zip_becomes_one_project_without_touching_findings():
     assert c.get("/api/findings", params={"limit": 1}).json()["total"] == before     # the dashboard is not affected
     assert "Checkout suite" in [p["name"] for p in c.get("/api/v1/sbom-projects", headers=H).json()["items"]]
     html = c.get("/api/v1/sbom-projects/Checkout suite/report", headers=H)
-    assert html.status_code == 200 and "Licence findings" in html.text and "gplthing" in html.text
+    assert html.status_code == 200 and "Document control" in html.text and "gplthing" in html.text
     csv = c.get("/api/v1/sbom-projects/Checkout suite/report", params={"format": "csv"}, headers=H).text
     assert csv.splitlines()[0].startswith("type,package") and "gplthing" in csv
     cdx = c.get("/api/v1/sbom-projects/Checkout suite/report", params={"format": "cyclonedx"}, headers=H).json()

@@ -111,6 +111,7 @@ nav:
           - Supply-chain defence: SUPPLY-CHAIN-DEFENCE.md
           - SBOM analysis: SBOM-ANALYSIS.md
           - Developer tools: DEVELOPER-TOOLS.md
+          - Governance layer: GOVERNANCE-LAYER.md
       - Cloud & runtime:
           - Cloud, Kubernetes, identities, runtime: CLOUD-SECURITY.md
       - Live applications:

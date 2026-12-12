@@ -109,6 +109,40 @@ def _cicd_fix(f, text, resolve_sha):
     return None, ""
 
 
+def _iac_fix(f, text):
+    """Mechanical infrastructure-as-code fixes. Returns (new_text, explanation) or (None, "")."""
+    rid, line = f.get("rule_id"), f.get("line")
+    if rid == "NM-IAC-010":
+        lines = text.splitlines(keepends=True)
+        froms = [i for i, ln in enumerate(lines) if re.match(r"\s*FROM\s", ln, re.I)]
+        if not froms:
+            return None, ""
+        final = froms[-1]
+        tail = [i for i in range(final, len(lines)) if re.match(r"\s*(CMD|ENTRYPOINT)\b", lines[i], re.I)]
+        users = [i for i in range(final, len(lines)) if re.match(r"\s*USER\s", lines[i], re.I)]
+        if users and not re.match(r"\s*USER\s+(root|0)\b", lines[users[-1]], re.I):
+            return None, ""
+        at = tail[0] if tail else len(lines)
+        if users:
+            lines[users[-1]] = "USER 10001:10001\n"
+        else:
+            if at == len(lines) and lines and not lines[-1].endswith("\n"):
+                lines[-1] += "\n"
+            lines.insert(at, "USER 10001:10001\n")
+        return "".join(lines), ("The final image stage now runs as user 10001 instead of root. Check that the application can read its files "
+                                "and does not need a port below 1024; create the user with `useradd` if the base image needs it.")
+    if rid in ("NM-IAC-020", "NM-IAC-033"):
+        for ln in (line, None):
+            out = _replace_line(text, ln, r"\bprivileged\s*:\s*true\b", "privileged: false")
+            if out:
+                return out, "Privileged mode switched off. Grant only the specific capability the workload needs."
+    if rid == "NM-IAC-034":
+        out = _replace_line(text, None, r"\ballowPrivilegeEscalation\s*:\s*true\b", "allowPrivilegeEscalation: false")
+        if out:
+            return out, "Privilege escalation inside the container disabled."
+    return None, ""
+
+
 def propose(f: dict, read_file, resolve_sha=None) -> dict:
     """{"changes": [{"path", "before", "after"}], "diff", "title", "explanation", "review"} or {"changes": [], "guidance"}."""
     eng, rid, path = f.get("engine"), f.get("rule_id"), f.get("file") or ""
@@ -135,6 +169,13 @@ def propose(f: dict, read_file, resolve_sha=None) -> dict:
         text = read_file(path)
         if text is not None:
             after, why = _cicd_fix(f, text, resolve_sha)
+            if after and after != text:
+                changes.append({"path": path, "before": text, "after": after})
+    elif eng == "iac" and path:
+        text = read_file(path)
+        if text is not None:
+            after, why = _iac_fix(f, text)
+            review = rid == "NM-IAC-010" or rid in ("NM-IAC-020", "NM-IAC-033")
             if after and after != text:
                 changes.append({"path": path, "before": text, "after": after})
     elif rid == "NM-SUP-008":
@@ -256,6 +297,49 @@ def open_pull_request(info, token, base_branch, branch, proposal, body_text) -> 
                         "targetRefName": f"refs/heads/{base_branch}", "title": title, "description": body_text[:4000]}), "opening the pull request")
         return {"number": pr.get("pullRequestId"), "url": f"{info['url']}/pullrequest/{pr.get('pullRequestId')}", "provider": "azure"}
     raise AutofixError(f"pull requests are supported for GitHub, GitLab and Azure DevOps (not {scm.PROVIDERS.get(p, p)})")
+
+
+def bulk_title(repo, n_files, n_fix) -> str:
+    return f"fix(security): {n_fix} automated fix{'es' if n_fix != 1 else ''} for {repo}"[:120]
+
+
+def bulk_body(repo, applied, skipped) -> str:
+    rows = "\n".join(f"- `{a['rule_id']}` {a['title']} (`{a['file']}`)" + (" **review**" if a.get("review") else "") + f"\n  {a['explanation']}"
+                     for a in applied)
+    sk = ""
+    if skipped:
+        sk = "\n\nNot changed automatically (no safe mechanical fix, or it overlaps another change):\n" + \
+             "\n".join(f"- `{k['rule_id']}` {k['title']}" for k in skipped[:25])
+    return (f"**RAT Flea DevSec AutoFix** for {repo}: {len(applied)} fix{'es' if len(applied) != 1 else ''} in one pull request.\n\n{rows}{sk}\n\n"
+            "Items marked review can change behaviour; check them before merging. When the next scan no longer reports an issue, "
+            "RAT Flea DevSec closes the finding and its ticket.")
+
+
+def propose_bulk(findings: list[dict], read_file, resolve_sha=None, limit: int = 50) -> dict:
+    """Combine the safe fixes for several findings of one repository into one change set.
+
+    Fixes are applied one after another on the accumulated text, so two fixes to the same file both land."""
+    acc: dict[str, dict] = {}
+
+    def read(path):
+        return acc[path]["after"] if path in acc else read_file(path)
+    applied, skipped = [], []
+    for f in findings[:limit]:
+        prop = propose(f, read, resolve_sha)
+        if not prop["changes"]:
+            skipped.append({"rule_id": f.get("rule_id"), "title": f.get("title")})
+            continue
+        for c in prop["changes"]:
+            acc[c["path"]] = {"path": c["path"], "before": acc[c["path"]]["before"] if c["path"] in acc else c["before"], "after": c["after"]}
+        applied.append({"id": f.get("id"), "rule_id": f.get("rule_id"), "title": f.get("title"), "file": f.get("file"),
+                        "explanation": prop.get("explanation", ""), "review": prop.get("review", False)})
+    changes = list(acc.values())
+    diff = "".join("".join(difflib.unified_diff(c["before"].splitlines(keepends=True), c["after"].splitlines(keepends=True),
+                                                f"a/{c['path']}", f"b/{c['path']}")) for c in changes)
+    repo = findings[0].get("repo", "repository") if findings else "repository"
+    return {"changes": changes, "diff": diff, "applied": applied, "skipped": skipped,
+            "title": bulk_title(repo, len(changes), len(applied)), "review": any(a["review"] for a in applied),
+            "body": bulk_body(repo, applied, skipped)}
 
 
 def pr_body(f, proposal) -> str:

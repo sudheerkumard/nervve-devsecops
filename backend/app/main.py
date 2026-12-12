@@ -470,7 +470,8 @@ def _group(o, key):
 @app.get("/api/findings")
 def findings(engine: str | None = None, severity: str | None = None, priority: str | None = None, repo: str | None = None,
              status: str | None = "open", q: str | None = None, kev: bool | None = None, limit: int = Query(200, ge=1, le=1000),
-             offset: int = Query(0, ge=0), ssvc: str | None = Query(None, max_length=60), c: Ctx = Depends(ctx("findings:read"))):
+             offset: int = Query(0, ge=0), ssvc: str | None = Query(None, max_length=60), running: bool | None = None,
+             c: Ctx = Depends(ctx("findings:read"))):
     _expire(c)
     fs = _with_ssvc(c, c.store.findings())
     if status and status != "all":
@@ -481,6 +482,8 @@ def findings(engine: str | None = None, severity: str | None = None, priority: s
             fs = [f for f in fs if f.get(k) in vals]
     if kev is not None:
         fs = [f for f in fs if bool(f.get("kev")) == kev]
+    if running is not None:
+        fs = [f for f in fs if bool((f.get("runtime") or {}).get("exploitable_here")) == running]
     if ssvc:
         want = {x.strip().lower() for x in ssvc.split(",")}
         fs = [f for f in fs if (f.get("ssvc") or {}).get("decision", "").lower() in want]
@@ -490,9 +493,27 @@ def findings(engine: str | None = None, severity: str | None = None, priority: s
     return {"total": len(fs), "items": fs[offset: offset + limit]}
 
 
+def _runtime_index(c: Ctx) -> dict:
+    from . import runtime as RT
+    inv = _safe_list_dict(lambda: c.store.tenant_settings().get("runtime_inventory"))
+    return RT.index(inv, [r.get("name") for r in c.store.repos() if r.get("name")]) if inv else {}
+
+
+def _safe_list_dict(fn) -> dict:
+    try:
+        return fn() or {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def _with_ssvc(c: Ctx, fs: list[dict]) -> list[dict]:
-    """CISA SSVC decision on every finding, recomputed from current intelligence (KEV/EPSS can change after a scan)."""
+    """CISA SSVC decision on every finding, recomputed from current intelligence (KEV/EPSS can change after a scan).
+    Findings in repositories that run in a connected cluster carry a runtime block first, so exposure feeds the decision."""
     from myelin_engine.scoring import ssvc as _ssvc
+    from . import runtime as RT
+    idx = _runtime_index(c)
+    if idx:
+        RT.annotate(fs, idx)
     crit = {r.get("name"): float(r.get("criticality") or 1.0) for r in c.store.repos()}
     for f in fs:
         f["ssvc"] = _ssvc(f, crit.get(f.get("repo"), 1.0))
@@ -622,8 +643,9 @@ def autofix(fid: str, c: Ctx = Depends(ctx("findings:fix"))):
                                 (src.get("credential_ref") or (not ENTERPRISE and SOURCES._tokens.get(str(src["id"])))))}
 
 
-def _autofix_proposal(c: Ctx, f: dict):
-    """Fetch the repository (connected source, or the bundled sample in the demo) and compute the fix."""
+def _autofix_proposal(c: Ctx, f: dict, bulk: list[dict] | None = None):
+    """Fetch the repository (connected source, or the bundled sample in the demo) and compute the fix.
+    With bulk, one clone serves all those findings and the result is a single combined change set."""
     import tempfile
     from . import autofix as AF, scm
     src = next((s for s in _safe_list(lambda: SOURCES.list(c.p.tenant_id)) if s.get("name") == f.get("repo")), None)
@@ -648,7 +670,7 @@ def _autofix_proposal(c: Ctx, f: dict):
                 return None
             return open(p, encoding="utf-8", errors="replace").read()
         resolver = AF.github_resolver(info, token) if f.get("rule_id") == "NM-CICD-001" and not os.environ.get("MYELIN_OFFLINE") else None
-        prop = AF.propose(f, read, resolver)
+        prop = AF.propose_bulk(bulk, read, resolver) if bulk is not None else AF.propose(f, read, resolver)
         prop["_info"], prop["_token"] = info, token
         return prop, src
     except scm.ScmError as e:
@@ -682,6 +704,49 @@ def autofix_pull_request(fid: str, c: Ctx = Depends(ctx("findings:fix"))):
     c.store.record_finding_event(fid, "autofix.pull_request", c.p.actor, pr)
     c.store.audit_event("autofix.pull_request", c.p.actor, f"{prop['title']} → {pr.get('url')}")
     return {**pr, "title": prop["title"], "diff": prop["diff"]}
+
+
+class AutofixBulkIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=200)
+    finding_ids: list[str] | None = Field(None, max_length=200)
+    min_severity: str = Field("low", pattern="^(critical|high|medium|low|info)$")
+    open_pr: bool = False
+
+
+@app.post("/api/v1/autofix/bulk", dependencies=[Depends(feature("autofix"))])
+def autofix_bulk(body: AutofixBulkIn, c: Ctx = Depends(ctx("findings:fix"))):
+    """Every safe automatic fix for one repository, combined into one change set (and one pull request when open_pr is true)."""
+    from . import autofix as AF
+    order = ["critical", "high", "medium", "low", "info"]
+    keep = set(order[: order.index(body.min_severity) + 1])
+    fs = [f for f in c.store.findings() if f.get("repo") == body.repo and f.get("status") == "open" and f.get("severity") in keep]
+    if body.finding_ids:
+        want = set(body.finding_ids)
+        fs = [f for f in fs if f.get("id") in want]
+    fs = [f for f in fs if f.get("engine") in ("sca", "sast", "cicd", "iac") or f.get("rule_id") == "NM-SUP-008"]
+    fs.sort(key=lambda f: (order.index(f.get("severity")) if f.get("severity") in order else 9, str(f.get("id"))))
+    if not fs:
+        raise HTTPException(404, "no open findings with an automatic fix for this repository")
+    prop, src = _autofix_proposal(c, fs[0], bulk=fs)
+    if not prop.get("changes"):
+        raise HTTPException(422, prop.get("guidance") or "none of these findings has a safe automatic change")
+    out = {"repo": body.repo, "title": prop["title"], "fixes": len(prop["applied"]), "files": len(prop["changes"]), "review": prop["review"],
+           "applied": prop["applied"], "skipped": prop["skipped"], "diff": prop["diff"], "pull_request": None}
+    c.store.audit_event("autofix.bulk", c.p.actor, f"{body.repo}: {out['fixes']} fixes in {out['files']} files" + (" (opening PR)" if body.open_pr else " (preview)"))
+    if not body.open_pr:
+        return out
+    if not src:
+        raise HTTPException(409, "connect this repository under Repositories to open pull requests")
+    branch = "myelin/fix-bulk-" + datetime.now(timezone.utc).strftime("%Y%m%d%H%M")
+    try:
+        pr = AF.open_pull_request(prop["_info"], prop["_token"], src.get("branch"), branch, prop, prop["body"])
+    except AF.AutofixError as e:
+        raise HTTPException(502, str(e)) from None
+    for a in prop["applied"]:
+        c.store.record_finding_event(a["id"], "autofix.pull_request", c.p.actor, pr)
+    c.store.audit_event("autofix.pull_request", c.p.actor, f"{prop['title']} → {pr.get('url')}")
+    out["pull_request"] = pr
+    return out
 
 
 @app.post("/api/findings/{fid}/explain", dependencies=[Depends(feature("ai_remediation"))])
@@ -1343,6 +1408,41 @@ def admission_reports(body: AdmissionReportsIn, c: Ctx = Depends(ctx("scans:writ
                     "policy": r.get("policy"), "rule": r.get("rule"), "result": res, "message": str(r.get("message", ""))[:500]})
                 n += 1
     return {"recorded": n}
+
+
+class RuntimeInventoryIn(BaseModel):
+    cluster: str = Field("default", min_length=1, max_length=80)
+    workloads: list[dict] | None = Field(None, max_length=5000)
+    kubernetes: dict | None = None
+
+
+@app.post("/api/v1/runtime/inventory")
+def runtime_inventory_put(body: RuntimeInventoryIn, c: Ctx = Depends(ctx("scans:write"))):
+    """Record what is running in a cluster (kubectl JSON or the native format). Replaces that cluster's previous inventory."""
+    from . import runtime as RT
+    try:
+        inv = RT.normalise(body.model_dump(exclude_none=True))
+    except RT.RuntimeSignalError as e:
+        raise HTTPException(422, str(e)) from None
+    all_inv = _safe_list_dict(lambda: c.store.tenant_settings().get("runtime_inventory"))
+    all_inv[inv["cluster"]] = inv
+    if len(all_inv) > 50:
+        raise HTTPException(422, "too many clusters (limit 50)")
+    c.store.update_tenant_settings("runtime_inventory", all_inv, c.p.actor, "runtime.inventory")
+    idx = RT.index({inv["cluster"]: inv}, [r.get("name") for r in c.store.repos() if r.get("name")])
+    return {"cluster": inv["cluster"], "workloads": len(inv["workloads"]), "matched_repositories": sorted(idx),
+            "unmatched": sum(1 for w in inv["workloads"] if not (w.get("repo") or RT.image_name(w["image"]) in {k.lower() for k in idx})),
+            "hint": "Unmatched images are not scanned here. Name the image after its repository or label the workload rat-flea/repo."}
+
+
+@app.get("/api/v1/runtime")
+def runtime_overview(c: Ctx = Depends(ctx("findings:read"))):
+    from . import runtime as RT
+    inv = _safe_list_dict(lambda: c.store.tenant_settings().get("runtime_inventory"))
+    fs = _with_ssvc(c, [dict(f) for f in c.store.findings()])
+    idx = _runtime_index(c)
+    return {"clusters": [{"name": k, "updated": v.get("updated"), "workloads": len(v.get("workloads") or [])} for k, v in inv.items()],
+            "summary": RT.summary(idx, fs), "repositories": [{"repo": k, **{a: b for a, b in v.items() if a != "paths"}} for k, v in sorted(idx.items())]}
 
 
 def _supply_graph_id(kind: str, *parts: str) -> str:
@@ -2935,8 +3035,20 @@ def sbom_project_get(name: str, c: Ctx = Depends(ctx("findings:read"))):
     return {k: v for k, v in rec.items() if k != "sbom"}
 
 
+def _sbom_doc(request: Request, c: Ctx, rec: dict) -> str:
+    """Customer-ready SBOM report; audience, prepared_for, classification, title and reviewer come from the query."""
+    from myelin_engine import sbom_report_enterprise
+    q = request.query_params
+    ext = q.get("audience") == "external"
+    return sbom_report_enterprise.render(
+        rec, issuer=c.store.tenant().get("name", ""), prepared_for=q.get("prepared_for", "")[:120],
+        classification=(q.get("classification", "") or ("Confidential: for authorised recipients" if ext else "Confidential: internal"))[:80],
+        audience="external" if ext else "internal", title=(q.get("title", "") or "Software Bill of Materials Report")[:120],
+        reviewer=q.get("reviewer", "")[:120])
+
+
 @app.get("/api/v1/sbom-report")
-def sbom_combined_report(projects: list[str] = Query(..., min_length=1, max_length=100),
+def sbom_combined_report(request: Request, projects: list[str] = Query(..., min_length=1, max_length=100),
                          format: str = Query("html", pattern="^(html|csv|cyclonedx)$"),
                          c: Ctx = Depends(ctx("findings:read"))):
     """One report for several SBOM projects (each component once, with the projects that use it)."""
@@ -2953,13 +3065,13 @@ def sbom_combined_report(projects: list[str] = Query(..., min_length=1, max_leng
                         headers={"Content-Disposition": f'attachment; filename="sbom-report-{safe}.csv"'})
     if format == "cyclonedx":
         return JSONResponse(rec.get("sbom") or {}, headers={"Content-Disposition": f'attachment; filename="{safe}.cdx.json"'})
-    return HTMLResponse(sbom_analysis.render_html(rec, c.store.tenant().get("name", "")),
+    return HTMLResponse(_sbom_doc(request, c, rec),
                         headers={"Content-Disposition": f'inline; filename="sbom-report-{safe}.html"',
                                  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
 
 
 @app.get("/api/v1/sbom-projects/{name}/report")
-def sbom_project_report(name: str, format: str = Query("html", pattern="^(html|csv|cyclonedx)$"),
+def sbom_project_report(name: str, request: Request, format: str = Query("html", pattern="^(html|csv|cyclonedx)$"),
                         c: Ctx = Depends(ctx("findings:read"))):
     from fastapi.responses import HTMLResponse, Response
     from myelin_engine import sbom_analysis
@@ -2970,7 +3082,7 @@ def sbom_project_report(name: str, format: str = Query("html", pattern="^(html|c
                         headers={"Content-Disposition": f'attachment; filename="sbom-report-{safe}.csv"'})
     if format == "cyclonedx":
         return JSONResponse(rec.get("sbom") or {}, headers={"Content-Disposition": f'attachment; filename="{safe}.cdx.json"'})
-    return HTMLResponse(sbom_analysis.render_html(rec, c.store.tenant().get("name", "")),
+    return HTMLResponse(_sbom_doc(request, c, rec),
                         headers={"Content-Disposition": f'inline; filename="sbom-report-{safe}.html"',
                                  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
 

@@ -1,0 +1,30 @@
+{
+  "name": "rat-flea-devsec",
+  "displayName": "RAT Flea DevSec",
+  "description": "Security findings for the open repository, shown in the editor: where they are, how serious, whether they run in production, and how to fix them.",
+  "version": "1.10.0",
+  "publisher": "sudheerkumard",
+  "license": "AGPL-3.0-only",
+  "repository": {"type": "git", "url": "https://github.com/sudheerkumard/nervve-devsecops"},
+  "engines": {"vscode": "^1.80.0"},
+  "categories": ["Linters", "Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      {"command": "ratflea.refresh", "title": "RAT Flea DevSec: Refresh findings"},
+      {"command": "ratflea.setKey", "title": "RAT Flea DevSec: Set API key"},
+      {"command": "ratflea.openFinding", "title": "RAT Flea DevSec: Open finding in console"},
+      {"command": "ratflea.fixAll", "title": "RAT Flea DevSec: Preview all safe fixes for this repository"}
+    ],
+    "configuration": {
+      "title": "RAT Flea DevSec",
+      "properties": {
+        "ratflea.url": {"type": "string", "default": "", "description": "Base URL of your RAT Flea DevSec server, for example https://devsec.example.com"},
+        "ratflea.repository": {"type": "string", "default": "", "description": "Repository name in the platform. Leave empty to use the folder name or the git remote."},
+        "ratflea.minSeverity": {"type": "string", "default": "medium", "enum": ["critical", "high", "medium", "low"], "description": "Lowest severity shown in the editor."},
+        "ratflea.refreshMinutes": {"type": "number", "default": 15, "description": "How often to refresh in the background. 0 turns it off."}
+      }
+    }
+  }
+}

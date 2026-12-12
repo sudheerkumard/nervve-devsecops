@@ -950,9 +950,12 @@ function findingsTable(items) {
   ${items.map(f => `<tr class="click" data-id="${f.id}"><td><span class="prio ${f.priority}">${f.priority}</span></td><td>${mrsCell(f.mrs)}</td>
   <td><div style="max-width:420px"><span class="sev ${f.severity}">${f.severity}</span> ${esc(f.title)}</div><div class="muted small mono">${vulnLink(f.cve || f.rule_id || "")} · ${esc(f.file || "")}${f.line ? ":" + f.line : ""}</div></td>
   <td><span class="eng">${f.engine}</span></td><td>${esc(f.repo)}</td>
-  <td>${confChip(f)}${ssvcChip(f.ssvc)}${f.memory ? `<span class="chip" title="${esc(f.memory.summary || "")}">memory</span>` : ""}${f.malicious ? '<span class="chip bad">malicious</span>' : ""}${f.kev ? '<span class="chip bad">KEV</span>' : ""}${f.reachable ? '<span class="chip warn">reachable</span>' : f.reachable === false ? '<span class="chip">unreachable</span>' : ""}${f.exposure === "internet" ? '<span class="chip">internet</span>' : ""}${f.validated ? '<span class="chip bad">live secret</span>' : ""}${f.autofix ? '<span class="chip ok">AutoFix</span>' : ""}${f.ticket ? `<span class="chip">🎫 ${esc(f.ticket.key)}</span>` : ""}</td>
+  <td>${rtChip(f)}${confChip(f)}${ssvcChip(f.ssvc)}${f.memory ? `<span class="chip" title="${esc(f.memory.summary || "")}">memory</span>` : ""}${f.malicious ? '<span class="chip bad">malicious</span>' : ""}${f.kev ? '<span class="chip bad">KEV</span>' : ""}${f.reachable ? '<span class="chip warn">reachable</span>' : f.reachable === false ? '<span class="chip">unreachable</span>' : ""}${f.exposure === "internet" ? '<span class="chip">internet</span>' : ""}${f.validated ? '<span class="chip bad">live secret</span>' : ""}${f.autofix ? '<span class="chip ok">AutoFix</span>' : ""}${f.ticket ? `<span class="chip">🎫 ${esc(f.ticket.key)}</span>` : ""}</td>
   <td class="small">${f.age_days ?? 0}d <span class="${(f.age_days || 0) > f.sla_days ? "dn" : "muted"}">/ ${f.sla_days}d</span></td></tr>`).join("")}</table></div>`;
 }
+const rtChip = f => { const r = f.runtime; if (!r) return "";
+  return r.exploitable_here ? `<span class="chip bad" title="Deployed in ${esc((r.clusters || []).join(", "))} and reachable from outside (${esc((r.exposure_path || []).join(", "))})">Exploitable here</span>`
+    : `<span class="chip warn" title="This repository's image is running in ${esc((r.clusters || []).join(", "))}${r.exposed ? "" : "; not exposed to outside traffic"}">Running</span>`; };
 const SSVC_C = {Act: "bad", Attend: "warn", "Track*": "", Track: ""};
 const VERD = {confirmed: ["Confirmed", "bad"], likely: ["Likely real", "warn"], needs_review: ["Needs review", ""], likely_false_positive: ["Likely false positive", "ok"]};
 const confChip = f => { const v = f.verification; if (!v || !v.verdict) return ""; const [l, c] = VERD[v.verdict] || [v.verdict, ""];
@@ -1007,6 +1010,7 @@ VIEWS.findings = async () => {
     <select id="fs"><option value="">All severities</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select>
     <select id="fr"><option value="">All repositories</option>${repos.map(r => `<option>${r}</option>`).join("")}</select>
     <select id="fsv" title="CISA SSVC decision"><option value="">Any SSVC decision</option><option>Act</option><option>Attend</option><option value="Track*">Track*</option><option>Track</option></select>
+    <select id="frt" title="Runtime signal from your clusters"><option value="">Any runtime state</option><option value="true">Exploitable here</option></select>
     <select id="fst"><option value="open">Open</option><option value="fixed">Fixed</option><option value="risk_accepted">Risk accepted</option><option value="all">All</option></select>
     <span class="sp"></span><span class="muted small" id="fcount"></span>${MODE === "live" ? '<button class="btn sm" id="fplan" title="Findings grouped into fix items with step-by-step mitigation">⇩ Remediation plan</button> <button class="btn sm" id="fcsv" title="CSV for Excel, with CVE links, triage decisions and mitigation steps">⇩ Export CSV</button>' : ""}</div><div class="card" style="padding:0" id="ftable"></div>`;
   if ($("#fplan")) $("#fplan").onclick = () => {
@@ -1024,13 +1028,13 @@ VIEWS.findings = async () => {
   $("#askQ").onkeydown = e => { if (e.key === "Enter") runAsk($("#askQ").value); };
   document.querySelectorAll("[data-ask]").forEach(b => b.onclick = () => { $("#askQ").value = b.dataset.ask; runAsk(b.dataset.ask); });
   const run = async () => {
-    const qs = new URLSearchParams({q: $("#fq").value, engine: $("#fe").value, priority: $("#fp").value, severity: $("#fs").value, repo: $("#fr").value, ssvc: $("#fsv").value, status: $("#fst").value, limit: 150});
+    const qs = new URLSearchParams({q: $("#fq").value, engine: $("#fe").value, priority: $("#fp").value, severity: $("#fs").value, repo: $("#fr").value, ssvc: $("#fsv").value, status: $("#fst").value, running: $("#frt") ? $("#frt").value : "", limit: 150});
     [...qs.keys()].forEach(k => !qs.get(k) && qs.delete(k));
     const r = await api("/api/findings?" + qs);
     $("#fcount").textContent = `${fmt(r.total)} findings · showing ${r.items.length}`;
     $("#ftable").innerHTML = findingsTable(r.items); bindRows();
   };
-  ["#fq", "#fe", "#fp", "#fs", "#fr", "#fsv", "#fst"].forEach(s => $(s).oninput = run);
+  ["#fq", "#fe", "#fp", "#fs", "#fr", "#fsv", "#fst", "#frt"].forEach(s => $(s).oninput = run);
   const pre = new URLSearchParams((location.hash.split("?")[1] || ""));
   for (const [k, id] of [["engine", "#fe"], ["ssvc", "#fsv"], ["repo", "#fr"], ["q", "#fq"]]) if (pre.get(k)) $(id).value = pre.get(k);
   run();
@@ -1304,7 +1308,14 @@ VIEWS.sboms = async (detail) => {
   if ($("#sbAll")) $("#sbAll").onchange = e => { document.querySelectorAll(".sbPick").forEach(x => x.checked = e.target.checked); syncSel(); };
   const combUrl = f => "/api/v1/sbom-report?" + picked().map(n => "projects=" + enc(n)).join("&") + (f ? "&format=" + f : "");
   const stamp = new Date().toISOString().slice(0, 10);
-  if ($("#sbCombHtml")) $("#sbCombHtml").onclick = () => fetchBlob(combUrl(""));
+  const sbDoc = (path, label) => reportDialog(label, async (q, dl) => {
+    const r = await fetch(API_BASE + path + (path.includes("?") ? "&" : "?") + q, {credentials: "same-origin", headers: authHeaders("GET")});
+    if (!r.ok) return toast("Report not available: " + r.status);
+    const u = URL.createObjectURL(new Blob([await r.text()], {type: "text/html"}));
+    if (dl) { const a = document.createElement("a"); a.href = u; a.download = dl; a.click(); }
+    else if (!window.open(u, "_blank")) toast("Allow pop-ups to open the report");
+  }, "Software Bill of Materials Report");
+  if ($("#sbCombHtml")) $("#sbCombHtml").onclick = () => sbDoc(combUrl("").replace(/\?$/, ""), "sbom-combined");
   if ($("#sbCombCsv")) $("#sbCombCsv").onclick = () => fetchBlob(combUrl("csv"), `sbom-report-combined-${stamp}.csv`);
   if ($("#sbCombCdx")) $("#sbCombCdx").onclick = () => fetchBlob(combUrl("cyclonedx"), `sbom-combined-${stamp}.cdx.json`);
   if ($("#sbDelSel")) $("#sbDelSel").onclick = async () => {
@@ -1313,7 +1324,7 @@ VIEWS.sboms = async (detail) => {
     let ok = 0; for (const n of names) { try { await api(`/api/v1/sbom-projects/${enc(n)}`, {method: "DELETE"}); ok++; } catch (e) { toast(`${n}: ${e.message}`); } }
     toast(`Deleted ${ok} of ${names.length}`); VIEWS.sboms(); };
   document.querySelectorAll("[data-sbv]").forEach(b => b.onclick = () => VIEWS.sboms(b.dataset.sbv));
-  document.querySelectorAll("[data-sbr]").forEach(b => b.onclick = () => fetchBlob(`/api/v1/sbom-projects/${enc(b.dataset.sbr)}/report`));
+  document.querySelectorAll("[data-sbr]").forEach(b => b.onclick = () => sbDoc(`/api/v1/sbom-projects/${enc(b.dataset.sbr)}/report`, b.dataset.sbr));
   document.querySelectorAll("[data-sbc]").forEach(b => b.onclick = () => fetchBlob(`/api/v1/sbom-projects/${enc(b.dataset.sbc)}/report?format=csv`, `sbom-report-${b.dataset.sbc}.csv`));
   document.querySelectorAll("[data-sbx]").forEach(b => b.onclick = () => fetchBlob(`/api/v1/sbom-projects/${enc(b.dataset.sbx)}/report?format=cyclonedx`, `${b.dataset.sbx}.cdx.json`));
   document.querySelectorAll("[data-sbd]").forEach(b => b.onclick = async () => {
@@ -1807,7 +1818,7 @@ VIEWS.repos = async () => {
       <td><span class="chip">${esc(x.status)}</span>${x.status === "running" ? '<div class="muted small">scanning… refreshes automatically</div>' : x.status === "queued" ? '<div class="muted small">waiting for a scan slot</div>' : ""}${x.last_error ? `<div class="dn small">${esc(x.last_error)}</div>` : ""}${x.last_run_at && x.status !== "running" ? `<div class="muted small">${ago(x.last_run_at)}</div>` : ""}</td>
       <td>${x.summary ? decisionChip(x.summary.decision) : "—"}</td>
       <td>${sevs(x.summary)}<div class="muted small">${esc(engs(x.summary))}${x.summary ? ` · ${x.summary.components} components` : ""}</div></td>
-      <td style="white-space:nowrap">${x.summary ? `<button class="btn sm pri" data-rrep="${x.id}">Full report</button> <button class="btn sm" data-rsbom="${x.id}" data-n="${esc(x.name)}">SBOM</button> <button class="btn sm" data-rvex="${esc(x.name)}" title="OpenVEX from your triage decisions">VEX</button> ` : ""}${canScan && x.status !== "running" ? `<button class="btn sm" data-rscan="${x.id}">Scan again</button> <button class="btn sm" data-rdel="${x.id}" data-n="${esc(x.name)}">Remove</button>` : ""}</td></tr>`).join("")}</table>`
+      <td style="white-space:nowrap">${x.summary ? `<button class="btn sm pri" data-rrep="${x.id}">Full report</button> <button class="btn sm" data-rsbom="${x.id}" data-n="${esc(x.name)}">SBOM</button> <button class="btn sm" data-rfix="${esc(x.name)}" title="Every safe automatic fix for this repository, in one pull request">Fix all</button> <button class="btn sm" data-rvex="${esc(x.name)}" title="OpenVEX from your triage decisions">VEX</button> ` : ""}${canScan && x.status !== "running" ? `<button class="btn sm" data-rscan="${x.id}">Scan again</button> <button class="btn sm" data-rdel="${x.id}" data-n="${esc(x.name)}">Remove</button>` : ""}</td></tr>`).join("")}</table>`
       : '<p class="muted small" style="margin-top:10px">No repositories yet. Click <b>＋ Add repository</b> to scan your first one — it takes about a minute.</p>'}</div>` : "";
   const canPurge = live && can("scans:run") && rs.length;
   $("#view").innerHTML = scanCard + (canPurge ? `<div class="filters" style="margin:0 0 8px"><span class="muted small" id="invSel">Select repositories to delete them with all their findings, scan history, SBOMs and reports</span>
@@ -1851,6 +1862,20 @@ VIEWS.repos = async () => {
   };
   document.querySelectorAll("[data-rrep]").forEach(b => b.onclick = () => reportDialog(b.closest("tr").querySelector("b").textContent,
     (q, dl) => open(b.dataset.rrep, "report?" + q, dl), "Application Security Assessment"));
+  document.querySelectorAll("[data-rfix]").forEach(b => b.onclick = async () => {
+    const repo = b.dataset.rfix; b.disabled = true;
+    try {
+      const pv = await api("/api/v1/autofix/bulk", {method: "POST", body: JSON.stringify({repo})});
+      b.disabled = false;
+      modal("Fix all: " + repo, `<p class="muted small" style="margin-top:0">${pv.fixes} fix${pv.fixes === 1 ? "" : "es"} in ${pv.files} file${pv.files === 1 ? "" : "s"}${pv.review ? "; some can change behaviour and are marked for review" : ""}${pv.skipped.length ? `; ${pv.skipped.length} finding${pv.skipped.length === 1 ? " has" : "s have"} no safe automatic change` : ""}.</p>
+        <pre class="small" style="max-height:300px;overflow:auto;background:var(--panel2,#f6f6f3);padding:8px;border-radius:6px">${esc(pv.diff)}</pre>
+        <div style="margin-top:12px"><button class="btn pri" id="bfGo">Open one pull request</button></div><div id="bfOut" class="small" style="margin-top:8px"></div>`);
+      $("#bfGo").onclick = async () => { $("#bfGo").disabled = true;
+        try { const r = await api("/api/v1/autofix/bulk", {method: "POST", body: JSON.stringify({repo, open_pr: true})});
+          $("#bfOut").innerHTML = `Opened <a href="${esc(r.pull_request.url)}" target="_blank" rel="noopener">#${esc(r.pull_request.number)}</a>`;
+        } catch (e) { $("#bfOut").textContent = e.message; $("#bfGo").disabled = false; } };
+    } catch (e) { b.disabled = false; toast(e.message); }
+  });
   document.querySelectorAll("[data-rsbom]").forEach(b => b.onclick = () => open(b.dataset.rsbom, "sbom", `${b.dataset.n}.cdx.json`));
   document.querySelectorAll("[data-rvex]").forEach(b => b.onclick = async () => {
     const r = await fetch(API_BASE + "/api/v1/vex?repo=" + encodeURIComponent(b.dataset.rvex), {credentials: "same-origin", headers: authHeaders("GET")});
@@ -2297,7 +2322,7 @@ VIEWS.apptest = async () => {
 };
 function reportDialog(name, fetcher, defTitle) {
   let o = {}; try { o = JSON.parse(localStorage.getItem("myelin.reportopts") || "{}"); } catch (e) {}
-  modal("Assessment report", `<p class="muted small" style="margin-top:0">Corporate report: executive summary and risk rating, framework alignment (OWASP Top 10, OWASP API and CI/CD Top 10, CWE Top 25, PCI DSS v4.0, ISO/IEC 27001:2022, NIST SSDF, NIST SP 800-53, SOC 2, CIS), remediation roadmap, detailed findings${defTitle.startsWith("Application Security") ? " and SBOM" : ""}. Use <b>Download PDF / print</b> in the report to save a PDF.</p>
+  modal("Customer report", `<p class="muted small" style="margin-top:0">Customer-ready report: executive summary and risk rating, framework alignment (OWASP Top 10, OWASP API and CI/CD Top 10, CWE Top 25, PCI DSS v4.0, ISO/IEC 27001:2022, NIST SSDF, NIST SP 800-53, SOC 2, CIS), remediation roadmap, detailed findings${defTitle.startsWith("Application Security") ? " and SBOM" : ""}. Use <b>Download PDF / print</b> in the report to save a PDF.</p>
     <div class="form"><label>Edition</label><select id="roA"><option value="internal">Internal — includes technical evidence</option><option value="external" ${o.audience === "external" ? "selected" : ""}>External — for your customers (evidence and secret locations withheld)</option></select>
     <label>Prepared for</label><input id="roP" value="${esc(o.prepared_for || "")}" placeholder="your customer's name (optional)">
     <label>Report title</label><input id="roT" value="${esc(defTitle)}">

@@ -230,7 +230,7 @@ def _heat(matrix):
         tot = len(m["controls"]) or 1
         ok = 100 * m["clear"] / tot
         rows.append(f'<div class="hr"><div class="hr-l"><b>{_e(m["name"])}</b><span>{_e(m["version"])}</span></div><div class="hr-c">{cells}</div>'
-                    f'<div class="hr-v"><b>{m["gaps"]}</b> gaps · {ok:.0f}% clear</div></div>')
+                    f'<div class="hr-v"><b>{m["gaps"]}</b> {"gap" if m["gaps"] == 1 else "gaps"} · {ok:.0f}% clear</div></div>')
     leg = "".join(f'<span><i style="background:{STATUS[k][1]}"></i>{STATUS[k][0]}</span>' for k in STATUS if k != "not_tested")
     return '<div class="heat">' + "".join(rows) + f'</div><div class="mini-leg">{leg}</div>'
 

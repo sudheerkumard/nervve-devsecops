@@ -107,3 +107,25 @@ def test_provider_errors_are_explained(monkeypatch):
         raise AssertionError("expected an error")
     except AF.AutofixError as e:
         assert "GitHub, GitLab and Azure DevOps" in str(e)
+
+
+def test_iac_fixes_and_bulk_combination():
+    files = dict(FILES)
+    files["Dockerfile"] = "FROM python:3.12\nCOPY . /app\nCMD [\"python\", \"/app/x.py\"]\n"
+    files["k8s/d.yaml"] = "spec:\n  containers:\n  - name: a\n    securityContext:\n      privileged: true\n"
+    rd = files.get
+    d = AF.propose({"engine": "iac", "rule_id": "NM-IAC-010", "file": "Dockerfile", "line": 1}, rd)
+    assert d["changes"][0]["after"].splitlines()[2] == "USER 10001:10001" and d["review"]
+    k = AF.propose({"engine": "iac", "rule_id": "NM-IAC-033", "file": "k8s/d.yaml", "line": 5}, rd)
+    assert "privileged: false" in k["changes"][0]["after"]
+    fs = [{"id": "F1", "repo": "r", "engine": "sca", "rule_id": "X", "title": "a", "package": "django", "version": "4.2.7",
+           "fixed_version": "4.2.15", "file": "requirements.txt"},
+          {"id": "F2", "repo": "r", "engine": "sca", "rule_id": "X", "title": "b", "package": "requests", "version": "2.31.0",
+           "fixed_version": "2.32.0", "file": "requirements.txt"},
+          {"id": "F3", "repo": "r", "engine": "iac", "rule_id": "NM-IAC-010", "title": "root", "file": "Dockerfile", "line": 1},
+          {"id": "F4", "repo": "r", "engine": "sast", "rule_id": "NM-SAST-999", "title": "no fix", "file": "src/app.py", "line": 1}]
+    b = AF.propose_bulk(fs, rd)
+    assert len(b["applied"]) == 3 and len(b["skipped"]) == 1 and len(b["changes"]) == 2
+    req = next(c for c in b["changes"] if c["path"] == "requirements.txt")
+    assert "django==4.2.15" in req["after"] and "requests==2.32.0" in req["after"]     # two fixes to one file both land
+    assert req["before"] == FILES["requirements.txt"] and "Not changed automatically" in b["body"]

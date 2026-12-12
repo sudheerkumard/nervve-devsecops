@@ -21,6 +21,13 @@ repos:
 
 Options: `--policy FILE`, `--fail-on warn`, or pass file names to check specific files.
 
+## Editor extension (VS Code)
+
+`integrations/vscode` shows the open findings for the repository you have open in the Problems panel, on the file and line
+they refer to, with the CVE and fixed version. Findings that run in your cluster are marked, and those reachable from
+outside say so. It needs only the server URL and an API key (kept in the editor's secret store). Details and packaging:
+`integrations/vscode/README.md`.
+
 ## MCP server for AI coding assistants
 
 `myelin mcp` runs a Model Context Protocol server on stdio. Tools:
@@ -88,3 +95,23 @@ kubectl get policyreports -A -o json | jq '{reports: .items, cluster: "aks-prod"
 ```
 
 Allowed and blocked deployments then appear under **Artifact integrity**.
+
+
+## Fix all in one pull request
+
+Each repository has a **Fix all** button (Repositories page), or call `POST /api/v1/autofix/bulk`. The platform computes
+every safe mechanical fix for the repository's open findings (dependency upgrades, pipeline pinning and least privilege,
+known-safe API replacements, Dockerfile non-root user, Kubernetes and Compose privileged mode), applies them one after
+another so two fixes to one file both land, shows the combined diff, and on approval opens one pull request or merge request
+(GitHub, GitLab, Azure DevOps). Findings with no safe change are listed in the pull request description rather than patched
+by guesswork. Fixes that can change behaviour are marked for review. Each pull request and each finding it covers is written
+to the audit trail.
+
+## What is running: the runtime signal
+
+Send the cluster's workload list (names, namespaces, images and labels only) with `scripts/runtime/collect.py`, from a
+scheduled job. Findings in repositories whose image runs there are marked **Running**; if a Service of type LoadBalancer or
+NodePort, or an Ingress, routes traffic to the workload they are marked **Exploitable here** when they are also known to be
+exploited, likely to be, or rated critical or high. A running, exposed workload also counts as internet-facing in the CISA
+SSVC decision. An inventory older than seven days stops counting. Images are matched to repositories by image name, or by the
+`rat-flea/repo` label on the workload.
