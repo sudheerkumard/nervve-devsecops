@@ -1,0 +1,35 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+#
+# OpenSSF Scorecard: an independent, repeatable assessment of how this repository is developed and released.
+# Results are published to the public Scorecard API (which powers the badge in the README) and to the Security tab.
+# Publishing needs a public repository, so the job is skipped in a private one.
+name: scorecard
+on:
+  branch_protection_rule:
+  schedule: [{ cron: "23 4 * * 1" }]
+  push: { branches: [main] }
+permissions: read-all
+
+jobs:
+  analysis:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write      # upload SARIF to code scanning
+      id-token: write             # publish results and the badge
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with: { persist-credentials: false }
+      - name: Run Scorecard
+        uses: ossf/scorecard-action@f2ea147fec3c2f0d459703eba7405b5e9bcd8c8f  # v2.4.2
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      - name: Keep the results with the run
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with: { name: scorecard-sarif, path: results.sarif, retention-days: 30 }
+      - name: Show results in the Security tab
+        uses: github/codeql-action/upload-sarif@f35333b910470a5408cb081b68f0701254a7d27b  # v3.28.18
+        with: { sarif_file: results.sarif }

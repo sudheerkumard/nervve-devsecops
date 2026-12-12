@@ -2,6 +2,32 @@
 
 Three ways to see RAT Flea DevSec, from a minute to a production-like stack.
 
+## Your first result in under a minute
+
+```bash
+pip install .                         # from the repository root; provides the `myelin` command
+myelin quickstart path/to/your/code   # scans, writes myelin-first-report.html, prints how long it took
+```
+
+Quick mode uses the bundled rules only, so it needs no other tool and no account. The report says which areas it
+examined and which it did not. `myelin quickstart --full` also runs Opengrep, Trivy, Checkov and Gitleaks when they are
+installed, which takes longer.
+
+Measured with `scripts/ops/quickstart-timing.sh` on a 2-core cloud workspace, scanning the bundled sample application
+(`demo/vulnerable-app`, about 200 findings), from an empty virtual environment:
+
+| Stage | Quick mode | `--full` |
+|---|---|---|
+| Create the environment | 2 s | 2 s |
+| Install | 3 s | 3 s |
+| First scan and report | 3 s | 70 s |
+| **Total** | **8 s** | **75 s** |
+
+The `--full` run used the scanners installed on that machine, and its network blocked several of their update hosts, so
+read it as an upper bound. Run the script on your own machine and network for your number: scan time grows with the size
+of the repository and depends on whether the vulnerability database is reachable. The console route below takes longer
+because it also starts a database and an identity provider.
+
 !!! note "Before you start"
     Clone the open-source Community edition first:
     `git clone https://github.com/sudheerkumard/nervve-devsecops && cd nervve-devsecops`.

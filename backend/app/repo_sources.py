@@ -192,7 +192,8 @@ def _summary(res: dict, decision: dict) -> dict:
     return {"by_engine": by_engine, "by_severity": by_sev, "components": res.get("components", 0),
             "decision": decision.get("decision"), "duration_s": res.get("duration_s"),
             "assessed": res["engines"],
-            "partial": [k for k, c in res["coverage"].items() if c.get("status") == "partial"]}
+            "partial": [k for k, c in res["coverage"].items() if c.get("status") == "partial"],
+            "coverage": coverage.brief(res["coverage"])}
 
 
 def execute(src: dict, token: str | None, decide, *, advisory_lookup=None) -> dict:

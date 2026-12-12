@@ -1,0 +1,6 @@
+# RAT Flea DevSec security contact (RFC 9116)
+Contact: https://github.com/sudheerkumard/nervve-devsecops/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en
+Policy: https://github.com/sudheerkumard/nervve-devsecops/blob/main/SECURITY.md
+Canonical: https://sudheerkumard.github.io/nervve-devsecops/.well-known/security.txt

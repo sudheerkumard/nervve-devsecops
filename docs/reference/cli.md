@@ -40,6 +40,20 @@ usage: myelin scan [-h] [--image IMAGE] [--repo REPO] [--engines ENGINES]
                    [path]
 ```
 
+## `myelin quickstart`
+
+your first scan with a stopwatch: scan a folder and write an HTML report
+
+| Option | Description |
+|---|---|
+| `path` | Default: `.`. |
+| `--report` | Default: `myelin-first-report.html`. |
+| `--full` | also run installed third-party scanners (slower than the default quick mode) |
+
+```text
+usage: myelin quickstart [-h] [--report REPORT] [--full] [path]
+```
+
 ## `myelin dast`
 
 test a running web API (read-only by default)

@@ -2,7 +2,7 @@
 
 # Detection rules
 
-RAT Flea DevSec ships **754 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
+RAT Flea DevSec ships **757 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
 
 <div class="grid cards" markdown>
 
@@ -16,7 +16,7 @@ RAT Flea DevSec ships **754 built-in rules** across 18 rule sets. Runtime detect
 
     ---
 
-    183 rules · [jump](#sast-taint)
+    186 rules · [jump](#sast-taint)
 
 -   **Secrets**
 
@@ -316,6 +316,9 @@ RAT Flea DevSec ships **754 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.python.ssrf` | Server-side request to a URL taken from untrusted input (SSRF). | :material-alert-circle-outline:{ .med } medium | CWE-918 |
 | `nervve.python.open-redirect` | Redirect to a location taken from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
 | `nervve.python.xss` | Untrusted input is returned as HTML without escaping (cross-site scripting). | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.python.weak-random` | random.$F is not a cryptographically secure generator. | :material-alert-circle-outline:{ .med } medium | CWE-330 |
+| `nervve.python.xpath-injection` | XPath query built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-643 |
+| `nervve.python.trust-boundary` | Untrusted input is used as a session key. | :material-alert-circle-outline:{ .med } medium | CWE-501 |
 | `nervve.python.insecure-deserialisation` | Untrusted data is deserialised with a format that can construct arbitrary objects (pickle, marshal, shelve, unsafe YAML). | :material-alert:{ .high } high | CWE-502 |
 | `nervve.python.xxe` | XML is parsed with a library that resolves external entities by default (XXE), which can disclose local files or reach internal hosts. | :material-alert-circle-outline:{ .med } medium | CWE-611 |
 | `nervve.python.ldap-injection` | LDAP filter built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-90 |

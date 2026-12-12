@@ -12,6 +12,8 @@ exclude_docs: |
   whitepaper/RAT-Flea-DevSec-Whitepaper.html
   enterprise/diagrams/*.mmd
   assets/screenshots-public/
+  .*
+  !/.well-known/
 not_in_nav: |
   /legal/licenses/*
   /releases/*
@@ -137,6 +139,9 @@ nav:
       - Advisory feed operations: SPDX-ADVISORY-FEED-OPERATIONS.md
       - Offline and air-gapped scanning: OFFLINE-ADVISORY-PACK.md
   - Security:
+      - Trust center: TRUST-CENTER.md
+      - Verify a release: security/VERIFY-A-RELEASE.md
+      - Security questionnaire: security/SECURITY-QUESTIONNAIRE.md
       - Security architecture: security/architecture.md
   - Reference:
       - Detection rules: reference/rules.md

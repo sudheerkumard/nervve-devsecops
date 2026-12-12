@@ -32,6 +32,7 @@ except ImportError:
     _ext = None
 
 C = {"critical": "\033[91m", "high": "\033[33m", "medium": "\033[93m", "low": "\033[36m", "info": "\033[37m", "end": "\033[0m", "b": "\033[1m"}
+SEV_ORDER = ["info", "low", "medium", "high", "critical"]     # a finding whose severity is not known sorts after info
 if not sys.stdout.isatty() and not os.getenv("FORCE_COLOR"):
     C = {k: "" for k in C}
 
@@ -97,13 +98,15 @@ def print_report(res, decision):
         skipped = [f"{k} ({c.get('reason')})" for k, c in cov.items() if not c.get("assessed")]
         if skipped:
             print("  Not assessed: " + "; ".join(skipped))
+        print("  Not covered by any RAT Flea scan: fuzzing, IAST/RASP, on-device mobile testing, manual penetration "
+              "testing (see docs: Security testing coverage)")
     intel = res.get("intelligence") or {}
     if "sca" in (cov or {}) and (cov["sca"].get("assessed")) and not ({"OSV", "OSV offline export"} & set(intel.get("sources") or [])):
         print("  WARNING: the OSV advisory database was not reachable; dependency CVEs are incomplete "
               "(bundled subset only). Allow api.osv.dev or set MYELIN_OSV_URL / MYELIN_OSV_EXPORT_DIR.")
     print("─" * 78)
     for eng, sev in sorted(by.items()):
-        parts = "  ".join(f"{C[s]}{s[:4]}:{n}{C['end']}" for s, n in sorted(sev.items(), key=lambda x: -"info low medium high critical".split().index(x[0])))
+        parts = "  ".join(f"{C.get(s, '')}{s[:4]}:{n}{C['end']}" for s, n in sorted(sev.items(), key=lambda x: -SEV_ORDER.index(x[0]) if x[0] in SEV_ORDER else 1))
         print(f"  {eng:<10} {parts}")
     ver = res.get("verification") or {}
     if any(ver.values()):
@@ -114,7 +117,7 @@ def print_report(res, decision):
     print("─" * 78)
     for f in fs[:12]:
         loc = f"{f.get('file', '')}:{f.get('line') or ''}".rstrip(":")
-        print(f"  {f['priority']} {C[f['severity']]}{f['severity']:<8}{C['end']} MRS {f['mrs']:>5}  {f['title'][:52]:<52} {loc}")
+        print(f"  {f['priority']} {C.get(f['severity'], '')}{f['severity']:<8}{C['end']} MRS {f['mrs']:>5}  {f['title'][:52]:<52} {loc}")
     if len(fs) > 12:
         print(f"  … {len(fs) - 12} more (see JSON/SARIF output)")
     col = {"pass": "\033[92m", "warn": "\033[93m", "block": "\033[91m"}.get(decision["decision"], "") if C["end"] else ""
@@ -200,6 +203,28 @@ def _outputs_and_upload(a, res, decision):
             print(f"  Uploaded → {server}  scan_id={r.get('scan_id')}  server decision={r.get('decision', {}).get('decision')}")
         except Exception as e:
             print(f"  ! upload failed: {e}", file=sys.stderr)
+
+
+def cmd_quickstart(a):
+    """First scan with a stopwatch: scan a folder, write the HTML report, say how long it took and what to do next."""
+    import time
+    t0 = time.monotonic()
+    path = os.path.abspath(a.path)
+    if not os.path.isdir(path):
+        print(f"Folder does not exist: {a.path}", file=sys.stderr)
+        return 2
+    ns = argparse.Namespace(path=path, image=None, repo=None, engines=None, policy=None, server=None, sarif=None, sbom=None,
+                            json=None, report=os.path.abspath(a.report), fail_on="never", builtin_only=not a.full,
+                            ai_verify=0)
+    cmd_scan(ns)
+    secs = time.monotonic() - t0
+    print(f"\n  First result in {secs:.0f} seconds.  Report: {ns.report}")
+    if not a.full:
+        print("  Quick mode used the bundled rules only. `myelin quickstart --full` also runs Opengrep, Trivy, Checkov and "
+              "Gitleaks when they are installed (slower); the report's coverage section says what each run examined.")
+    print("  Next:  add it to a pipeline  →  myelin scan . --fail-on block   (docs: Add to your pipeline)")
+    print("         keep results in a console  →  set MYELIN_SERVER and MYELIN_API_KEY, then scan again")
+    return 0
 
 
 def cmd_dast(a):
@@ -507,6 +532,10 @@ def main():
     s.add_argument("--builtin-only", action="store_true", help="skip third-party scanners even if installed")
     s.add_argument("--ai-verify", type=int, nargs="?", const=25, default=0, metavar="N",
                    help="have the configured model (MYELIN_AI_PROVIDER) review up to N uncertain findings with their code")
+    q = sub.add_parser("quickstart", help="your first scan with a stopwatch: scan a folder and write an HTML report")
+    q.add_argument("path", nargs="?", default=".")
+    q.add_argument("--report", default="myelin-first-report.html")
+    q.add_argument("--full", action="store_true", help="also run installed third-party scanners (slower than the default quick mode)")
     d = sub.add_parser("dast", help="test a running web API (read-only by default)")
     d.add_argument("--target", required=True, help="base URL of the API, e.g. https://api.example.com")
     d.add_argument("--openapi", help="OpenAPI/Swagger spec (file or URL) — enables per-operation authentication checks")
@@ -580,7 +609,7 @@ def main():
             print(f"downloaded {path} ({os.path.getsize(path) // 1024} KB)")
         print(f"copy {a.dest} to the offline site and set MYELIN_OSV_EXPORT_DIR={a.dest} with MYELIN_OFFLINE=1")
         sys.exit(0)
-    sys.exit({"precommit": cmd_precommit, "scan": cmd_scan, "dast": cmd_dast, "vex": cmd_vex, "gate": cmd_gate, "attest": cmd_attest, "import": cmd_import,
+    sys.exit({"precommit": cmd_precommit, "scan": cmd_scan, "quickstart": cmd_quickstart, "dast": cmd_dast, "vex": cmd_vex, "gate": cmd_gate, "attest": cmd_attest, "import": cmd_import,
               "cloud": cmd_cloud, "runtime": cmd_runtime, **release_cli.COMMANDS}[a.cmd](a))
 
 

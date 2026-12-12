@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **182 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **185 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -38,6 +38,12 @@ The platform exposes **182 operations**. The live, interactive OpenAPI document 
 |---|---|---|
 | `GET` | `/api/audit` | Audit |
 | `GET` | `/api/v1/audit/export` | The tenant's audit trail for a SIEM: JSON lines (one event per line) or CSV. |
+
+## Autofix · `autofix`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/autofix/bulk` | Every safe automatic fix for one repository, combined into one change set (and one pull request when open_pr is true). |
 
 ## Cbom · `cbom`
 
@@ -286,8 +292,10 @@ The platform exposes **182 operations**. The live, interactive OpenAPI document 
 
 | Method | Path | Purpose |
 |---|---|---|
+| `GET` | `/api/v1/runtime` | Runtime Overview |
 | `GET` | `/api/v1/runtime/events` | Runtime Events List |
 | `POST` | `/api/v1/runtime/events` | Runtime detections from Falco (Falcosidekick webhook), Tetragon (JSON export) or a compatible sensor. Accepts one |
+| `POST` | `/api/v1/runtime/inventory` | Record what is running in a cluster (kubectl JSON or the native format). Replaces that cluster's previous inventory. |
 
 ## Sbom · `sbom`
 

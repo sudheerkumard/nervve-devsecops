@@ -264,6 +264,25 @@ def build(inv: dict, engines: list[str], tools_used: list[str], findings: list[d
     return cov
 
 
+DOMAIN_LABEL = {"sast": "Source code (SAST)", "sca": "Open-source dependencies (SCA)", "license": "Licences",
+                "supply": "Supply-chain risks", "secrets": "Secrets", "iac": "Infrastructure as code",
+                "cicd": "Pipelines (CI/CD)", "aibom": "AI components", "mobile": "Mobile apps", "privacy": "Personal data"}
+
+
+def brief(cov: dict | None) -> dict:
+    """Plain-language coverage for one scan: what was examined, what was only partly examined and why, what did not
+    apply, and the kinds of testing no scan here performs. Stored with every scan and shown beside its results."""
+    rows = []
+    for k, c in (cov or {}).items():
+        notes = [*(c.get("limitations") or []), *(c.get("errors") or [])]
+        rows.append({"domain": k, "label": DOMAIN_LABEL.get(k, k), "status": c.get("status", "not_assessed"),
+                     "examined": c.get("examined", ""), "reason": c.get("reason", ""), "notes": notes[:4],
+                     "findings": c.get("findings", 0)})
+    count = lambda st: sum(1 for r in rows if r["status"] == st)  # noqa: E731
+    return {"rows": rows, "complete": count("complete"), "partial": count("partial"), "not_assessed": count("not_assessed"),
+            "outside_scope": [{"type": t, "status": s, "detail": d} for t, s, _e, d in TESTING_MATRIX if s != "covered"]}
+
+
 def assessed(cov: dict | None) -> list[str]:
     return [k for k, c in (cov or {}).items() if c.get("assessed")]
 

@@ -1820,7 +1820,7 @@ VIEWS.repos = async () => {
       <td><span class="chip">${esc(x.status)}</span>${x.status === "running" ? '<div class="muted small">scanning… refreshes automatically</div>' : x.status === "queued" ? '<div class="muted small">waiting for a scan slot</div>' : ""}${x.last_error ? `<div class="dn small">${esc(x.last_error)}</div>` : ""}${x.last_run_at && x.status !== "running" ? `<div class="muted small">${ago(x.last_run_at)}</div>` : ""}</td>
       <td>${x.summary ? decisionChip(x.summary.decision) : "—"}</td>
       <td>${sevs(x.summary)}<div class="muted small">${esc(engs(x.summary))}${x.summary ? ` · ${x.summary.components} components` : ""}</div></td>
-      <td style="white-space:nowrap">${x.summary ? `<button class="btn sm pri" data-rrep="${x.id}">Full report</button> <button class="btn sm" data-rsbom="${x.id}" data-n="${esc(x.name)}">SBOM</button> <button class="btn sm" data-rfix="${esc(x.name)}" title="Every safe automatic fix for this repository, in one pull request">Fix all</button> <button class="btn sm" data-rvex="${esc(x.name)}" title="OpenVEX from your triage decisions">VEX</button> ` : ""}${canScan && x.status !== "running" ? `<button class="btn sm" data-rscan="${x.id}">Scan again</button> <button class="btn sm" data-rdel="${x.id}" data-n="${esc(x.name)}">Remove</button>` : ""}</td></tr>`).join("")}</table>`
+      <td style="white-space:nowrap">${x.summary ? `<button class="btn sm pri" data-rrep="${x.id}">Full report</button> <button class="btn sm" data-rsbom="${x.id}" data-n="${esc(x.name)}">SBOM</button> <button class="btn sm" data-rfix="${esc(x.name)}" title="Every safe automatic fix for this repository, in one pull request">Fix all</button> <button class="btn sm" data-rvex="${esc(x.name)}" title="OpenVEX from your triage decisions">VEX</button> ${x.summary.coverage ? `<button class="btn sm" data-rcov="${x.id}" title="What this scan examined and what it did not">Coverage</button> ` : ""}` : ""}${canScan && x.status !== "running" ? `<button class="btn sm" data-rscan="${x.id}">Scan again</button> <button class="btn sm" data-rdel="${x.id}" data-n="${esc(x.name)}">Remove</button>` : ""}</td></tr>`).join("")}</table>`
       : '<p class="muted small" style="margin-top:10px">No repositories yet. Click <b>＋ Add repository</b> to scan your first one — it takes about a minute.</p>'}</div>` : "";
   const canPurge = live && can("scans:run") && rs.length;
   $("#view").innerHTML = scanCard + (canPurge ? `<div class="filters" style="margin:0 0 8px"><span class="muted small" id="invSel">Select repositories to delete them with all their findings, scan history, SBOMs and reports</span>
@@ -1864,6 +1864,15 @@ VIEWS.repos = async () => {
   };
   document.querySelectorAll("[data-rrep]").forEach(b => b.onclick = () => reportDialog(b.closest("tr").querySelector("b").textContent,
     (q, dl) => open(b.dataset.rrep, "report?" + q, dl), "Application Security Assessment"));
+  document.querySelectorAll("[data-rcov]").forEach(b => b.onclick = () => {
+    const x = srcs.find(y => String(y.id) === b.dataset.rcov); const cv = x && x.summary && x.summary.coverage; if (!cv) return;
+    const st = {complete: ["Examined", "yes"], partial: ["Partly examined", "dn"], not_assessed: ["Not examined", ""]};
+    modal(`What this scan covered · ${esc(x.name)}`, `<p class="muted small">${cv.complete} area${cv.complete === 1 ? "" : "s"} fully examined, ${cv.partial} partly, ${cv.not_assessed} not examined. A clean result applies only to what was examined.</p>
+      <table><tr><th>Area</th><th>Status</th><th>Detail</th></tr>${cv.rows.map(r => `<tr><td><b>${esc(r.label)}</b></td><td><span class="chip ${(st[r.status] || ["", ""])[1]}">${(st[r.status] || [r.status])[0]}</span></td>
+        <td class="small">${r.status === "not_assessed" ? esc(r.reason || "Did not apply") : esc(r.examined)}${r.notes.map(n => `<div class="muted small">${esc(n)}</div>`).join("")}</td></tr>`).join("")}</table>
+      <h4 style="margin:16px 0 6px">Not performed by any scan here</h4>
+      <ul class="small">${cv.outside_scope.map(o => `<li><b>${esc(o.type)}</b>${o.status === "partial" ? " (partly)" : ""} — ${esc(o.detail)}</li>`).join("")}</ul>`);
+  });
   document.querySelectorAll("[data-rfix]").forEach(b => b.onclick = async () => {
     const repo = b.dataset.rfix; b.disabled = true;
     try {
