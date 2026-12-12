@@ -1,0 +1,123 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for COBOL (.cbl, .cob, .cpy, .cobol), including embedded SQL and CICS. Pattern rules on
+# the source text; commented-out lines (fixed-format column 7 and free-format *>) are ignored.
+# Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.cobol.operating-system-command
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      The program passes a command to the operating system. If any part of the command comes from a terminal, file,
+      message or database field, the sender can run other commands. Avoid shell calls; where unavoidable, build the
+      command from fixed text and values checked against an allow-list.
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: high, category: injection}
+    paths: {include: ["*.cbl", "*.cob", "*.cobol", "*.cpy"]}
+    patterns:
+      - pattern-regex: '(?i)\bCALL\s+["''](SYSTEM|C\$SYSTEM|C\$RUN|CBL_EXEC_RUN_UNIT|cob_system|DOSBOX)["'']'
+      - pattern-not-regex: '(?m)^.{6}[*/].*$|\*>.*$'
+  - id: nervve.cobol.dynamic-sql-from-field
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A SQL statement is prepared or executed from a host variable. If any part of that text came from input, it
+      changes the statement. Use static SQL with host variables as parameters, or build the text only from fixed
+      fragments chosen by the program.
+    metadata: {cwe: "CWE-89", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.cbl", "*.cob", "*.cobol", "*.cpy", "*.sqlcbl"]}
+    patterns:
+      - pattern-regex: '(?i)\bEXEC\s+SQL\s+(EXECUTE\s+IMMEDIATE|PREPARE\s+[A-Z0-9-]+\s+FROM)\s+:'
+      - pattern-not-regex: '(?m)^.{6}[*/].*$|\*>.*$'
+  - id: nervve.cobol.call-by-data-name
+    languages: [regex]
+    severity: INFO
+    message: >-
+      The program called is named by a data item, so the program that runs is decided at run time. If the name is
+      taken from input, a sender can run a program of their choice. Check the name against a fixed list before the
+      call.
+    metadata: {cwe: "CWE-470", owasp: "A03:2021", confidence: low, category: injection}
+    paths: {include: ["*.cbl", "*.cob", "*.cobol", "*.cpy"]}
+    patterns:
+      - pattern-regex: '(?im)^[^*\n]{6}[^*/\n].*?\bCALL\s+(?!["''])(?!(?:BY|USING|ON|NOT|END-CALL)\b)[A-Z][A-Z0-9-]*\s*(USING\b|\.|$)'
+      - pattern-not-regex: '(?m)^.{6}[*/].*$|\*>.*$'
+  - id: nervve.cobol.credential-in-source
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A password, key or secret is written as a literal in the program. Anyone who can read the source or the load
+      module has it. Read credentials at run time from a protected store (RACF, a secrets service, a protected
+      dataset) and keep them out of the code.
+    metadata: {cwe: "CWE-798", owasp: "A07:2021", confidence: high, category: secrets}
+    paths: {include: ["*.cbl", "*.cob", "*.cobol", "*.cpy"]}
+    patterns:
+      - pattern-regex: '(?i)\b[A-Z0-9-]*(PASSWORD|PASSWD|PWD|SECRET|API-KEY|APIKEY)[A-Z0-9-]*\s+PIC(TURE)?\s+(IS\s+)?X\(?\d*\)?\s+VALUE\s+(IS\s+)?["''][^"'']{3,}["'']|\bMOVE\s+["''][^"'']{3,}["'']\s+TO\s+[A-Z0-9-]*(PASSWORD|PASSWD|PWD|SECRET|APIKEY)[A-Z0-9-]*'
+      - pattern-not-regex: '(?m)^.{6}[*/].*$|\*>.*$'
+  - id: nervve.cobol.string-without-overflow-check
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      STRING or UNSTRING has no ON OVERFLOW branch. When the result does not fit, the statement stops silently and the
+      program carries on with truncated or stale data, which can lead to wrong amounts, wrong keys or overwritten
+      fields. Add ON OVERFLOW and handle it.
+    metadata: {cwe: "CWE-252", owasp: "A04:2021", confidence: low, category: error-handling}
+    paths: {include: ["*.cbl", "*.cob", "*.cobol", "*.cpy"]}
+    patterns:
+      - pattern-regex: '(?is)(?<![A-Z0-9-])(STRING|UNSTRING)\s(?:(?!\bOVERFLOW\b|END-STRING|END-UNSTRING|\.\s*(\n|$)).)*(END-STRING|END-UNSTRING|\.\s*(\n|$))'
+      - pattern-not-regex: '(?m)^.{6}[*/].*$|\*>.*$'
+  - id: nervve.cobol.arithmetic-without-size-error
+    languages: [regex]
+    severity: INFO
+    message: >-
+      COMPUTE or MULTIPLY has no ON SIZE ERROR branch. When the result does not fit the receiving field the value is
+      cut off without notice, which can turn a large amount into a small one. Add ON SIZE ERROR and stop the
+      transaction.
+    metadata: {cwe: "CWE-190", owasp: "A04:2021", confidence: low, category: arithmetic}
+    paths: {include: ["*.cbl", "*.cob", "*.cobol", "*.cpy"]}
+    patterns:
+      - pattern-regex: '(?is)(?<![A-Z0-9-])(COMPUTE|MULTIPLY)\s(?:(?!SIZE\s+ERROR|END-COMPUTE|END-MULTIPLY|\.\s*(\n|$)).)*(END-COMPUTE|END-MULTIPLY|\.\s*(\n|$))'
+      - pattern-not-regex: '(?m)^.{6}[*/].*$|\*>.*$'
+  - id: nervve.cobol.cics-call-without-response-check
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A CICS command has no RESP option, so a failure (record not found, no authority, link failed) ends the
+      transaction abnormally or is ignored depending on the handler. Add RESP and test it, and handle NOTAUTH and
+      INVREQ explicitly.
+    metadata: {cwe: "CWE-252", owasp: "A04:2021", confidence: medium, category: error-handling}
+    paths: {include: ["*.cbl", "*.cob", "*.cobol", "*.cpy"]}
+    patterns:
+      - pattern-regex: '(?is)\bEXEC\s+CICS\s+(READ|WRITE|DELETE|REWRITE|LINK|XCTL|START|READQ|WRITEQ|DELETEQ|STARTBR|READNEXT)\b(?:(?!END-EXEC|\bRESP\s*\().)*END-EXEC'
+      - pattern-not-regex: '(?m)^.{6}[*/].*$|\*>.*$'
+  - id: nervve.cobol.sensitive-field-displayed
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A field that holds a password, PIN, card number or national identifier is written with DISPLAY. That output goes
+      to SYSOUT, job logs and spool, where many people can read it. Do not log these values; log a masked form.
+    metadata: {cwe: "CWE-532", owasp: "A09:2021", confidence: medium, category: logging}
+    paths: {include: ["*.cbl", "*.cob", "*.cobol", "*.cpy"]}
+    patterns:
+      - pattern-regex: '(?i)\bDISPLAY\b[^.\n]*\b[A-Z0-9-]*(PASSWORD|PASSWD|PIN-|-PIN\b|CARD-NUM|CVV|SSN|SECRET)[A-Z0-9-]*'
+      - pattern-not-regex: '(?m)^.{6}[*/].*$|\*>.*$'
+  - id: nervve.cobol.debugging-mode-on
+    languages: [regex]
+    severity: INFO
+    message: >-
+      WITH DEBUGGING MODE is switched on, so debugging lines (D in column 7) are compiled in and may print or expose
+      data in production. Remove it from production source.
+    metadata: {cwe: "CWE-489", owasp: "A05:2021", confidence: medium, category: exposure}
+    paths: {include: ["*.cbl", "*.cob", "*.cobol", "*.cpy"]}
+    patterns:
+      - pattern-regex: '(?i)\bWITH\s+DEBUGGING\s+MODE\b'
+      - pattern-not-regex: '(?m)^.{6}[*/].*$|\*>.*$'
+  - id: nervve.cobol.file-name-from-data-item
+    languages: [regex]
+    severity: INFO
+    message: >-
+      The file is assigned to a name held in a data item (ASSIGN TO DYNAMIC). If the name comes from input, a sender
+      can make the program read or overwrite another file. Build the name from a fixed prefix and a checked value.
+    metadata: {cwe: "CWE-73", owasp: "A01:2021", confidence: low, category: path-traversal}
+    paths: {include: ["*.cbl", "*.cob", "*.cobol", "*.cpy"]}
+    patterns:
+      - pattern-regex: '(?i)\bASSIGN\s+TO\s+DYNAMIC\b'
+      - pattern-not-regex: '(?m)^.{6}[*/].*$|\*>.*$'

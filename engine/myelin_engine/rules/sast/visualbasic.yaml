@@ -1,0 +1,166 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for Visual Basic: VB.NET (.vb), VB6 and VBA (.bas, .cls, .frm) and VBScript (.vbs).
+# Pattern rules on the source text; comment lines (') are ignored. Original work: not derived from the semgrep-rules
+# registry.
+rules:
+  - id: nervve.vb.sql-built-by-concatenation
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A SQL statement is built by joining text with a variable or by String.Format. Anything in that value becomes SQL,
+      so a user can change what the statement does. Use parameters (SqlParameter, command.Parameters.Add, or ? markers).
+    metadata: {cwe: "CWE-89", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.vb", "*.bas", "*.cls", "*.frm", "*.vbs"]}
+    patterns:
+      - pattern-regex: '(?i)(\b(New\s+)?(SqlCommand|OleDbCommand|OdbcCommand|MySqlCommand|NpgsqlCommand|SQLiteCommand)\s*\(\s*(String\.Format|\$")|\b(New\s+)?\w*Command\s*\(\s*"[^"\n]*"\s*[&+]|\.CommandText\s*=\s*"[^"\n]*"\s*[&+]|\.(Execute|OpenRecordset|Open)\s*\(?\s*"[^"\n]*(select|insert|update|delete)[^"\n]*"\s*&)'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.command-from-text
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A program or command is started from text built at run time. If any part comes from a user, file or network
+      message, they can run other commands. Start fixed programs and pass arguments from an allow-list.
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.vb", "*.bas", "*.cls", "*.frm", "*.vbs"]}
+    patterns:
+      - pattern-regex: '(?i)\b(Shell|Process\.Start|\.Run|\.Exec)\s*\(?\s*[^\n)]*("\s*[&+]|[&+]\s*")'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.unsafe-deserialiser
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      This formatter rebuilds objects of any type named in the data. Data from an attacker can run code while it is
+      read. Use a data-only serialiser (System.Text.Json, DataContractSerializer with known types) and never trust
+      the type named in the data.
+    metadata: {cwe: "CWE-502", owasp: "A08:2021", confidence: high, category: deserialisation}
+    paths: {include: ["*.vb"]}
+    patterns:
+      - pattern-regex: '(?i)\b(BinaryFormatter|SoapFormatter|NetDataContractSerializer|LosFormatter|ObjectStateFormatter)\b|TypeNameHandling\s*=\s*TypeNameHandling\.(All|Auto|Objects|Arrays)'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.xml-external-entities-enabled
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      The XML reader is set to process DTDs or to fetch external resources. A crafted document can read local files or
+      call internal servers. Prohibit DTD processing and leave XmlResolver unset (Nothing).
+    metadata: {cwe: "CWE-611", owasp: "A05:2021", confidence: high, category: xxe}
+    paths: {include: ["*.vb"]}
+    patterns:
+      - pattern-regex: '(?i)DtdProcessing\s*=\s*DtdProcessing\.Parse|ProhibitDtd\s*=\s*False|XmlResolver\s*=\s*New\s+XmlUrlResolver'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.tls-checks-disabled
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      Certificate validation is replaced by a callback that always accepts, or an obsolete protocol version is
+      selected. A network attacker can read and change the traffic. Remove the callback and use TLS 1.2 or later
+      (SecurityProtocolType.SystemDefault or Tls12 and Tls13).
+    metadata: {cwe: "CWE-295", owasp: "A02:2021", confidence: high, category: crypto}
+    paths: {include: ["*.vb"]}
+    patterns:
+      - pattern-regex: '(?i)ServerCertificateValidationCallback\s*\+?=\s*(Function|Sub)\s*\([^)]*\)\s*True\b|ServerCertificateCustomValidationCallback\s*=\s*.*DangerousAcceptAnyServerCertificateValidator|SecurityProtocolType\.(Ssl3|Tls|Tls11)\b'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.weak-hash-or-cipher
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      This uses MD5, SHA-1, DES, RC2 or Triple DES, which are broken or too weak for security use. Use SHA-256 or
+      better, AES-GCM for encryption, and a slow salted hash (Rfc2898DeriveBytes with many iterations, bcrypt) for
+      passwords.
+    metadata: {cwe: "CWE-327", owasp: "A02:2021", confidence: high, category: crypto}
+    paths: {include: ["*.vb"]}
+    patterns:
+      - pattern-regex: '(?i)\b(MD5|SHA1|DES|RC2|TripleDES)(CryptoServiceProvider|Cng|Managed)\b|\b(MD5|SHA1)\.Create\s*\(|HashAlgorithm\.Create\s*\(\s*"(MD5|SHA1)"'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.credential-in-source
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A password, key or secret is written as plain text in the code or a connection string. Anyone who can read the
+      source or the compiled file has it. Keep credentials in a secret store or protected configuration and read them at
+      run time.
+    metadata: {cwe: "CWE-798", owasp: "A07:2021", confidence: high, category: secrets}
+    paths: {include: ["*.vb", "*.bas", "*.cls", "*.frm", "*.vbs"]}
+    patterns:
+      - pattern-regex: '(?i)\b\w*(password|passwd|pwd|secret|apikey)\w*(\s+As\s+\w+)?\s*=\s*"[^"\n]{3,}"|"[^"\n]*\b(Password|Pwd)\s*=\s*[^;"\s{][^;"\n]*[;"]'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.request-value-to-page-or-redirect
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A value from the request is written into the page or used as the redirect target as it is. Script in the value
+      runs in the visitor's browser, and a redirect can send people to a look-alike site. Encode the value for output
+      (HttpUtility.HtmlEncode, Server.HTMLEncode) and redirect only to fixed or checked local addresses.
+    metadata: {cwe: "CWE-79", owasp: "A03:2021", confidence: high, category: xss}
+    paths: {include: ["*.vb", "*.vbs"]}
+    patterns:
+      - pattern-regex: '(?i)\bResponse\.(Write|Redirect)\s*\(?\s*(Request(\.|\()|Request\.(QueryString|Form))|\.(InnerHtml|Text)\s*=\s*Request(\.|\()'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.file-path-from-request
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A file path is built from a request value. A visitor can add ..\ to read, overwrite or delete files outside the
+      intended folder. Build the path from a fixed folder and a name checked against an allow-list, then check the
+      result stays inside that folder.
+    metadata: {cwe: "CWE-22", owasp: "A01:2021", confidence: high, category: path-traversal}
+    paths: {include: ["*.vb", "*.vbs"]}
+    patterns:
+      - pattern-regex: '(?i)\b(File\.\w+|Directory\.\w+|New\s+FileStream|Server\.MapPath|Path\.Combine)\s*\([^\n)]*\bRequest(\.|\()'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.error-handling-switched-off
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      On Error Resume Next makes the program carry on after every error, including a failed permission check, a failed
+      write or a failed login. Handle errors where they can happen and stop on the ones you cannot recover from.
+    metadata: {cwe: "CWE-391", owasp: "A04:2021", confidence: high, category: error-handling}
+    paths: {include: ["*.vb", "*.bas", "*.cls", "*.frm", "*.vbs"]}
+    patterns:
+      - pattern-regex: '(?im)^[ \t]*On[ \t]+Error[ \t]+Resume[ \t]+Next\b'
+  - id: nervve.vb.dynamic-code-execution
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      Eval, Execute and ExecuteGlobal run text as code. If any part of the text comes from outside, the sender runs
+      their own code. Use a lookup table or a Select Case on checked values instead.
+    metadata: {cwe: "CWE-95", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.vbs", "*.bas", "*.cls", "*.frm"]}
+    patterns:
+      - pattern-regex: '(?im)^[ \t]*(?:\w+[ \t]*=[ \t]*)?(Eval|Execute|ExecuteGlobal)\b[ \t]*\(?[ \t]*[^\n''"]'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.cookie-without-protection
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A cookie is marked as readable by script or sent over plain HTTP. Injected script can steal it, and a network
+      observer can read it. Set HttpOnly and Secure to True for cookies that hold a session or identity.
+    metadata: {cwe: "CWE-1004", owasp: "A05:2021", confidence: high, category: session}
+    paths: {include: ["*.vb"]}
+    patterns:
+      - pattern-regex: '(?i)\.(HttpOnly|Secure)\s*=\s*False\b'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.sensitive-value-logged
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A password, token or similar value is written to a log, debug window or the console. Logs are copied and read by
+      many people. Do not log secrets; log a masked form.
+    metadata: {cwe: "CWE-532", owasp: "A09:2021", confidence: medium, category: logging}
+    paths: {include: ["*.vb", "*.bas", "*.cls", "*.frm", "*.vbs"]}
+    patterns:
+      - pattern-regex: '(?i)\b(Debug\.Print|Debug\.WriteLine|Console\.WriteLine|Trace\.Write(Line)?|EventLog\.WriteEntry|\w*logger\.\w+|WScript\.Echo)\s*\(?[^\n]*\b(password|passwd|pwd|secret|token|apikey)\w*'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'
+  - id: nervve.vb.script-host-object-created
+    languages: [regex]
+    severity: INFO
+    message: >-
+      The code creates a scripting object that can run programs or write files (WScript.Shell, Shell.Application). In
+      macros and scripts this is how malware runs, and any weakness near it becomes command execution. Remove it, or
+      keep it to fixed commands with no outside input.
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: low, category: injection}
+    paths: {include: ["*.vbs", "*.bas", "*.cls", "*.frm", "*.vb"]}
+    patterns:
+      - pattern-regex: '(?i)CreateObject\s*\(\s*"(WScript\.Shell|Shell\.Application|Scripting\.Dictionary\.Run)"'
+      - pattern-not-regex: '(?m)^\s*(''|Rem\b).*$'

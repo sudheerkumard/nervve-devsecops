@@ -1,0 +1,222 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec data-flow rules for C and C++: input that reaches a size, an index, an allocation or a command.
+# Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.c.input-controls-copy-size
+    languages: [c, cpp]
+    mode: taint
+    severity: ERROR
+    message: >-
+      A length that comes from outside the program (command line, environment, network, file or terminal) is used as the
+      number of bytes to copy. Without a check against the destination size this overruns the buffer. Compare it with
+      the destination size, and reject or clamp it, before the copy.
+    metadata: {cwe: "CWE-787", owasp: "A04:2021", confidence: medium, category: memory-safety}
+    pattern-sources:
+      - pattern: atoi(...)
+      - pattern: atol(...)
+      - pattern: strtol(...)
+      - pattern: strtoul(...)
+      - pattern: ntohs(...)
+      - pattern: ntohl(...)
+      - pattern: getenv(...)
+      - pattern: argv[...]
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: MIN($A, $B)
+              - pattern: min($A, $B)
+              - pattern: std::min($A, $B)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: memcpy($D, $S, $N)
+              - pattern: memmove($D, $S, $N)
+              - pattern: strncpy($D, $S, $N)
+              - pattern: read($F, $D, $N)
+              - pattern: recv($F, $D, $N, ...)
+              - pattern: fread($D, $Z, $N, $F)
+          - focus-metavariable: $N
+  - id: nervve.c.input-controls-array-index
+    languages: [c, cpp]
+    mode: taint
+    severity: ERROR
+    message: >-
+      A number that comes from outside the program is used as an array index. A value past either end reads or writes
+      memory outside the array. Check the index against the array length before using it.
+    metadata: {cwe: "CWE-129", owasp: "A04:2021", confidence: medium, category: memory-safety}
+    pattern-sources:
+      - pattern: atoi(...)
+      - pattern: atol(...)
+      - pattern: strtol(...)
+      - pattern: ntohs(...)
+      - pattern: ntohl(...)
+    pattern-sinks:
+      - patterns:
+          - pattern: $A[$I]
+          - focus-metavariable: $I
+  - id: nervve.c.input-controls-allocation-size
+    languages: [c, cpp]
+    mode: taint
+    severity: WARNING
+    message: >-
+      An allocation is sized by a number that comes from outside the program. A huge value exhausts memory, and a
+      multiplication can wrap and give a small buffer that later code overruns. Bound the value first and use calloc or
+      a checked multiplication.
+    metadata: {cwe: "CWE-190", owasp: "A04:2021", confidence: medium, category: memory-safety}
+    pattern-sources:
+      - pattern: atoi(...)
+      - pattern: atol(...)
+      - pattern: strtol(...)
+      - pattern: strtoul(...)
+      - pattern: ntohs(...)
+      - pattern: ntohl(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: malloc($N)
+              - pattern: realloc($P, $N)
+              - pattern: alloca($N)
+          - focus-metavariable: $N
+  - id: nervve.c.input-reaches-command
+    languages: [c, cpp]
+    mode: taint
+    severity: ERROR
+    message: >-
+      Text that comes from outside the program reaches a call that runs a shell command. Shell metacharacters in it run
+      other commands. Use execv with an argument array and validate the value against an allow-list.
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: high, category: injection}
+    pattern-sources:
+      - pattern: getenv(...)
+      - pattern: argv[...]
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: system($C)
+              - pattern: popen($C, ...)
+              - pattern: execl($C, ...)
+              - pattern: execlp($C, ...)
+          - focus-metavariable: $C
+  - id: nervve.c.input-reaches-format-string
+    languages: [c, cpp]
+    mode: taint
+    severity: ERROR
+    message: >-
+      Text that comes from outside the program is used as the format of a printf-family call. %n and %s directives in it
+      read and write arbitrary memory. Pass a fixed format such as "%s" and give the text as an argument.
+    metadata: {cwe: "CWE-134", owasp: "A03:2021", confidence: high, category: injection}
+    pattern-sources:
+      - pattern: getenv(...)
+      - pattern: argv[...]
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: printf($X, ...)
+              - pattern: fprintf($F, $X, ...)
+              - pattern: syslog($L, $X, ...)
+              - pattern: snprintf($D, $N, $X, ...)
+          - focus-metavariable: $X
+  - id: nervve.c.read-buffer-used-as-format
+    languages: [c, cpp]
+    severity: ERROR
+    message: >-
+      A buffer filled from a file, socket or terminal is passed as the format of a printf-family call. %n and %s
+      directives in the data read and write arbitrary memory. Pass a fixed format such as "%s" and give the buffer as
+      an argument.
+    metadata: {cwe: "CWE-134", owasp: "A03:2021", confidence: high, category: injection}
+    patterns:
+      - pattern-either:
+          - pattern: |
+              fgets($B, ...);
+              ...
+              printf($B);
+          - pattern: |
+              recv($S, $B, ...);
+              ...
+              printf($B);
+          - pattern: |
+              read($S, $B, ...);
+              ...
+              printf($B);
+          - pattern: |
+              fgets($B, ...);
+              ...
+              syslog($L, $B);
+  - id: nervve.c.read-buffer-run-as-command
+    languages: [c, cpp]
+    severity: ERROR
+    message: >-
+      A buffer filled from a file, socket or terminal is passed to a call that runs a shell command. Shell
+      metacharacters in the data run other commands. Use execv with an argument array and validate against an
+      allow-list.
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: high, category: injection}
+    patterns:
+      - pattern-either:
+          - pattern: |
+              fgets($B, ...);
+              ...
+              system($B);
+          - pattern: |
+              recv($S, $B, ...);
+              ...
+              system($B);
+          - pattern: |
+              read($S, $B, ...);
+              ...
+              system($B);
+          - pattern: |
+              fgets($B, ...);
+              ...
+              popen($B, ...);
+  - id: nervve.c.use-after-free-in-loop
+    languages: [c, cpp]
+    severity: WARNING
+    message: >-
+      A pointer is freed inside a loop and the loop continues to use it without setting it to NULL or moving to the next
+      element first. The next pass reads or writes freed memory. Save what you need before free, or set the pointer to
+      NULL after it.
+    metadata: {cwe: "CWE-416", owasp: "A04:2021", confidence: medium, category: memory-safety}
+    patterns:
+      - pattern: |
+          while ($P) {
+            ...
+            free($P);
+            ...
+            $P = $P->$NEXT;
+            ...
+          }
+  - id: nervve.c.return-of-stack-address
+    languages: [c, cpp]
+    severity: ERROR
+    message: >-
+      The function returns the address of a local array. The array is gone when the function returns, so the caller
+      reads and writes freed stack memory. Allocate on the heap, or have the caller pass the buffer in.
+    metadata: {cwe: "CWE-562", owasp: "A04:2021", confidence: medium, category: memory-safety}
+    patterns:
+      - pattern: |
+          $T $F(...) {
+            ...
+            char $BUF[...];
+            ...
+            return $BUF;
+          }
+  - id: nervve.c.signed-length-compared
+    languages: [c, cpp]
+    severity: WARNING
+    message: >-
+      A signed integer is compared with a limit and then used as an unsigned length. A negative value passes the check
+      and becomes a huge length when converted. Make the length unsigned (size_t) and test it before use.
+    metadata: {cwe: "CWE-195", owasp: "A04:2021", confidence: low, category: memory-safety}
+    patterns:
+      - pattern: |
+          int $LEN = $X;
+          ...
+          if ($LEN > $MAX) {...}
+          ...
+          memcpy($D, $S, $LEN);
+      - pattern-not: |
+          int $LEN = $X;
+          ...
+          if ($LEN < 0 || ...) {...}
+          ...
+          memcpy($D, $S, $LEN);

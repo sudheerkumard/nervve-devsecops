@@ -2,7 +2,7 @@
 
 # Detection rules
 
-RAT Flea DevSec ships **808 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
+RAT Flea DevSec ships **886 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
 
 <div class="grid cards" markdown>
 
@@ -16,7 +16,7 @@ RAT Flea DevSec ships **808 built-in rules** across 18 rule sets. Runtime detect
 
     ---
 
-    226 rules · [jump](#sast-taint)
+    304 rules · [jump](#sast-taint)
 
 -   **Secrets**
 
@@ -202,6 +202,39 @@ RAT Flea DevSec ships **808 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.c.copy-size-from-source` | A bounded copy uses the size of the source, or the length of the source, as the limit. | :material-alert:{ .high } high | CWE-787 |
 | `nervve.c.allocation-not-checked` | The result of an allocation is used without checking for NULL. | :material-alert-circle-outline:{ .med } medium | CWE-476 |
 | `nervve.c.stack-allocation-from-variable` | Stack memory is allocated with a size taken from a variable. | :material-alert-circle-outline:{ .med } medium | CWE-770 |
+| `nervve.c.input-controls-copy-size` | A length that comes from outside the program (command line, environment, network, file or terminal) | :material-alert:{ .high } high | CWE-787 |
+| `nervve.c.input-controls-array-index` | A number that comes from outside the program is used as an array index. | :material-alert:{ .high } high | CWE-129 |
+| `nervve.c.input-controls-allocation-size` | An allocation is sized by a number that comes from outside the program. | :material-alert-circle-outline:{ .med } medium | CWE-190 |
+| `nervve.c.input-reaches-command` | Text that comes from outside the program reaches a call that runs a shell command. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.c.input-reaches-format-string` | Text that comes from outside the program is used as the format of a printf-family call. | :material-alert:{ .high } high | CWE-134 |
+| `nervve.c.read-buffer-used-as-format` | A buffer filled from a file, socket or terminal is passed as the format of a printf-family call. | :material-alert:{ .high } high | CWE-134 |
+| `nervve.c.read-buffer-run-as-command` | A buffer filled from a file, socket or terminal is passed to a call that runs a shell command. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.c.use-after-free-in-loop` | A pointer is freed inside a loop and the loop continues to use it without setting it to NULL or moving to the next element first. | :material-alert-circle-outline:{ .med } medium | CWE-416 |
+| `nervve.c.return-of-stack-address` | The function returns the address of a local array. | :material-alert:{ .high } high | CWE-562 |
+| `nervve.c.signed-length-compared` | A signed integer is compared with a limit and then used as an unsigned length. | :material-alert-circle-outline:{ .med } medium | CWE-195 |
+| `nervve.cobol.operating-system-command` | The program passes a command to the operating system. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.cobol.dynamic-sql-from-field` | A SQL statement is prepared or executed from a host variable. | :material-alert-circle-outline:{ .med } medium | CWE-89 |
+| `nervve.cobol.call-by-data-name` | The program called is named by a data item, so the program that runs is decided at run time. | :material-information-outline:{ .low } low | CWE-470 |
+| `nervve.cobol.credential-in-source` | A password, key or secret is written as a literal in the program. | :material-alert:{ .high } high | CWE-798 |
+| `nervve.cobol.string-without-overflow-check` | STRING or UNSTRING has no ON OVERFLOW branch. | :material-alert-circle-outline:{ .med } medium | CWE-252 |
+| `nervve.cobol.arithmetic-without-size-error` | COMPUTE or MULTIPLY has no ON SIZE ERROR branch. | :material-information-outline:{ .low } low | CWE-190 |
+| `nervve.cobol.cics-call-without-response-check` | A CICS command has no RESP option, so a failure (record not found, no authority, link failed) | :material-alert-circle-outline:{ .med } medium | CWE-252 |
+| `nervve.cobol.sensitive-field-displayed` | A field that holds a password, PIN, card number or national identifier is written with DISPLAY. | :material-alert-circle-outline:{ .med } medium | CWE-532 |
+| `nervve.cobol.debugging-mode-on` | WITH DEBUGGING MODE is switched on, so debugging lines (D in column 7) | :material-information-outline:{ .low } low | CWE-489 |
+| `nervve.cobol.file-name-from-data-item` | The file is assigned to a name held in a data item (ASSIGN TO DYNAMIC). | :material-information-outline:{ .low } low | CWE-73 |
+| `nervve.coldfusion.query-with-request-value` | A request value (url, form, cookie) | :material-alert:{ .high } high | CWE-89 |
+| `nervve.coldfusion.script-query-built-by-concatenation` | A script query is built by joining text with a variable or a request value. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.coldfusion.request-value-output-unencoded` | A request value is printed into the page as it is. | :material-alert-circle-outline:{ .med } medium | CWE-79 |
+| `nervve.coldfusion.command-from-variable` | cfexecute runs a program whose name or arguments contain a variable. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.coldfusion.file-path-from-request` | A file or folder path contains a request value. | :material-alert:{ .high } high | CWE-22 |
+| `nervve.coldfusion.include-from-variable` | cfinclude loads a template whose name contains a variable. | :material-alert:{ .high } high | CWE-98 |
+| `nervve.coldfusion.upload-without-type-check` | A file upload accepts any type. | :material-alert-circle-outline:{ .med } medium | CWE-434 |
+| `nervve.coldfusion.redirect-to-request-value` | cflocation sends the visitor to an address taken from the request. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `nervve.coldfusion.dynamic-evaluation` | evaluate and similar functions run text as CFML code. | :material-alert-circle-outline:{ .med } medium | CWE-95 |
+| `nervve.coldfusion.weak-hash-or-cipher` | This uses a broken hash or cipher (hash with its default, MD5 or SHA-1, or the old compatible and DES/RC4 encryption modes). | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.coldfusion.cookie-without-protection` | A cookie is set without httponly. | :material-alert-circle-outline:{ .med } medium | CWE-1004 |
+| `nervve.coldfusion.credential-in-source` | A password is written as plain text in a tag. | :material-alert:{ .high } high | CWE-798 |
+| `nervve.coldfusion.debug-output-left-in` | A dump or debug statement is left in the code. | :material-information-outline:{ .low } low | CWE-489 |
 | `nervve.csharp.sql-injection` | SQL statement built from untrusted request data. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.csharp.command-injection` | Process started with a command line built from untrusted input. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.csharp.path-traversal` | File path built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
@@ -224,6 +257,17 @@ RAT Flea DevSec ships **808 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.csharp.xxe` | The XML parser resolves external entities and DTDs; crafted XML reads local files or makes server requests. | :material-alert:{ .high } high | CWE-611 |
 | `nervve.csharp.weak-random-token` | System.Random is predictable; use RandomNumberGenerator for tokens, keys and passwords. | :material-alert-circle-outline:{ .med } medium | CWE-338 |
 | `nervve.csharp.insecure-tls-version` | SSL 3 or TLS 1.0/1.1 is enabled. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
+| `nervve.delphi.sql-built-by-concatenation` | A SQL statement is built by joining text or by Format with values. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.delphi.process-started-from-string` | A program or command is started from text built at run time. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.delphi.unbounded-string-copy` | This routine copies or formats into a buffer with no length limit. | :material-alert-circle-outline:{ .med } medium | CWE-120 |
+| `nervve.delphi.weak-hash-or-cipher` | This uses MD5, SHA-1, DES or RC4, which are broken for security use. | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.delphi.credential-in-source` | A password, key or secret is written as a string literal. | :material-alert:{ .high } high | CWE-798 |
+| `nervve.delphi.tls-checks-disabled` | Certificate checking is turned off, or an obsolete protocol version is allowed. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.delphi.file-path-built-from-text` | A file is opened, saved or deleted using a path joined from variable text. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
+| `nervve.delphi.exception-swallowed` | The except block is empty, so every error in the protected code is hidden, including failures of security checks and writes. | :material-alert-circle-outline:{ .med } medium | CWE-390 |
+| `nervve.delphi.exception-text-shown-to-user` | The exception message is shown to the user. | :material-information-outline:{ .low } low | CWE-209 |
+| `nervve.delphi.checks-compiled-out` | Range or overflow checking is switched off for this code. | :material-information-outline:{ .low } low | CWE-119 |
+| `nervve.delphi.non-cryptographic-random` | Random and Randomize are not secure: the next value can be predicted. | :material-information-outline:{ .low } low | CWE-338 |
 | `nervve.go.sql-injection` | SQL statement built from untrusted request data. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.go.command-injection` | Operating-system command built from untrusted input. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.go.path-traversal` | File path built from untrusted input. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
@@ -372,6 +416,15 @@ RAT Flea DevSec ships **808 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.python.insecure-tls-version` | TLS 1.0/1.1 or SSLv3 is allowed. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
 | `nervve.python.bind-all-interfaces` | The server listens on every network interface. | :material-information-outline:{ .low } low | CWE-1327 |
 | `nervve.python.mcp-tool-shell-command` | An MCP tool function passes its arguments to a shell. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.rpg.command-built-from-text` | A command passed to QCMDEXC (or system) | :material-alert:{ .high } high | CWE-78 |
+| `nervve.rpg.command-call` | The program runs a CL command through QCMDEXC. | :material-information-outline:{ .low } low | CWE-78 |
+| `nervve.rpg.dynamic-sql-from-variable` | A SQL statement is prepared or executed from a host variable. | :material-alert-circle-outline:{ .med } medium | CWE-89 |
+| `nervve.rpg.credential-in-source` | A password, key or secret is written as a literal. | :material-alert:{ .high } high | CWE-798 |
+| `nervve.rpg.public-authority-too-broad` | Public authority is set to *ALL or *CHANGE. | :material-alert-circle-outline:{ .med } medium | CWE-732 |
+| `nervve.rpg.adopted-authority` | The program runs with the authority of its owner (USRPRF(*OWNER)). | :material-information-outline:{ .low } low | CWE-250 |
+| `nervve.rpg.path-built-from-text` | An IFS file is opened, read or deleted using a path joined from variable text. | :material-alert-circle-outline:{ .med } medium | CWE-22 |
+| `nervve.rpg.sensitive-value-displayed` | A password, PIN or card value is sent with DSPLY, which writes to the job log and the operator message queue. | :material-alert-circle-outline:{ .med } medium | CWE-532 |
+| `nervve.rpg.debug-left-on` | The program is built with debug data enabled in its control options, which exposes source and variable values to anyone with debug authority | :material-information-outline:{ .low } low | CWE-489 |
 | `nervve.ruby.sql-injection` | SQL fragment built from request parameters. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.ruby.command-injection` | Shell command built from request parameters. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.ruby.code-injection` | Request data is evaluated as Ruby code or used to pick a method or class (eval, instance_eval, send, constantize). | :material-alert:{ .high } high | CWE-94 |
@@ -399,6 +452,17 @@ RAT Flea DevSec ships **808 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.scala.weak-crypto` | A broken algorithm or mode (MD5, SHA-1, DES, RC4, ECB) | :material-alert-circle-outline:{ .med } medium | CWE-327 |
 | `nervve.scala.open-redirect` | The redirect target comes from the request; attackers can send users to a phishing site. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
 | `nervve.scala.tls-trust-all` | Certificate or host name checks are disabled, so connections can be intercepted. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.struts.request-value-evaluated-as-ognl` | A value from the request is evaluated as an OGNL expression. | :material-alert:{ .high } high | CWE-917 |
+| `nervve.struts.request-value-written-to-response` | A request value is written to the response without encoding. | :material-alert:{ .high } high | CWE-79 |
+| `nervve.struts.redirect-to-request-value` | The visitor is redirected to an address taken from the request. | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `nervve.struts.dynamic-method-invocation-enabled` | Dynamic method invocation is on. | :material-alert:{ .high } high | CWE-749 |
+| `nervve.struts.dev-mode-enabled` | Struts development mode is on. | :material-alert-circle-outline:{ .med } medium | CWE-489 |
+| `nervve.struts.static-method-access-enabled` | Expressions are allowed to call static methods. | :material-alert:{ .high } high | CWE-917 |
+| `nervve.struts.wildcard-action-method` | The action name is a wildcard that is passed on as the method name or class name. | :material-alert-circle-outline:{ .med } medium | CWE-470 |
+| `nervve.struts.all-methods-allowed` | allowed-methods is set to a pattern that matches every method. | :material-alert-circle-outline:{ .med } medium | CWE-284 |
+| `nervve.struts.validation-disabled-on-form` | Validation is turned off for a form bean or an action. | :material-alert-circle-outline:{ .med } medium | CWE-20 |
+| `nervve.struts.output-escaping-off` | This tag writes its value without HTML escaping. | :material-alert:{ .high } high | CWE-79 |
+| `nervve.struts.expression-in-tag-attribute` | A %{...} expression is placed in a tag attribute together with a request value. | :material-alert-circle-outline:{ .med } medium | CWE-917 |
 | `nervve.swift.weak-crypto` | A broken hash or cipher (MD5, SHA-1, DES, 3DES, RC4, ECB mode) | :material-alert-circle-outline:{ .med } medium | CWE-327 |
 | `nervve.swift.tls-trust-all` | The authentication challenge is answered with the server's own trust object without evaluating it, so any certificate is accepted. | :material-alert:{ .high } high | CWE-295 |
 | `nervve.swift.keychain-always-accessible` | Keychain items marked kSecAttrAccessibleAlways are readable while the device is locked and in backups. | :material-alert-circle-outline:{ .med } medium | CWE-311 |
@@ -406,6 +470,20 @@ RAT Flea DevSec ships **808 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.swift.sql-injection` | SQL built with string interpolation. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.swift.cleartext-http` | The app requests a plain-HTTP URL; traffic can be read or changed on the network. | :material-alert-circle-outline:{ .med } medium | CWE-319 |
 | `nervve.swift.uiwebview` | UIWebView is deprecated and lacks the isolation of WKWebView. | :material-information-outline:{ .low } low | CWE-1104 |
+| `nervve.vb.sql-built-by-concatenation` | A SQL statement is built by joining text with a variable or by String.Format. | :material-alert:{ .high } high | CWE-89 |
+| `nervve.vb.command-from-text` | A program or command is started from text built at run time. | :material-alert:{ .high } high | CWE-78 |
+| `nervve.vb.unsafe-deserialiser` | This formatter rebuilds objects of any type named in the data. | :material-alert:{ .high } high | CWE-502 |
+| `nervve.vb.xml-external-entities-enabled` | The XML reader is set to process DTDs or to fetch external resources. | :material-alert:{ .high } high | CWE-611 |
+| `nervve.vb.tls-checks-disabled` | Certificate validation is replaced by a callback that always accepts, or an obsolete protocol version is selected. | :material-alert:{ .high } high | CWE-295 |
+| `nervve.vb.weak-hash-or-cipher` | This uses MD5, SHA-1, DES, RC2 or Triple DES, which are broken or too weak for security use. | :material-alert-circle-outline:{ .med } medium | CWE-327 |
+| `nervve.vb.credential-in-source` | A password, key or secret is written as plain text in the code or a connection string. | :material-alert:{ .high } high | CWE-798 |
+| `nervve.vb.request-value-to-page-or-redirect` | A value from the request is written into the page or used as the redirect target as it is. | :material-alert:{ .high } high | CWE-79 |
+| `nervve.vb.file-path-from-request` | A file path is built from a request value. | :material-alert:{ .high } high | CWE-22 |
+| `nervve.vb.error-handling-switched-off` | On Error Resume Next makes the program carry on after every error, including a failed permission check, a failed write or a failed login. | :material-alert-circle-outline:{ .med } medium | CWE-391 |
+| `nervve.vb.dynamic-code-execution` | Eval, Execute and ExecuteGlobal run text as code. | :material-alert-circle-outline:{ .med } medium | CWE-95 |
+| `nervve.vb.cookie-without-protection` | A cookie is marked as readable by script or sent over plain HTTP. | :material-alert-circle-outline:{ .med } medium | CWE-1004 |
+| `nervve.vb.sensitive-value-logged` | A password, token or similar value is written to a log, debug window or the console. | :material-alert-circle-outline:{ .med } medium | CWE-532 |
+| `nervve.vb.script-host-object-created` | The code creates a scripting object that can run programs or write files (WScript.Shell, Shell.Application). | :material-information-outline:{ .low } low | CWE-78 |
 
 ## Secrets { #secrets }
 

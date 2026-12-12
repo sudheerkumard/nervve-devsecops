@@ -1,0 +1,123 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for ColdFusion / CFML (.cfm, .cfc, .cfml). Pattern rules on the source text, because
+# no tree-sitter grammar is bundled for CFML. Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.coldfusion.query-with-request-value
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A request value (url, form, cookie) is written straight into a cfquery body. The value becomes part of the SQL
+      statement, so a visitor can change what it does. Use cfqueryparam for every value that comes from outside.
+    metadata: {cwe: "CWE-89", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?is)<cfquery\b[^>]*>(?:(?!</cfquery>|<cfqueryparam).)*?#\s*(url|form|cookie|cgi)\.\w+[^#]*#'
+  - id: nervve.coldfusion.script-query-built-by-concatenation
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A script query is built by joining text with a variable or a request value. Anything in that value becomes SQL.
+      Pass values as named parameters (queryExecute with a params struct, or cfqueryparam) instead.
+    metadata: {cwe: "CWE-89", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?i)\b(queryExecute|setSQL)\s*\(\s*"[^"]*("\s*&|#\s*(url|form|cookie|arguments|variables)\.)'
+  - id: nervve.coldfusion.request-value-output-unencoded
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A request value is printed into the page as it is. Script in the value runs in the visitor's browser. Wrap it in
+      encodeForHTML (or encodeForHTMLAttribute, encodeForJavaScript for those places) before output.
+    metadata: {cwe: "CWE-79", owasp: "A03:2021", confidence: medium, category: xss}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '>[^<>#\n]*#\s*(url|form|cookie|cgi)\.\w+\s*#'
+  - id: nervve.coldfusion.command-from-variable
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      cfexecute runs a program whose name or arguments contain a variable. If any part comes from a visitor they can
+      run other commands. Run only fixed programs, and pass arguments from an allow-list.
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: high, category: injection}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?i)<cfexecute\b[^>]*\b(name|arguments)\s*=\s*"[^"]*#'
+  - id: nervve.coldfusion.file-path-from-request
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A file or folder path contains a request value. A visitor can add ../ to read, overwrite or delete files outside
+      the intended folder. Build the path from a fixed folder and a name checked against an allow-list.
+    metadata: {cwe: "CWE-22", owasp: "A01:2021", confidence: high, category: path-traversal}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?i)<cf(file|directory|content|zip|image|pdf)\b[^>]*\b(file|directory|source|destination|template)\s*=\s*"[^"]*#\s*(url|form|cookie)\.'
+  - id: nervve.coldfusion.include-from-variable
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      cfinclude loads a template whose name contains a variable. If a visitor can influence it, they can run another
+      file from the server. Include fixed templates, or choose from a fixed list.
+    metadata: {cwe: "CWE-98", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?i)<cfinclude\b[^>]*\btemplate\s*=\s*"[^"]*#'
+  - id: nervve.coldfusion.upload-without-type-check
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A file upload accepts any type. A visitor can upload a script and run it, or store content that attacks other
+      users. Set accept to the types you want, check the content after saving, and store files outside the web root.
+    metadata: {cwe: "CWE-434", owasp: "A04:2021", confidence: medium, category: upload}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?is)<cffile\b(?=[^>]*\baction\s*=\s*"upload")(?![^>]*\baccept\s*=)[^>]*>'
+  - id: nervve.coldfusion.redirect-to-request-value
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      cflocation sends the visitor to an address taken from the request. An attacker can send people to a look-alike
+      site from your link. Redirect only to addresses on a fixed list, or to paths on this site.
+    metadata: {cwe: "CWE-601", owasp: "A01:2021", confidence: high, category: redirect}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?i)<cflocation\b[^>]*\burl\s*=\s*"[^"]*#\s*(url|form|cookie)\.'
+  - id: nervve.coldfusion.dynamic-evaluation
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      evaluate and similar functions run text as CFML code. If any part of the text comes from outside, a visitor runs
+      their own code. Use structure or array access (variables["name"]) instead.
+    metadata: {cwe: "CWE-95", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?i)(?<![\w.])(evaluate|iif|setVariable)\s*\('
+  - id: nervve.coldfusion.weak-hash-or-cipher
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      This uses a broken hash or cipher (hash with its default, MD5 or SHA-1, or the old compatible and DES/RC4
+      encryption modes). Use SHA-256 or better for integrity, and AES-GCM or "AES/CBC/PKCS5Padding" with a random IV
+      for encryption. Passwords need a slow hash (bcrypt, PBKDF2 or scrypt).
+    metadata: {cwe: "CWE-327", owasp: "A02:2021", confidence: medium, category: crypto}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?i)\bhash\s*\(\s*[^,()]+\)|\bhash\s*\([^)]*"(MD5|SHA1|SHA-1)"|\b(encrypt|decrypt)\s*\([^)]*"(CFMX_COMPAT|DES|RC4|BLOWFISH|DESEDE)"'
+  - id: nervve.coldfusion.cookie-without-protection
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A cookie is set without httponly. Script on the page, including injected script, can read it. Set httponly="true"
+      and secure="true" for any cookie that holds a session or identity.
+    metadata: {cwe: "CWE-1004", owasp: "A05:2021", confidence: medium, category: session}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?is)<cfcookie\b(?![^>]*\bhttponly\s*=\s*"?(true|yes))[^>]*>'
+  - id: nervve.coldfusion.credential-in-source
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A password is written as plain text in a tag. Anyone who can read the code or the repository has it. Keep
+      credentials in a datasource defined in the administrator, or in a secrets store, and read them at run time.
+    metadata: {cwe: "CWE-798", owasp: "A07:2021", confidence: high, category: secrets}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?i)<cf(query|ldap|ftp|mail|pop|http|storedproc|schedule|ssh)\b[^>]*\b(password|secret)\s*=\s*"[^#"][^"]*"'
+  - id: nervve.coldfusion.debug-output-left-in
+    languages: [regex]
+    severity: INFO
+    message: >-
+      A dump or debug statement is left in the code. It prints variables, session data and sometimes secrets into the
+      page. Remove it from production code, and turn debugging off on the server.
+    metadata: {cwe: "CWE-489", owasp: "A05:2021", confidence: medium, category: exposure}
+    paths: {include: ["*.cfm", "*.cfc", "*.cfml"]}
+    pattern-regex: '(?i)<cfdump\b|<cfsetting\b[^>]*showdebugoutput\s*=\s*"?(yes|true)|\bwriteDump\s*\('

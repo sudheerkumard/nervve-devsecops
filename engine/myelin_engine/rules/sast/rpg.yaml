@@ -1,0 +1,109 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for RPG IV on IBM i (.rpgle, .sqlrpgle, .rpg, .rpgleinc), fixed and free form, including
+# embedded SQL and command calls. Pattern rules on the source text; comment lines (//) are ignored.
+# Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.rpg.command-built-from-text
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A command passed to QCMDEXC (or system) is built from text at run time. If any part comes from a screen, a file,
+      a data queue or a message, the sender can run other commands with this program's authority. Run fixed commands,
+      and validate every inserted value against an allow-list or with the proper API.
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: high, category: injection}
+    paths: {include: ["*.rpgle", "*.sqlrpgle", "*.rpg", "*.rpgleinc", "*.rpgmod"]}
+    patterns:
+      - pattern-regex: '(?i)\b(QCMDEXC|system)\s*\([^;\n]*(\x27\s*\+|\+\s*\x27|%TRIM\s*\(|%CHAR\s*\(|%SUBST\s*\()'
+      - pattern-not-regex: '(?m)^\s*//.*$'
+  - id: nervve.rpg.command-call
+    languages: [regex]
+    severity: INFO
+    message: >-
+      The program runs a CL command through QCMDEXC. Check that the command text is fixed or fully validated, and that
+      the program does not run with more authority than the caller needs (adopted authority, USRPRF(*OWNER)).
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: low, category: injection}
+    paths: {include: ["*.rpgle", "*.sqlrpgle", "*.rpg", "*.rpgleinc", "*.rpgmod"]}
+    patterns:
+      - pattern-regex: '(?i)\bcall[bp]?(\(e\))?[ \t]+\x27?QCMDEXC\b|\bQCMDEXC\s*\('
+      - pattern-not-regex: '(?m)^\s*//.*$'
+      - pattern-not-regex: '(?i)\bQCMDEXC\s*\([^;\n]*(\x27\s*\+|\+\s*\x27|%TRIM\s*\(|%CHAR\s*\(|%SUBST\s*\()'
+  - id: nervve.rpg.dynamic-sql-from-variable
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A SQL statement is prepared or executed from a host variable. If any part of that text came from input, it
+      changes the statement. Use static SQL with host variables, or build the text from fixed fragments and bind values
+      with parameter markers (?).
+    metadata: {cwe: "CWE-89", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.rpgle", "*.sqlrpgle", "*.rpg", "*.rpgleinc", "*.rpgmod"]}
+    patterns:
+      - pattern-regex: '(?i)\bexec\s+sql\s+(prepare\s+\w+\s+from|execute\s+immediate)\s+:'
+      - pattern-not-regex: '(?m)^\s*//.*$'
+  - id: nervve.rpg.credential-in-source
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A password, key or secret is written as a literal. Anyone who can read the source or list the program has it.
+      Keep credentials in a protected object (validation list, secure store) and read them at run time.
+    metadata: {cwe: "CWE-798", owasp: "A07:2021", confidence: high, category: secrets}
+    paths: {include: ["*.rpgle", "*.sqlrpgle", "*.rpg", "*.rpgleinc", "*.rpgmod"]}
+    patterns:
+      - pattern-regex: '(?i)\b\w*(password|passwd|pwd|secret|apikey)\w*\s*=\s*\x27[^\x27]{3,}\x27|\bdcl-c\s+\w*(password|passwd|pwd|secret|apikey)\w*\s+const\s*\(\s*\x27[^\x27]+\x27\s*\)'
+      - pattern-not-regex: '(?m)^\s*//.*$'
+  - id: nervve.rpg.public-authority-too-broad
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      Public authority is set to *ALL or *CHANGE. Every user on the system can then read, change or delete the object.
+      Grant *USE or *EXCLUDE to *PUBLIC and give named users or groups what they need.
+    metadata: {cwe: "CWE-732", owasp: "A01:2021", confidence: high, category: authorisation}
+    paths: {include: ["*.rpgle", "*.sqlrpgle", "*.rpg", "*.rpgleinc", "*.rpgmod"]}
+    patterns:
+      - pattern-regex: '(?i)\bAUT\s*\(\s*\*(ALL|CHANGE)\s*\)|\b(GRTOBJAUT|CHGAUT)\b[^;\n]*\*PUBLIC[^;\n]*\*(ALL|CHANGE)\b'
+      - pattern-not-regex: '(?m)^\s*//.*$'
+  - id: nervve.rpg.adopted-authority
+    languages: [regex]
+    severity: INFO
+    message: >-
+      The program runs with the authority of its owner (USRPRF(*OWNER)). Any weakness in it, such as a command built
+      from input, then runs with that higher authority. Keep adopting programs small, validate every input, and avoid
+      QCMDEXC inside them.
+    metadata: {cwe: "CWE-250", owasp: "A04:2021", confidence: medium, category: authorisation}
+    paths: {include: ["*.rpgle", "*.sqlrpgle", "*.rpg", "*.rpgleinc", "*.rpgmod"]}
+    patterns:
+      - pattern-regex: '(?i)\bUSRPRF\s*\(\s*\*OWNER\s*\)'
+      - pattern-not-regex: '(?m)^\s*//.*$'
+  - id: nervve.rpg.path-built-from-text
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      An IFS file is opened, read or deleted using a path joined from variable text. If any part comes from a user,
+      ../ sequences reach files outside the intended folder. Build the path from a fixed folder and a checked name.
+    metadata: {cwe: "CWE-22", owasp: "A01:2021", confidence: low, category: path-traversal}
+    paths: {include: ["*.rpgle", "*.sqlrpgle", "*.rpg", "*.rpgleinc", "*.rpgmod"]}
+    patterns:
+      - pattern-regex: '(?i)\b(open|unlink|rename|opendir|stat|access)\s*\(\s*[^;\n)]*(\+\s*\x27|%TRIM\s*\()'
+      - pattern-not-regex: '(?m)^\s*//.*$'
+  - id: nervve.rpg.sensitive-value-displayed
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A password, PIN or card value is sent with DSPLY, which writes to the job log and the operator message queue.
+      Do not display these values; show a masked form if you must.
+    metadata: {cwe: "CWE-532", owasp: "A09:2021", confidence: medium, category: logging}
+    paths: {include: ["*.rpgle", "*.sqlrpgle", "*.rpg", "*.rpgleinc", "*.rpgmod"]}
+    patterns:
+      - pattern-regex: '(?i)\bDSPLY\b[^;\n]*(password|passwd|pwd|\bpin\b|cardnum|cvv|secret)'
+      - pattern-not-regex: '(?m)^\s*//.*$'
+  - id: nervve.rpg.debug-left-on
+    languages: [regex]
+    severity: INFO
+    message: >-
+      The program is built with debug data enabled in its control options, which exposes source and variable values to
+      anyone with debug authority. Remove it from production builds.
+    metadata: {cwe: "CWE-489", owasp: "A05:2021", confidence: low, category: exposure}
+    paths: {include: ["*.rpgle", "*.sqlrpgle", "*.rpg", "*.rpgleinc", "*.rpgmod"]}
+    patterns:
+      - pattern-regex: '(?i)\bctl-opt\b[^;]*\bdebug\s*(\(\s*\*(yes|input|constants)\s*\))?(?=[\s;)])'
+      - pattern-not-regex: '(?i)\bdebug\s*\(\s*\*no\s*\)'

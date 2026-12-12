@@ -177,3 +177,36 @@ def test_gate_blocks_when_required_area_is_partial_or_missing(tmp_path):
     assert cli.cmd_gate(types.SimpleNamespace(**base, require="sast")) == 0
     assert cli.cmd_gate(types.SimpleNamespace(**base, require="sast,sca")) == 1
     assert cli.cmd_gate(types.SimpleNamespace(**base, require="secrets")) == 1
+
+
+LEGACY_FIXTURES = {          # fixture file -> a name the scanner will see in a real repository
+    "coldfusion.cfm": "page.cfc", "cobol.cob": "batch.cbl", "delphi.pas": "unit1.dpr", "rpg.rpgle": "job.sqlrpgle",
+    "visualbasic.vb": "form.vbs", "struts_config.xml": "struts.xml", "struts_config.jsp": "view.jsp",
+}
+
+
+@pytest.mark.skipif(not (shutil.which("opengrep") or shutil.which("semgrep")), reason="no rule engine installed")
+def test_legacy_language_rules_fire_on_real_file_extensions(tmp_path):
+    """The rules for ColdFusion, COBOL, Delphi, RPG, Visual Basic and Struts only apply to certain file names, which the
+    annotated-fixture run does not check. Scan copies under real names and require findings from each."""
+    import json
+    for src, dst in LEGACY_FIXTURES.items():
+        shutil.copy(os.path.join(HERE, "sast_rules", src), tmp_path / dst)
+    binary = shutil.which("opengrep") or shutil.which("semgrep")
+    cp = subprocess.run([binary, "scan", "--metrics=off", "--disable-version-check", "--json", "--config", RULES, str(tmp_path)],
+                        capture_output=True, text=True, timeout=600)
+    found = {}
+    for r in json.loads(cp.stdout)["results"]:
+        found.setdefault(os.path.basename(r["path"]), set()).add(r["check_id"].rsplit(".", 2)[-2])
+    assert {"coldfusion"} <= found["page.cfc"] and {"cobol"} <= found["batch.cbl"] and {"delphi"} <= found["unit1.dpr"]
+    assert {"rpg"} <= found["job.sqlrpgle"] and {"vb"} <= found["form.vbs"]
+    assert {"struts"} <= found["struts.xml"] and {"struts"} <= found["view.jsp"]
+
+
+def test_inventory_recognises_legacy_languages(tmp_path):
+    from myelin_engine import coverage
+    for name in ("a.cbl", "b.cfm", "c.pas", "d.rpgle", "e.vb", "f.jsp"):
+        (tmp_path / name).write_text("x\n")
+    langs = coverage.inventory(str(tmp_path))["languages"]
+    assert {"COBOL", "ColdFusion", "Delphi", "RPG", "Visual Basic", "JSP"} <= set(langs)
+    assert set(langs) <= coverage.DEEP_SAST

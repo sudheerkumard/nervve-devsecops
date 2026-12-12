@@ -1,0 +1,106 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for Delphi and Object Pascal (.pas, .dpr, .dpk, .inc, .pp). Pattern rules on the source
+# text. Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.delphi.sql-built-by-concatenation
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A SQL statement is built by joining text or by Format with values. Anything in those values becomes SQL, so a
+      user can change what the statement does. Use parameters (Params.ParamByName, :name markers) instead.
+    metadata: {cwe: "CWE-89", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.pas", "*.dpr", "*.dpk", "*.inc", "*.pp"]}
+    pattern-regex: '(?i)\.(SQL\.(Text\s*:=|Add\s*\()|CommandText\s*:=)\s*(\x27(?:[^\x27]|\x27\x27)*\x27\s*\+|Format\s*\()'
+  - id: nervve.delphi.process-started-from-string
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A program or command is started from text built at run time. If any part comes from a user, file or network
+      message, they can start other programs. Start fixed programs, and pass arguments from an allow-list.
+    metadata: {cwe: "CWE-78", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.pas", "*.dpr", "*.dpk", "*.inc", "*.pp"]}
+    pattern-regex: '(?i)\b(ShellExecute[AW]?|WinExec|CreateProcess[AW]?|ShellExecuteEx)\s*\([^;]*(\+|Format\s*\()'
+  - id: nervve.delphi.unbounded-string-copy
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      This routine copies or formats into a buffer with no length limit. Input longer than the buffer overwrites
+      adjacent memory. Use the bounded variants (StrLCopy, StrLCat) or managed strings.
+    metadata: {cwe: "CWE-120", owasp: "A04:2021", confidence: medium, category: memory}
+    paths: {include: ["*.pas", "*.dpr", "*.dpk", "*.inc", "*.pp"]}
+    pattern-regex: '(?i)(?<![\w.])(StrCopy|StrCat|StrPCopy|lstrcpy[AW]?|lstrcat[AW]?|wsprintf[AW]?|sprintf)\s*\('
+  - id: nervve.delphi.weak-hash-or-cipher
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      This uses MD5, SHA-1, DES or RC4, which are broken for security use. Use SHA-256 or better for integrity, AES for
+      encryption, and a slow salted hash (PBKDF2, bcrypt or scrypt) for passwords.
+    metadata: {cwe: "CWE-327", owasp: "A02:2021", confidence: medium, category: crypto}
+    paths: {include: ["*.pas", "*.dpr", "*.dpk", "*.inc", "*.pp"]}
+    pattern-regex: '(?i)\b(TIdHashMessageDigest5|TIdHashSHA1|THashMD5|THashSHA1|TDCP_(md5|sha1|des|3des|rc4)|TDECHash(MD5|SHA1))\b'
+  - id: nervve.delphi.credential-in-source
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A password, key or secret is written as a string literal. Anyone who can read the source or the executable has
+      it. Read credentials at run time from a protected store, and keep them out of the code and the form files.
+    metadata: {cwe: "CWE-798", owasp: "A07:2021", confidence: high, category: secrets}
+    paths: {include: ["*.pas", "*.dpr", "*.dpk", "*.inc", "*.pp"]}
+    pattern-regex: '(?i)\b\w*(password|passwd|pwd|secret|apikey|api_key)\w*\s*:=\s*''[^'']{3,}''|ConnectionString\s*:=\s*''[^'']*(Password|Pwd)\s*=\s*[^;'']+'
+  - id: nervve.delphi.tls-checks-disabled
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      Certificate checking is turned off, or an obsolete protocol version is allowed. A network attacker can read and
+      change the traffic. Verify the peer certificate and host name, and allow TLS 1.2 or later only.
+    metadata: {cwe: "CWE-295", owasp: "A02:2021", confidence: high, category: crypto}
+    paths: {include: ["*.pas", "*.dpr", "*.dpk", "*.inc", "*.pp"]}
+    pattern-regex: '(?i)\.SSLOptions\.VerifyMode\s*:=\s*\[\s*\]|\bVerify(Peer|Host|Certificate)\w*\s*:=\s*False\b|SSLOptions\.(Method|SSLVersions)\s*:=\s*(\[\s*)?(sslvSSLv2|sslvSSLv23|sslvSSLv3|sslvTLSv1\b)'
+  - id: nervve.delphi.file-path-built-from-text
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A file is opened, saved or deleted using a path joined from variable text. If any part comes from a user,
+      ..\ sequences reach files outside the intended folder. Build the path from a fixed folder and a name checked
+      against an allow-list, and check the result stays inside that folder.
+    metadata: {cwe: "CWE-22", owasp: "A01:2021", confidence: low, category: path-traversal}
+    paths: {include: ["*.pas", "*.dpr", "*.dpk", "*.inc", "*.pp"]}
+    pattern-regex: '(?i)\b(DeleteFile|TFileStream\.Create|\w+\.(LoadFromFile|SaveToFile))\s*\(\s*[^;)]*\+'
+  - id: nervve.delphi.exception-swallowed
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      The except block is empty, so every error in the protected code is hidden, including failures of security checks
+      and writes. Handle the specific exception, or log it and stop.
+    metadata: {cwe: "CWE-390", owasp: "A04:2021", confidence: medium, category: error-handling}
+    paths: {include: ["*.pas", "*.dpr", "*.dpk", "*.inc", "*.pp"]}
+    pattern-regex: '(?is)\bexcept\s+end\s*;'
+  - id: nervve.delphi.exception-text-shown-to-user
+    languages: [regex]
+    severity: INFO
+    message: >-
+      The exception message is shown to the user. It can include SQL text, file paths and server names that help an
+      attacker. Show a general message and write the detail to a log.
+    metadata: {cwe: "CWE-209", owasp: "A04:2021", confidence: medium, category: exposure}
+    paths: {include: ["*.pas", "*.dpr", "*.dpk", "*.inc", "*.pp"]}
+    pattern-regex: '(?i)\b(ShowMessage|MessageDlg|Application\.MessageBox|WriteLn)\s*\(\s*E\.(Message|ToString)'
+  - id: nervve.delphi.checks-compiled-out
+    languages: [regex]
+    severity: INFO
+    message: >-
+      Range or overflow checking is switched off for this code. Out-of-range array and string access then reads or
+      writes other memory without an error. Keep checking on, and switch it off only for measured hot spots with the
+      bounds checked by hand.
+    metadata: {cwe: "CWE-119", owasp: "A04:2021", confidence: low, category: memory}
+    paths: {include: ["*.pas", "*.dpr", "*.dpk", "*.inc", "*.pp"]}
+    pattern-regex: '(?i)\{\$(R-|Q-|RANGECHECKS\s+OFF|OVERFLOWCHECKS\s+OFF)\}'
+  - id: nervve.delphi.non-cryptographic-random
+    languages: [regex]
+    severity: INFO
+    message: >-
+      Random and Randomize are not secure: the next value can be predicted. For tokens, keys and password resets use
+      the operating system source (TPlatformServices random, CryptGenRandom, or TRandom with a secure seed).
+    metadata: {cwe: "CWE-338", owasp: "A02:2021", confidence: low, category: crypto}
+    paths: {include: ["*.pas", "*.dpr", "*.dpk", "*.inc", "*.pp"]}
+    pattern-regex: '(?i)\b(token|session|nonce|salt|otp|resetcode|key)\w*\s*:=[^;]*\bRandom\s*\('

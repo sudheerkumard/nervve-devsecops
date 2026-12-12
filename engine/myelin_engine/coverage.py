@@ -22,10 +22,13 @@ LANG_EXT = {
     "Java": (".java",), "Kotlin": (".kt", ".kts"), "Go": (".go",), "C#": (".cs",), "PHP": (".php",),
     "Ruby": (".rb",), "Scala": (".scala",), "Rust": (".rs",), "C/C++": (".c", ".cc", ".cpp", ".h", ".hpp"),
     "Swift": (".swift",), "Shell": (".sh", ".bash"),
+    "Visual Basic": (".vb", ".vbs", ".bas", ".cls", ".frm"), "ColdFusion": (".cfm", ".cfc", ".cfml"),
+    "COBOL": (".cbl", ".cob", ".cobol", ".cpy"), "Delphi": (".pas", ".dpr", ".dpk", ".pp"),
+    "RPG": (".rpgle", ".sqlrpgle", ".rpg", ".rpgleinc", ".rpgmod"), "JSP": (".jsp", ".jspx", ".jspf"),
 }
 # languages the bundled RAT Flea taint rule pack covers (engine/myelin_engine/rules/sast)
 DEEP_SAST = {"Python", "JavaScript", "TypeScript", "Java", "Go", "C#", "PHP", "Ruby", "Kotlin", "Swift", "Scala", "Rust",
-             "C/C++", "Shell"}
+             "C/C++", "Shell", "Visual Basic", "ColdFusion", "COBOL", "Delphi", "RPG", "JSP"}
 # languages the built-in pattern rules cover
 PATTERN_SAST = {"Python", "JavaScript", "TypeScript", "Java", "Kotlin", "Go", "C#", "PHP", "Ruby"}
 

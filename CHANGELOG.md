@@ -14,6 +14,12 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
   depth and introspection, weak key-derivation iterations, and unsafe memory use in C and Rust. Dockerfile checks for unsigned
   package installs, credential files copied into the image and world-writable files. Each rule has labelled positive and
   negative samples; they have not yet been measured for false positives on large real-world projects.
+- **78 more rules (886 in total) for older enterprise languages and native code.** Pattern rules for Visual Basic (VB.NET,
+  VB6, VBA, VBScript), ColdFusion, COBOL (with embedded SQL and CICS), Delphi, RPG IV on IBM i, and Apache Struts
+  configuration, actions and JSP pages. Data-flow rules for C and C++ that follow a number or text from input to a copy
+  size, an array index, an allocation, a command or a format string. The older-language rules read the source text and
+  do not follow values between files, so treat them as a review list. Each rule has labelled samples; none has been
+  measured for false positives on large real-world projects.
 - **A clean start for customers.** An instance without demo data now starts truly empty (the bundled sample cloud accounts
   are no longer loaded), the Welcome and Executive overview pages show a Getting started checklist driven by your real setup
   instead of "100, Strong", the demo-only controls are hidden in live mode, readiness and post-quantum scores show a dash

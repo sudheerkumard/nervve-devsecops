@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Original test sample for the Struts configuration rules. -->
+<struts>
+  <!-- ruleid: nervve.struts.dynamic-method-invocation-enabled -->
+  <constant name="struts.enable.DynamicMethodInvocation" value="true"/>
+  <!-- ok: nervve.struts.dynamic-method-invocation-enabled -->
+  <constant name="struts.enable.DynamicMethodInvocation" value="false"/>
+  <!-- ruleid: nervve.struts.dev-mode-enabled -->
+  <constant name="struts.devMode" value="true"/>
+  <!-- ruleid: nervve.struts.static-method-access-enabled -->
+  <constant name="struts.ognl.allowStaticMethodAccess" value="true"/>
+  <package name="app" extends="struts-default">
+    <!-- ruleid: nervve.struts.wildcard-action-method -->
+    <action name="*Action" class="com.example.{1}Action" method="{1}">
+      <!-- ruleid: nervve.struts.all-methods-allowed -->
+      <allowed-methods>regex:.*</allowed-methods>
+    </action>
+    <!-- ok: nervve.struts.wildcard-action-method -->
+    <action name="login" class="com.example.LoginAction" method="execute">
+      <allowed-methods>execute</allowed-methods>
+    </action>
+    <!-- ruleid: nervve.struts.validation-disabled-on-form -->
+    <action name="save" class="com.example.SaveAction" validate="false"/>
+  </package>
+</struts>

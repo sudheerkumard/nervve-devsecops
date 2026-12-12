@@ -20,8 +20,13 @@ The rule pack (`engine/myelin_engine/rules/sast`) is RAT Flea's own work under t
 fixtures (`engine/tests/sast_rules`). No Semgrep Registry rules are used. Add rules you own or have licensed with
 `MYELIN_SAST_RULES` (a file or folder); they run alongside the bundled pack.
 
-Language coverage: data-flow analysis for Python, JavaScript, TypeScript, Java, Go, C#, PHP and Ruby; pattern rules also
-for Kotlin. Other languages (Scala, Rust, C/C++, Swift) are listed under "not covered" in the scan's coverage record.
+Language coverage: data-flow analysis (within a file, following values through functions) for Python, JavaScript,
+TypeScript, Java, Go, C#, PHP, Ruby and C/C++. Pattern rules for Kotlin, Scala, Swift, Rust and shell scripts, and for
+older enterprise languages that have no data-flow engine here: Visual Basic (VB.NET, VB6, VBA, VBScript), ColdFusion
+(CFML), COBOL (including embedded SQL and CICS), Delphi (Object Pascal), RPG IV on IBM i, and Apache Struts configuration
+and JSP pages. Those pattern rules read the source text; they do not follow a value from one file to another, so they
+find fewer issues than the data-flow rules do and are best read as a review list. A language the scan cannot read is
+named under "not covered" in the scan's coverage record.
 
 ## Accuracy
 

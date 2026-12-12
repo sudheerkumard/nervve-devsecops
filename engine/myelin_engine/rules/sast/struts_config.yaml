@@ -1,0 +1,81 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for Apache Struts configuration (struts.xml, struts-config.xml, struts.properties) and
+# JSP tags. Pattern rules on the source text. Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.struts.dynamic-method-invocation-enabled
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      Dynamic method invocation is on. A request can then name any public method of the action to run, including ones
+      never meant to be called from the web, and it was the entry point of several Struts remote code execution flaws.
+      Set struts.enable.DynamicMethodInvocation to false and map each method explicitly.
+    metadata: {cwe: "CWE-749", owasp: "A01:2021", confidence: high, category: configuration}
+    paths: {include: ["struts*.xml", "struts*.properties", "*.struts.xml"]}
+    pattern-regex: '(?i)struts\.enable\.DynamicMethodInvocation["'']?\s*(value\s*=\s*["'']\s*|[=:]\s*)true'
+  - id: nervve.struts.dev-mode-enabled
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      Struts development mode is on. It shows detailed errors, reloads configuration and exposes debugging tools that
+      let a visitor read internal state and, on some versions, run expressions. Set struts.devMode to false in every
+      deployed environment.
+    metadata: {cwe: "CWE-489", owasp: "A05:2021", confidence: high, category: configuration}
+    paths: {include: ["struts*.xml", "struts*.properties", "*.struts.xml"]}
+    pattern-regex: '(?i)struts\.devMode["'']?\s*(value\s*=\s*["'']\s*|[=:]\s*)true'
+  - id: nervve.struts.static-method-access-enabled
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      Expressions are allowed to call static methods. An attacker who reaches an expression can call any static method
+      on the class path, including ones that run commands. Leave struts.ognl.allowStaticMethodAccess at false.
+    metadata: {cwe: "CWE-917", owasp: "A03:2021", confidence: high, category: configuration}
+    paths: {include: ["struts*.xml", "struts*.properties", "*.struts.xml"]}
+    pattern-regex: '(?i)struts\.ognl\.allowStaticMethodAccess["'']?\s*(value\s*=\s*["'']\s*|[=:]\s*)true'
+  - id: nervve.struts.wildcard-action-method
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      The action name is a wildcard that is passed on as the method name or class name. A request chooses which method
+      or class runs, which reaches code never meant to be public. List the actions and methods explicitly, or limit
+      them with allowed-methods.
+    metadata: {cwe: "CWE-470", owasp: "A03:2021", confidence: medium, category: configuration}
+    paths: {include: ["struts*.xml", "*.struts.xml"]}
+    pattern-regex: '(?is)<action\b[^>]*\bname\s*=\s*"[^"]*\*[^"]*"[^>]*\b(method|class)\s*=\s*"[^"]*\{\d+\}[^"]*"'
+  - id: nervve.struts.all-methods-allowed
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      allowed-methods is set to a pattern that matches every method. It exists to limit which methods a request can
+      call, so allowing all of them removes the protection. List the method names that should be reachable.
+    metadata: {cwe: "CWE-284", owasp: "A01:2021", confidence: high, category: configuration}
+    paths: {include: ["struts*.xml", "*.struts.xml"]}
+    pattern-regex: '(?i)<allowed-methods>\s*(regex:)?\s*(\.\*|\*)\s*</allowed-methods>'
+  - id: nervve.struts.validation-disabled-on-form
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      Validation is turned off for a form bean or an action. Input then reaches the action as sent, with no length,
+      type or range check. Keep validation on, and write the validation rules for each field.
+    metadata: {cwe: "CWE-20", owasp: "A04:2021", confidence: medium, category: validation}
+    paths: {include: ["struts*.xml", "*.struts.xml"]}
+    pattern-regex: '(?is)<action\b[^>]*\bvalidate\s*=\s*"false"'
+  - id: nervve.struts.output-escaping-off
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      This tag writes its value without HTML escaping. If the value contains anything a visitor supplied, script in it
+      runs in other users' browsers. Leave escaping on (the default), or encode for the right context before output.
+    metadata: {cwe: "CWE-79", owasp: "A03:2021", confidence: high, category: xss}
+    paths: {include: ["*.jsp", "*.jspx", "*.jspf", "*.tag"]}
+    pattern-regex: '(?i)<s:(property|text|textfield|a|url)\b[^>]*\b(escape|escapeHtml)\s*=\s*"false"|<bean:write\b[^>]*\bfilter\s*=\s*"false"|<c:out\b[^>]*\bescapeXml\s*=\s*"false"'
+  - id: nervve.struts.expression-in-tag-attribute
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A %{...} expression is placed in a tag attribute together with a request value. Struts evaluates the attribute
+      as OGNL a second time, so a visitor can run expressions. Do not put request values inside %{...}; set the value in
+      the action instead.
+    metadata: {cwe: "CWE-917", owasp: "A03:2021", confidence: medium, category: injection}
+    paths: {include: ["*.jsp", "*.jspx", "*.jspf", "*.tag"]}
+    pattern-regex: '(?i)<s:[a-z]+\b[^>]*="[^"]*%\{[^}]*\b(parameters|request|#parameters|#request|param)\b[^}]*\}'

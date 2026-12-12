@@ -1,0 +1,68 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for Apache Struts 2 actions in Java (OGNL evaluation, output, redirects).
+# Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.struts.request-value-evaluated-as-ognl
+    languages: [java]
+    mode: taint
+    severity: ERROR
+    message: >-
+      A value from the request is evaluated as an OGNL expression. OGNL can call methods and run code, so this lets a
+      visitor run commands on the server (the cause of several Struts remote code execution flaws). Never evaluate
+      request text; look values up by fixed property names instead.
+    metadata: {cwe: "CWE-917", owasp: "A03:2021", confidence: high, category: injection}
+    pattern-sources:
+      - pattern: $REQ.getParameter(...)
+      - pattern: $REQ.getHeader(...)
+      - pattern: $REQ.getQueryString()
+      - pattern: ServletActionContext.getRequest().getParameter(...)
+      - pattern: ServletActionContext.getRequest().getHeader(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $VS.findValue($X, ...)
+              - pattern: $VS.findString($X, ...)
+              - pattern: $VS.setValue($X, ...)
+              - pattern: TextParseUtil.translateVariables($X, ...)
+              - pattern: Ognl.getValue($X, ...)
+              - pattern: Ognl.parseExpression($X)
+              - pattern: $OU.getValue($X, ...)
+          - focus-metavariable: $X
+  - id: nervve.struts.request-value-written-to-response
+    languages: [java]
+    mode: taint
+    severity: ERROR
+    message: >-
+      A request value is written to the response without encoding. Script in the value runs in the visitor's browser.
+      Encode for the output context (StringEscapeUtils.escapeHtml4, ESAPI, or the <s:property> tag with escaping on)
+      before writing it.
+    metadata: {cwe: "CWE-79", owasp: "A03:2021", confidence: high, category: xss}
+    pattern-sources:
+      - pattern: $REQ.getParameter(...)
+      - pattern: ServletActionContext.getRequest().getParameter(...)
+    pattern-sanitizers:
+      - pattern: StringEscapeUtils.escapeHtml4(...)
+      - pattern: StringEscapeUtils.escapeHtml(...)
+      - pattern: ESAPI.encoder().encodeForHTML(...)
+      - pattern: HtmlUtils.htmlEscape(...)
+    pattern-sinks:
+      - pattern: $RESP.getWriter().write(...)
+      - pattern: $RESP.getWriter().print(...)
+      - pattern: $RESP.getWriter().println(...)
+      - pattern: ServletActionContext.getResponse().getWriter().write(...)
+      - pattern: ServletActionContext.getResponse().getWriter().print(...)
+  - id: nervve.struts.redirect-to-request-value
+    languages: [java]
+    mode: taint
+    severity: WARNING
+    message: >-
+      The visitor is redirected to an address taken from the request. An attacker can send people to a look-alike site
+      from your link. Redirect only to fixed addresses, or to paths on this site after checking them.
+    metadata: {cwe: "CWE-601", owasp: "A01:2021", confidence: high, category: redirect}
+    pattern-sources:
+      - pattern: $REQ.getParameter(...)
+      - pattern: ServletActionContext.getRequest().getParameter(...)
+    pattern-sinks:
+      - pattern: $RESP.sendRedirect(...)
+      - pattern: ServletActionContext.getResponse().sendRedirect(...)
