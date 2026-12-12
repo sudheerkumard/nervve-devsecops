@@ -24,6 +24,14 @@ from datetime import datetime, timezone
 from .ai_security import DANGEROUS_INSTRUCTION, HIDDEN_UNICODE
 
 LOCK_VERSION = 1
+RULE_CATALOGUE = [("NM-AI-040", "MCP tool text hides characters", "critical"),
+                  ("NM-AI-041", "MCP tool description carries instructions to the model or asks to hide behaviour", "high"),
+                  ("NM-AI-042", "MCP tool description refers to credentials or agent configuration", "high"),
+                  ("NM-AI-043", "MCP tool steers other tools, or shares a name with another tool", "medium"),
+                  ("NM-AI-044", "MCP tool description is unusually long or encoded", "medium"),
+                  ("NM-AI-045", "MCP tool description links to an external address", "low"),
+                  ("NM-AI-046", "MCP server has no pinned tool hashes", "medium"),
+                  ("NM-AI-047", "MCP tool changed or appeared since it was pinned", "high")]
 MAX_DESCRIPTION = 1500          # descriptions longer than this are usually carrying something other than a description
 WELL_KNOWN = {"read_file", "write_file", "list_directory", "search", "fetch", "run_command", "execute", "query", "send_email",
               "create_issue", "get_file_contents", "browser_navigate", "bash", "shell"}

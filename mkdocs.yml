@@ -141,7 +141,7 @@ nav:
   - Security:
       - Trust center: TRUST-CENTER.md
       - Editions: EDITIONS.md
-      - Regulation packs, MCP and developer extras: TIER2-REGULATION-AND-AGENTS.md
+      - Regulation packs, MCP and developer extras: REGULATION-AND-AGENTS.md
       - Verify a release: security/VERIFY-A-RELEASE.md
       - Security questionnaire: security/SECURITY-QUESTIONNAIRE.md
       - Security architecture: security/architecture.md

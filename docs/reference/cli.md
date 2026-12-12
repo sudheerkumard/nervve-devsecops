@@ -54,6 +54,22 @@ your first scan with a stopwatch: scan a folder and write an HTML report
 usage: myelin quickstart [-h] [--report REPORT] [--full] [path]
 ```
 
+## `myelin mcp-guard`
+
+check an MCP server's tool descriptions for hidden instructions, and pin or verify their hashes
+
+| Option | Description |
+|---|---|
+| `action` | (scan · pin · verify) |
+| `tools` | saved result of the server's tools/list (JSON) |
+| `--server` | name for this server in the lock file (default: file name) |
+| `--lock` | Default: `mcp-tools.lock.json`. |
+
+```text
+usage: myelin mcp-guard [-h] [--server SERVER] [--lock LOCK]
+                        {scan,pin,verify} tools
+```
+
 ## `myelin dast`
 
 test a running web API (read-only by default)

@@ -66,6 +66,22 @@ an attacker would actually use it, gated by one policy, routed to its owner and 
 
     [:octicons-arrow-right-24: Security architecture](security/architecture.md)
 
+-   :material-scale-balance:{ .lg .middle } **Regulation, agents and live-API testing**
+
+    ---
+
+    EU CRA drafts, Indian regulation readiness, MCP governance, pull request comments and a test planner.
+
+    [:octicons-arrow-right-24: Regulation packs and more](REGULATION-AND-AGENTS.md)
+
+-   :material-lock-check-outline:{ .lg .middle } **Trust and editions**
+
+    ---
+
+    What leaves your network, how to verify a release, and what Community and Enterprise include.
+
+    [:octicons-arrow-right-24: Trust center](TRUST-CENTER.md) · [Editions](EDITIONS.md)
+
 -   :material-book-open-variant:{ .lg .middle } **Reference**
 
     ---
@@ -80,8 +96,8 @@ an attacker would actually use it, gated by one policy, routed to its owner and 
 
 <div class="grid" markdown>
 
-<div class="nm-stat" markdown>**15**<br><span>engines from code to runtime in one finding schema</span></div>
-<div class="nm-stat" markdown>**280**<br><span>built-in rules, every one tested against labelled samples</span></div>
+<div class="nm-stat" markdown>**17**<br><span>engines from code to runtime in one finding schema</span></div>
+<div class="nm-stat" markdown>**765**<br><span>built-in rules across the engines, with test coverage listed in the reference</span></div>
 <div class="nm-stat" markdown>**1**<br><span>policy enforced in the IDE, the pipeline, admission and the cloud</span></div>
 <div class="nm-stat" markdown>**0**<br><span>lines of source code leave your runner</span></div>
 

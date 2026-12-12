@@ -115,3 +115,10 @@ NodePort, or an Ingress, routes traffic to the workload they are marked **Exploi
 exploited, likely to be, or rated critical or high. A running, exposed workload also counts as internet-facing in the CISA
 SSVC decision. An inventory older than seven days stops counting. Images are matched to repositories by image name, or by the
 `rat-flea/repo` label on the workload.
+
+## Pull request comments and team fix rates
+
+`GET /api/v1/repos/{repo}/pr-comment` returns Markdown for a pull request: the open findings worth acting on, a one-click suggested
+change where a single line changes, and a reachability badge. A CI step or the provider's API posts it; the product does not post
+it for you. **Team fix rates** (`GET /api/v1/fix-rates`) shows how quickly each team closes findings. See
+[Regulation packs, agents and the test planner](REGULATION-AND-AGENTS.md).

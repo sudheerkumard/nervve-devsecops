@@ -82,6 +82,9 @@ def rules():
     ai = {r[0]: (r[0], r[2], r[3], "") for r in builtin_rules.AIBOM}
     for r in ai_security.RULES:
         ai[r[0]] = (r[0], r[1], r[2], f"{r[3]} · {r[4]}")
+    from myelin_engine import mcp_guard
+    for rid, title, sev in mcp_guard.RULE_CATALOGUE:                    # emitted by `myelin mcp-guard`, not by file rules
+        ai[rid] = (rid, title, sev, "LLM01 · CWE-1427")
     eng.append(("AI application & agent security", "aibom", sorted(ai.values())))
     eng.append(("Supply-chain defence", "supply", [(k, v[0], v[1], v[2]) for k, v in supply_chain.RULES.items()]))
     dast = ids_in(src("dast.py"), "NM-DAST") + ids_in(src("dast_authz.py"), "NM-DAST") + ids_in(src("dast_active.py"), "NM-DAST")

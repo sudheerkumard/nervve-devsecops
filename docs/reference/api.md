@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **185 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **192 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -84,6 +84,7 @@ The platform exposes **185 operations**. The live, interactive OpenAPI document 
 |---|---|---|
 | `GET` | `/api/v1/cra` | EU Cyber Resilience Act readiness: Article 14 reporting clocks for actively exploited vulnerabilities, and the |
 | `POST` | `/api/v1/cra/{fid}` | Record a CRA reporting milestone (or the time the organisation became aware of exploitation) on a finding. |
+| `GET` | `/api/v1/cra/{fid}/draft` | Draft Article 14 submission text for one actively exploited finding. Nothing is sent anywhere. |
 
 ## Findings · `findings`
 
@@ -101,11 +102,24 @@ The platform exposes **185 operations**. The live, interactive OpenAPI document 
 | `GET` | `/api/v1/findings/remediation-plan` | HTML remediation plan: the findings grouped into fix items with numbered steps, verification and locations. |
 | `POST` | `/api/v1/findings/{fid}/verify-remediation` | Verify Remediation |
 
+## Fix Rates · `fix-rates`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/fix-rates` | Per-team view: findings still open, fixed in the window, share fixed and the median days to fix. |
+
 ## Health · `health`
 
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/health` | Health |
+
+## India · `india`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/india` | Readiness against CERT-In BOM guidelines, RBI, SEBI CSCRF and the DPDP Act and Rules, from stored scan evidence. |
+| `GET` | `/api/v1/india/report` | India Pack Report |
 
 ## Integrations · `integrations`
 
@@ -150,7 +164,14 @@ The platform exposes **185 operations**. The live, interactive OpenAPI document 
 | `GET` | `/api/v1/dast/targets/{tid}/report` | Dast Report |
 | `GET` | `/api/v1/dast/targets/{tid}/result` | Dast Result |
 | `POST` | `/api/v1/dast/targets/{tid}/run` | Dast Run |
+| `GET` | `/api/v1/dast/targets/{tid}/test-plan` | Hypotheses for a person to test against this target. Nothing is sent to the target; a model, when configured and asked |
 | `POST` | `/api/v1/dast/targets/{tid}/verify` | Dast Verify |
+
+## Mcp Guard · `mcp-guard`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/mcp-guard/scan` | Check a pasted `tools/list` result, and optionally compare it with a pinned lock. Nothing is stored or contacted. |
 
 ## Me · `me`
 
@@ -287,6 +308,7 @@ The platform exposes **185 operations**. The live, interactive OpenAPI document 
 | `GET` | `/api/v1/repos/sources/{sid}/report` | Sources Report |
 | `GET` | `/api/v1/repos/sources/{sid}/sbom` | Sources Sbom |
 | `POST` | `/api/v1/repos/sources/{sid}/scan` | Sources Scan |
+| `GET` | `/api/v1/repos/{repo}/pr-comment` | The text of a pull request comment for this repository's open findings, with a suggested change where a safe one exists. |
 
 ## Runtime · `runtime`
 

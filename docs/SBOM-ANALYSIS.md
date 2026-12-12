@@ -74,3 +74,10 @@ DELETE /api/v1/sbom-projects/{name}
 
 Uploading needs the scan-write permission; reading needs findings-read. The licence decisions are triage, not legal
 advice.
+
+## Checksums and suppliers
+
+SBOMs carry component checksums taken from lockfiles (npm, yarn classic, pnpm, Cargo, Composer) and a supplier where one is known:
+the publisher named by the package registry on an online scan, or the organisation in the package's own coordinates (npm scope,
+Maven group, Composer vendor, Go module path). Where neither exists the field is left empty rather than guessed. The Indian
+regulation page reports the share of components that carry each field.

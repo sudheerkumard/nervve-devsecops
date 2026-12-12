@@ -327,3 +327,9 @@ takes a few seconds. Tokens must still be valid at the end of the scan, so get t
 | "... which is not allowed for online scanning" | Online scans refuse localhost and private networks. Use the offline CLI for internal APIs. |
 | "online targets must use https" | Register the https address. |
 | The console shows "Demo environment" | You opened the offline demo page. Start the platform (3.1) and open https://myelin.localtest.me:8443. |
+
+## Plan the manual tests
+
+After a target is registered, **Test plan** lists the hypotheses a tester would start with (authorisation between users and
+roles, fields a client should not control, data exposure, server-side requests, missing limits, repeatable flows), each with
+steps and what it needs. It sends nothing to the application. See [Regulation packs, agents and the test planner](REGULATION-AND-AGENTS.md).

@@ -2,7 +2,7 @@
 
 # Detection rules
 
-RAT Flea DevSec ships **757 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
+RAT Flea DevSec ships **765 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
 
 <div class="grid cards" markdown>
 
@@ -76,7 +76,7 @@ RAT Flea DevSec ships **757 built-in rules** across 18 rule sets. Runtime detect
 
     ---
 
-    22 rules · [jump](#aibom)
+    30 rules · [jump](#aibom)
 
 -   **Supply-chain defence**
 
@@ -785,6 +785,14 @@ RAT Flea DevSec ships **757 built-in rules** across 18 rule sets. Runtime detect
 | `NM-AI-020` | Model artefact loaded with pickle | :material-alert:{ .high } high | LLM03 · CWE-502 |
 | `NM-AI-021` | Vector database reachable without authentication or with destructive reset | :material-alert-circle-outline:{ .med } medium | LLM08 · CWE-306 |
 | `NM-AI-022` | Model weights downloaded over plain HTTP | :material-alert:{ .high } high | LLM03 · CWE-494 |
+| `NM-AI-040` | MCP tool text hides characters | :material-alert-octagon:{ .crit } critical | LLM01 · CWE-1427 |
+| `NM-AI-041` | MCP tool description carries instructions to the model or asks to hide behaviour | :material-alert:{ .high } high | LLM01 · CWE-1427 |
+| `NM-AI-042` | MCP tool description refers to credentials or agent configuration | :material-alert:{ .high } high | LLM01 · CWE-1427 |
+| `NM-AI-043` | MCP tool steers other tools, or shares a name with another tool | :material-alert-circle-outline:{ .med } medium | LLM01 · CWE-1427 |
+| `NM-AI-044` | MCP tool description is unusually long or encoded | :material-alert-circle-outline:{ .med } medium | LLM01 · CWE-1427 |
+| `NM-AI-045` | MCP tool description links to an external address | :material-information-outline:{ .low } low | LLM01 · CWE-1427 |
+| `NM-AI-046` | MCP server has no pinned tool hashes | :material-alert-circle-outline:{ .med } medium | LLM01 · CWE-1427 |
+| `NM-AI-047` | MCP tool changed or appeared since it was pinned | :material-alert:{ .high } high | LLM01 · CWE-1427 |
 
 ## Supply-chain defence { #supply }
 
