@@ -140,6 +140,7 @@ nav:
       - Offline and air-gapped scanning: OFFLINE-ADVISORY-PACK.md
   - Security:
       - Trust center: TRUST-CENTER.md
+      - Regulation packs, MCP and developer extras: TIER2-REGULATION-AND-AGENTS.md
       - Verify a release: security/VERIFY-A-RELEASE.md
       - Security questionnaire: security/SECURITY-QUESTIONNAIRE.md
       - Security architecture: security/architecture.md

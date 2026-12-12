@@ -272,6 +272,40 @@ def cmd_dast(a):
     return 1 if fail else 0
 
 
+def cmd_mcp_guard(a):
+    """Scan, pin or verify the tool list of an MCP server from a saved `tools/list` result. Nothing is started or contacted."""
+    from . import mcp_guard
+    with open(a.tools, encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    server = a.server or os.path.splitext(os.path.basename(a.tools))[0]
+    n = len(mcp_guard.tools_of(manifest))
+    if a.action == "pin":
+        lock = None
+        if os.path.exists(a.lock):
+            with open(a.lock, encoding="utf-8") as fh:
+                lock = json.load(fh)
+        lock = mcp_guard.pin(manifest, server, lock)
+        with open(a.lock, "w", encoding="utf-8") as fh:
+            json.dump(lock, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+        print(f"pinned {n} tool(s) of '{server}' in {a.lock}. Commit it, and review any later change as you would a new dependency.")
+        return 0
+    findings = mcp_guard.scan(manifest, server)
+    state = None
+    if a.action == "verify":
+        if not os.path.exists(a.lock):
+            print(f"no lock file at {a.lock}; run `myelin mcp-guard pin` after reviewing the tools")
+            return 2
+        with open(a.lock, encoding="utf-8") as fh:
+            state = mcp_guard.verify(manifest, server, json.load(fh))
+        findings += state["findings"]
+        print(f"{server}: {state['status']}" + (f" (changed: {', '.join(state['changed']) or 'none'}; new: {', '.join(state['added']) or 'none'}; removed: {', '.join(state['removed']) or 'none'})" if state["pinned"] else ""))
+    for f in findings:
+        print(f"[{f['severity']:<8}] {f['rule_id']} {f['title']}\n           {f['evidence']}")
+    print(f"{n} tool(s) read, {len(findings)} finding(s)")
+    return 1 if any(f["severity"] in ("critical", "high") for f in findings) else 0
+
+
 def cmd_vex(a):
     """Apply supplier VEX/CSAF evidence to a saved scan without silently clearing policy gates."""
     from . import vex
@@ -536,6 +570,11 @@ def main():
     q.add_argument("path", nargs="?", default=".")
     q.add_argument("--report", default="myelin-first-report.html")
     q.add_argument("--full", action="store_true", help="also run installed third-party scanners (slower than the default quick mode)")
+    mg = sub.add_parser("mcp-guard", help="check an MCP server's tool descriptions for hidden instructions, and pin or verify their hashes")
+    mg.add_argument("action", choices=["scan", "pin", "verify"])
+    mg.add_argument("tools", help="saved result of the server's tools/list (JSON)")
+    mg.add_argument("--server", help="name for this server in the lock file (default: file name)")
+    mg.add_argument("--lock", default="mcp-tools.lock.json")
     d = sub.add_parser("dast", help="test a running web API (read-only by default)")
     d.add_argument("--target", required=True, help="base URL of the API, e.g. https://api.example.com")
     d.add_argument("--openapi", help="OpenAPI/Swagger spec (file or URL) — enables per-operation authentication checks")
@@ -609,7 +648,7 @@ def main():
             print(f"downloaded {path} ({os.path.getsize(path) // 1024} KB)")
         print(f"copy {a.dest} to the offline site and set MYELIN_OSV_EXPORT_DIR={a.dest} with MYELIN_OFFLINE=1")
         sys.exit(0)
-    sys.exit({"precommit": cmd_precommit, "scan": cmd_scan, "quickstart": cmd_quickstart, "dast": cmd_dast, "vex": cmd_vex, "gate": cmd_gate, "attest": cmd_attest, "import": cmd_import,
+    sys.exit({"precommit": cmd_precommit, "scan": cmd_scan, "quickstart": cmd_quickstart, "mcp-guard": cmd_mcp_guard, "dast": cmd_dast, "vex": cmd_vex, "gate": cmd_gate, "attest": cmd_attest, "import": cmd_import,
               "cloud": cmd_cloud, "runtime": cmd_runtime, **release_cli.COMMANDS}[a.cmd](a))
 
 

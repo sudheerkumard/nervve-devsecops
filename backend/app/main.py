@@ -26,7 +26,7 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1907,6 +1907,104 @@ def cra_record(fid: str, body: CraRecordIn, c: Ctx = Depends(ctx("findings:triag
     rec = {body.stage: {"at": at.isoformat(), "by": c.p.actor, "reference": body.reference, "note": body.note}}
     c.store.set_regulatory(fid, rec, c.p.actor)
     return {"id": fid, "recorded": rec}
+
+
+def _india_records(c: Ctx, repo: str | None):
+    fs = [f for f in c.store.findings() if f["status"] == "open"]
+    scans = {}
+    for p in c.store.pipelines():
+        e = p.get("scanned_engines") or p.get("engines") or []
+        scans.setdefault(p.get("repo"), set()).update(e)
+    out = []
+    for r in c.store.repos():
+        if repo and r["name"] != repo:
+            continue
+        mine = [f for f in fs if f["repo"] == r["name"]]
+        eng = scans.get(r["name"]) or {f["engine"] for f in mine}      # engines recorded with the scans; else those that reported
+        out.append({"repo": r["name"], "sbom": c.store.sbom(r["name"]), "findings": mine, "engines": sorted(eng)})
+    return out
+
+
+@app.get("/api/v1/fix-rates")
+def team_fix_rates(days: int = Query(90, ge=7, le=365), c: Ctx = Depends(ctx("findings:read"))):
+    """Per-team view: findings still open, fixed in the window, share fixed and the median days to fix."""
+    from myelin_engine import dev_extras
+    return {"window_days": days, "teams": dev_extras.fix_rates(c.store.findings(), c.store.repos(), window_days=days)}
+
+
+@app.get("/api/v1/repos/{repo:path}/pr-comment", response_class=PlainTextResponse)
+def pr_comment(repo: str, limit: int = Query(5, ge=1, le=10), fixes: bool = Query(True), c: Ctx = Depends(ctx("findings:read"))):
+    """The text of a pull request comment for this repository's open findings, with a suggested change where a safe one exists.
+    It is returned, not posted: a CI step or the provider's API posts it."""
+    from myelin_engine import dev_extras
+    fs = [f for f in c.store.findings() if f["status"] == "open" and f["repo"] == repo]
+    fs.sort(key=lambda f: (dev_extras.SEV_ORDER.get(f.get("severity"), 9), -(f.get("mrs") or 0)))
+    props = {}
+    if fixes:
+        for f in fs[:limit]:
+            try:
+                props[f["id"]] = _autofix_proposal(c, f)[0]
+            except Exception:                                   # a fix that cannot be computed is simply left out
+                logging.getLogger("myelin.prcomment").info("no proposal for %s", f.get("id"))
+    c.store.audit_event("pr.comment", c.p.actor, {"text": f"PR comment text for {repo}"})
+    return PlainTextResponse(dev_extras.pr_comment(repo, fs, props, limit=limit))
+
+
+@app.post("/api/v1/mcp-guard/scan")
+def mcp_guard_scan(body: dict, c: Ctx = Depends(ctx("findings:read"))):
+    """Check a pasted `tools/list` result, and optionally compare it with a pinned lock. Nothing is stored or contacted."""
+    from myelin_engine import mcp_guard
+    manifest, server = body.get("tools"), str(body.get("server") or "server")[:120]
+    if not isinstance(manifest, (dict, list)) or len(json.dumps(manifest)) > 2_000_000:
+        raise HTTPException(400, "tools must be the JSON from the server's tools/list, up to 2 MB")
+    out = {"server": server, "tools": len(mcp_guard.tools_of(manifest)), "findings": mcp_guard.scan(manifest, server)}
+    if isinstance(body.get("lock"), dict):
+        out["lock_check"] = mcp_guard.verify(manifest, server, body["lock"])
+        out["findings"] += out["lock_check"]["findings"]
+    if body.get("pin"):
+        out["lock"] = mcp_guard.pin(manifest, server, body.get("lock") if isinstance(body.get("lock"), dict) else None)
+    c.store.audit_event("mcp.guard", c.p.actor, {"text": f"Checked MCP server {server}: {len(out['findings'])} finding(s)"})
+    return out
+
+
+@app.get("/api/v1/india")
+def india_pack_json(repo: str | None = Query(None, max_length=300), c: Ctx = Depends(ctx("findings:read"))):
+    """Readiness against CERT-In BOM guidelines, RBI, SEBI CSCRF and the DPDP Act and Rules, from stored scan evidence."""
+    from myelin_engine import india_pack
+    return india_pack.build(_india_records(c, repo))
+
+
+@app.get("/api/v1/india/report", response_class=HTMLResponse)
+def india_pack_report(request: Request, repo: str | None = Query(None, max_length=300), c: Ctx = Depends(ctx("findings:read"))):
+    from myelin_engine import india_pack
+    q = request.query_params
+    html = india_pack.render(india_pack.build(_india_records(c, repo)), issuer=c.store.tenant().get("name") or "",
+                             prepared_for=q.get("prepared_for", "")[:200], classification=q.get("classification", "Confidential")[:60],
+                             **({"title": q["title"][:200]} if q.get("title") else {}))
+    c.store.audit_event("india.report", c.p.actor, {"text": f"Indian regulatory readiness report{' for ' + repo if repo else ''}"})
+    return HTMLResponse(html)
+
+
+@app.get("/api/v1/cra/{fid}/draft")
+def cra_draft(fid: str, stage: str = Query("early_warning", pattern="^(early_warning|notification|final_report|all)$"),
+              contact: str = Query("", max_length=300), c: Ctx = Depends(ctx("findings:read"))):
+    """Draft Article 14 submission text for one actively exploited finding. Nothing is sent anywhere."""
+    from myelin_engine import cra_pack
+    f = _get(c, fid)
+    if not (f.get("kev") or f.get("malicious")):
+        raise HTTPException(409, "Article 14 reporting applies to actively exploited vulnerabilities: this finding has no "
+                                 "exploitation evidence (CISA KEV or a malicious release)")
+    rec = ((f.get("regulatory") or {}).get("cra") or {})
+    aware = max(_parse_ts((rec.get("aware") or {}).get("at")) or _parse_ts(f.get("first_seen")) or datetime.now(timezone.utc), CRA_START)
+    fixed_at = _parse_ts(f.get("fixed_at") or f.get("closed_at")) if f.get("status") == "fixed" else None
+    due = cra_pack.due_times(aware, fixed_at)
+    maker = c.store.tenant().get("name") or "[to complete: manufacturer name]"
+    stages = cra_pack.STAGES if stage == "all" else (stage,)
+    drafts = [cra_pack.draft(st, f, manufacturer=maker, contact=contact, aware_at=aware.isoformat(),
+                             due=due[st].isoformat() if due.get(st) else None) for st in stages]
+    c.store.audit_event("cra.draft", c.p.actor, {"text": f"CRA draft ({stage}) for {fid}"})
+    return {"id": fid, "aware_at": aware.isoformat(), "drafts": drafts, "submitted_by_us": False,
+            "note": "Drafts only. Review them, complete the marked sections and submit through the channel the regulation names."}
 
 
 # ─── compliance ───────────────────────────────────────────────────────────────

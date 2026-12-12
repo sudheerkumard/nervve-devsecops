@@ -12,7 +12,7 @@ c = TestClient(app)
 H = {"X-API-Key": "nm_demo_9f2c41e7b8"}
 eps = ["/api/summary", "/api/repos", "/api/plans", "/api/tenant", "/api/sbom/payments-web", "/api/pipelines", "/api/posture/cicd",
        "/api/supply-chain", "/api/supply-chain/graph", "/api/v1/intelligence/vulnerabilities", "/api/v1/remediation/campaigns", "/api/v1/ai/briefing", "/api/v1/ai/status", "/api/compliance", "/api/policies", "/api/audit", "/api/integrations",
-       "/api/v1/supply-chain/defence", "/api/v1/posture", "/api/v1/pqc", "/api/v1/cra", "/api/v1/cnapp", "/api/v1/cloud/identities"]
+       "/api/v1/supply-chain/defence", "/api/v1/posture", "/api/v1/pqc", "/api/v1/cra", "/api/v1/india", "/api/v1/fix-rates", "/api/v1/cnapp", "/api/v1/cloud/identities"]
 # recorded live-application assessment of the fictional demo API (shown on the "Live app testing" page offline)
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 from tests.vapi import IDENTITIES, start as start_vapi
