@@ -312,5 +312,9 @@ def test_16b_tier2_drafts_india_mcp_and_team_views(world):
     assert c.post("/api/v1/mcp-guard/scan", headers=H, json={"tools": "x"}).status_code == 400
     t = c.get("/api/v1/fix-rates", headers=H).json()
     assert t["teams"] and all({"team", "open", "fixed", "fix_rate"} <= set(x) for x in t["teams"])
+    tg = c.get("/api/v1/dast/targets", headers=H).json()
+    if tg:
+        pl = c.get(f"/api/v1/dast/targets/{tg[0]['id']}/test-plan", headers=H)
+        assert pl.status_code == 200 and pl.json()["runs_nothing"] and "# Test plan" in pl.json()["markdown"]
     txt = c.get(f"/api/v1/repos/{REPO}/pr-comment", params={"fixes": "false"}, headers=H)
     assert txt.status_code == 200 and "RAT Flea DevSec" in txt.text and "not a guarantee" in txt.text

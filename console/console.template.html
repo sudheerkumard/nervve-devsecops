@@ -2382,11 +2382,23 @@ VIEWS.apptest = async () => {
       <td>${sm.decision ? `<b class="${sm.decision === "block" ? "dn" : sm.decision === "pass" ? "yes" : ""}">${esc(sm.decision.toUpperCase())}</b>` : "—"}</td>
       <td>${sm.findings != null ? `${DSEV.map(s => bs[s] ? `<span class="sev ${s}">${bs[s]} ${s}</span>` : "").join(" ")}<div class="muted small">${sm.requests} requests · ${esc(sm.mode || "")}</div>` : "—"}</td>
       <td style="white-space:nowrap">${live && can("dast:run") ? `<button class="btn sm" data-run="${t.id}">▶ Run</button> ` : ""}${live && can("dast:manage") && !t.verified_at ? `<button class="btn sm" data-ver="${t.id}">Verify ownership</button> ` : ""}${live && can("dast:manage") && t.status !== "running" ? `<button class="btn sm" data-edit="${t.id}">Edit</button> ` : ""}
-        ${sm.findings != null ? `<button class="btn sm" data-rep="${t.id}">Report</button> <button class="btn sm" data-fnd="${esc(t.name)}">Findings</button>` : ""}</td></tr>`;
+        ${live ? `<button class="btn sm" data-plan="${t.id}">Test plan</button> ` : ""}${sm.findings != null ? `<button class="btn sm" data-rep="${t.id}">Report</button> <button class="btn sm" data-fnd="${esc(t.name)}">Findings</button>` : ""}</td></tr>`;
   }).join("")}</table>` : '<div class="muted">No targets yet.</div>'}</div>
   <div id="dVer"></div><div id="dForm"></div>`;
   $("#view").querySelectorAll("[data-fnd]").forEach(b => b.onclick = () => { location.hash = "findings"; setTimeout(() => { $("#fr").value = b.dataset.fnd; $("#fr").oninput(); }, 60); });
   $("#view").querySelectorAll("[data-rep]").forEach(b => b.onclick = () => openReport(b.dataset.rep));
+  $("#view").querySelectorAll("[data-plan]").forEach(b => b.onclick = async () => {
+    try {
+      const pl = await api(`/api/v1/dast/targets/${encodeURIComponent(b.dataset.plan)}/test-plan`);
+      modal("Test plan", `<p class="muted small" style="margin-top:0">${esc(pl.note)} ${pl.hypotheses.length} hypothes${pl.hypotheses.length === 1 ? "is" : "es"}. Test only systems you own or have written permission to test.</p>
+        ${pl.hypotheses.map(h => `<div class="card" style="margin:8px 0"><b>${esc(h.id)} · ${esc(h.title)}</b>
+          <div class="muted small">${esc(h.category)} ${esc(h.category_name)} · ${h.changes_data ? "can change data" : "read-only"}${h.origin === "model" ? " · suggested by the configured model" : ""}</div>
+          <div class="small" style="margin:4px 0">${esc(h.why)}</div><ol class="small" style="margin:0 0 0 18px">${h.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+          ${h.needs.length ? `<div class="small dn">Needs: ${esc(h.needs.join("; "))}</div>` : ""}</div>`).join("")}
+        <button class="btn" id="plCopy">Copy as Markdown</button>`);
+      $("#plCopy").onclick = () => { navigator.clipboard.writeText(pl.markdown).then(() => toast("Copied"), () => toast("Copy failed")); };
+    } catch (e) { toast(e.message); }
+  });
   $("#view").querySelectorAll("[data-run]").forEach(b => b.onclick = () => runTarget(b.dataset.run, b));
   $("#view").querySelectorAll("[data-ver]").forEach(b => b.onclick = () => showVerify(rows.find(t => String(t.id) === b.dataset.ver)));
   $("#view").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editTarget(rows.find(t => String(t.id) === b.dataset.edit)));

@@ -106,3 +106,28 @@ def test_supplier_from_coordinates_only_where_they_exist():
     assert supplier_of({"ecosystem": "go", "name": "github.com/gin-gonic/gin"})[0] == "github.com/gin-gonic"
     assert supplier_of({"ecosystem": "pypi", "name": "requests"}) is None
     assert supplier_of({"ecosystem": "pypi", "name": "requests", "publisher": "Kenneth Reitz"})[1] == "registry metadata"
+
+
+def test_test_planner_proposes_from_spec_and_runs_nothing():
+    from myelin_engine import pentest_plan as pp
+    spec = {"paths": {"/users/{id}": {"get": {"security": [{"b": []}], "responses": {"200": {"content": {"application/json": {"schema": {
+        "properties": {"email": {}, "password_hash": {}}}}}}}}, "delete": {"security": [{"b": []}]}},
+        "/fetch": {"post": {"security": [{"b": []}], "requestBody": {"content": {"application/json": {"schema": {"properties": {"url": {}, "role": {}}}}}}}},
+        "/items": {"get": {"parameters": [{"in": "query", "name": "limit", "schema": {"type": "integer"}}]}}}}
+    plan = pp.build(spec, [{"name": "a", "role": "user"}, {"name": "b", "role": "user"}], [{"rule_id": "NM-DAST-010"}])
+    cats = [h["category"] for h in plan["hypotheses"]]
+    assert plan["runs_nothing"] and {"API1", "API5", "API3", "API7", "API4", "API2"} <= set(cats)
+    assert cats.index("API1") < cats.index("API7")                                           # object-level authorisation first
+    assert any(h["covered_by_scan"] == "NM-DAST-010" for h in plan["hypotheses"])
+    assert [h["id"] for h in plan["hypotheses"]] == [f"PT-{i:02d}" for i in range(1, len(plan["hypotheses"]) + 1)]
+    assert "nothing here has been sent" in plan["note"] and "## PT-01" in pp.to_markdown(plan, "x")
+    empty = pp.build(None, [])
+    assert empty["hypotheses"][0]["category"] == "API9"
+
+
+def test_model_suggestions_are_labelled_and_never_executable():
+    from myelin_engine import pentest_plan as pp
+    plan = pp.build(None, [])
+    got = pp.model_suggestions(plan, "{}", lambda *a, **k: '[{"title": "Try X", "why": "w", "steps": ["a", "b"]}, {"bad": 1}]')
+    assert len(got) == 1 and got[0]["origin"] == "model" and got[0]["status"] == "proposed"
+    assert pp.model_suggestions(plan, "{}", lambda *a, **k: None) == []

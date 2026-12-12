@@ -60,3 +60,17 @@ like a new dependency. The page in the console and `POST /api/v1/mcp-guard/scan`
   not mean unreachable. Posting has not been exercised against a live provider.
 - **Team fix rates.** The **Team fix rates** page, and `GET /api/v1/fix-rates`, show per team (business unit, else owner) what is
   still open, what was fixed in the window, the share fixed and the median days to fix. A team with nothing to fix shows a dash.
+
+## Test planner for live APIs
+
+On the **Live app testing** page, **Test plan** turns a registered target into a list of hypotheses for a person to test: object
+and function level authorisation, fields a client should not control, fields a response should not carry, server-side requests,
+missing limits and repeatable business flows. It reads the attached OpenAPI document, the target's test identities and what
+earlier scans found. Each entry says why it was proposed, gives the steps, notes what it needs (for example a second identity)
+and whether it can change data.
+
+The planner sends nothing to the application and runs no test. If an AI model is configured and you ask for it (`model=true`),
+it may add up to four suggestions, which are labelled as the model's and are never run. A plan is a starting point for a tester,
+not a finding. Test only systems you own or have written permission to test, within the agreed window.
+
+API: `GET /api/v1/dast/targets/{id}/test-plan` (`repo=` adds that repository's open injection-type findings).

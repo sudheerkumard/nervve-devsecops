@@ -2724,6 +2724,30 @@ def dast_result(tid: str, c: Ctx = Depends(ctx("dast:read"))):
     return t["last_result"]
 
 
+@app.get("/api/v1/dast/targets/{tid}/test-plan", dependencies=[Depends(feature("dast"))])
+def dast_test_plan(tid: str, repo: str | None = Query(None, max_length=300), model: bool = Query(False), c: Ctx = Depends(ctx("dast:read"))):
+    """Hypotheses for a person to test against this target. Nothing is sent to the target; a model, when configured and asked
+    for, only adds labelled suggestions."""
+    from myelin_engine import ai_verify, pentest_plan
+    t = _dast(lambda: TARGETS.get(c.p.tenant_id, tid))
+    spec = t.get("spec")
+    if isinstance(spec, str):
+        try:
+            spec = json.loads(spec)
+        except ValueError:
+            spec = None
+    code = [f for f in c.store.findings() if f["status"] == "open" and f["repo"] == repo] if repo else []
+    plan = pentest_plan.build(spec, t.get("identities") or [], (t.get("last_result") or {}).get("findings"), code)
+    plan["target"] = t["name"]
+    if model and ai_verify.provider()["provider"] != "none":
+        plan["hypotheses"] += pentest_plan.model_suggestions(plan, json.dumps(pentest_plan.operations(spec))[:3000], ai_verify.call)
+        for i, h in enumerate(plan["hypotheses"], 1):
+            h["id"] = f"PT-{i:02d}"
+    plan["markdown"] = pentest_plan.to_markdown(plan, t["name"])
+    c.store.audit_event("dast.plan", c.p.actor, {"text": f"Test plan generated for '{t['name']}' ({len(plan['hypotheses'])} hypotheses; nothing sent to the target)"})
+    return plan
+
+
 @app.get("/api/v1/dast/targets/{tid}/report", dependencies=[Depends(feature("dast"))])
 def dast_report(tid: str, request: Request, c: Ctx = Depends(ctx("dast:read"))):
     from fastapi.responses import HTMLResponse
