@@ -1361,7 +1361,7 @@ def supply_chain(c: Ctx = Depends(ctx("findings:read"))):
         "sbom_attested": bool(r.get("sbom_attested")), "provenance": r.get("provenance_uri"),
         "admission": "observed" if r.get("admission_decision") else "not_observed",
         "admission_decision": r.get("admission_decision"),
-        "metadata_source": "demo_fixture" if not ENTERPRISE else "tenant_repository_record",
+        "metadata_source": "demo_fixture" if (not ENTERPRISE and settings.seed_demo_data) else "tenant_repository_record",
     } for r in rs]
     since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
     ev = _safe_list(lambda: c.store.admission_events(since))
@@ -1551,7 +1551,7 @@ def supply_chain_graph(c: Ctx = Depends(ctx("findings:read"))):
                       linkage="repository_only", finding_id=f.get("id"))
 
     return {
-        "data_source": "demo_seed" if not ENTERPRISE else "tenant_database",
+        "data_source": "demo_seed" if (not ENTERPRISE and settings.seed_demo_data) else "tenant_database",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "summary": {
             "repositories": len(repo_nodes),
@@ -1567,8 +1567,7 @@ def supply_chain_graph(c: Ctx = Depends(ctx("findings:read"))):
             "Component-to-finding links require a package identity match against a stored SBOM.",
             "Repository-only findings are not presented as dependency reachability.",
             "Runtime workloads, registries, clusters and cloud resources are not inferred without corresponding inventory evidence.",
-            "Demo mode contains representative seeded records; production mode reads the authenticated tenant database.",
-        ],
+        ] + (["Demo mode contains representative seeded records."] if not ENTERPRISE and settings.seed_demo_data else []),
     }
 
 
@@ -4447,7 +4446,7 @@ def seed_cloud_demo():
     """Demo mode: analyse the bundled sample cloud accounts, cluster and runtime events (demo/cloud) through the same
     code path a customer upload takes, so the console shows real engine output."""
     root = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "demo", "cloud")
-    if ENTERPRISE or not os.path.isdir(root):
+    if ENTERPRISE or not settings.seed_demo_data or not os.path.isdir(root):
         return
     c = Ctx(demo_principal(DEMO_TENANT, admin=True), DEMO)
     actor = "demo:cloud-collector"

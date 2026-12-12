@@ -464,7 +464,7 @@ svg text{fill:var(--tx3);font-size:10.5px;font-family:inherit}
     <span class="pill"><span class="dot"></span><span id="modePill">Live</span></span>
     <button class="btn" onclick="customise()" title="Personalise for this customer">⚙ Customise</button>
     <button class="btn" onclick="toggleTheme()" title="Switch light / dark theme">☾ Theme</button>
-    <button class="btn pri" onclick="openProductDemo()">▶ Product demo</button>
+    <button class="btn pri" id="demoBtn" onclick="openProductDemo()">▶ Product demo</button>
   </header>
   <div class="wrap" id="view"></div>
   <footer class="app-foot"><div class="af-org" id="tenantBox"></div><div class="af-credit" id="sideFoot"></div></footer>
@@ -657,8 +657,9 @@ const NAV = [
 const ENT_LOCKED = new Set(["eecc", "eeunits", "eeai", "eereports", "eechange", "eesync", "eescim", "eedrift", "eefit", "eerequest"]);
 const TITLES = {eefit:["Your numbers with Enterprise","Enterprise edition — what the extra automation would do with your own counts"],eerequest:["Request Enterprise","Tell us about your organisation and we will set up a trial or a quote"],eesync:["Ticket sync","Enterprise edition — ticket state and owner read back onto every finding; a closed ticket is never taken as a fix"],eescim:["User provisioning","Enterprise edition — people and groups follow Entra ID or Okta, and leavers lose access at once"],eedrift:["Drift & break-glass alerts","Enterprise edition — instant alerts when something runs that nobody approved"],integrity:["Release integrity","Sealed manifests, per-target rollout, drift and unauthorised changes, classification and break-glass"],eecc:["Command centre","Enterprise edition — one page for leadership across every business unit"],eeunits:["Business units","Enterprise edition — repositories grouped by unit, with delegated administrators and SLA goals"],eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
 function renderNav(cur) {
+  const NAVX = NAV.filter(([g]) => !(MODE === "live" && g === "Demo")).map(([g, items]) => [g, g === "Start" && MODE === "live" ? [["welcome", "Getting started"]] : items]);
   const ct = {findings: S.api["/api/summary"].kpis.open_findings, pipelines: S.api["/api/summary"].kpis.blocked_24h};
-  $("#nav").innerHTML = NAV.map(([g, items]) => `<div class="grp">${g}</div>` + items.map(([id, l]) =>
+  $("#nav").innerHTML = NAVX.map(([g, items]) => `<div class="grp">${g}</div>` + items.map(([id, l]) =>
     `<a href="#${id}" class="${id === cur ? "on" : ""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[id] || ICON.audit}</svg>${l}${ct[id] ? `<span class="ct">${ct[id]}</span>` : ""}${ENT_LOCKED.has(id) ? '<span class="ct ent">ENT</span>' : ""}</a>`).join("")).join("");
 }
 function go(v) { location.hash = v; }
@@ -814,7 +815,7 @@ function ccHero(s) {
       <circle cx="100" cy="100" r="84" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="14"/>
       <circle class="arc" cx="100" cy="100" r="84" fill="none" stroke="url(#ccg)" stroke-width="14" stroke-linecap="round" style="--len:${len}"/></svg>
       <div class="v"><div><b>${score}</b><small>POSTURE · ${esc(verdict.toUpperCase())}</small></div></div></div>
-    <div class="cc-hl"><div class="cc-eyebrow"><i></i>Live security posture · ${fmt(k.repos || 0)} repositories</div>
+    <div class="cc-hl"><div class="cc-eyebrow"><i></i>Live security posture · ${fmt(k.repos || 0)} ${k.repos === 1 ? "repository" : "repositories"}</div>
       <h2>${esc(headline)}</h2>
       <p>${fmt(k.open_findings || 0)} open findings, ${fmt(ch)} critical or high${kev ? `, <b style="color:var(--crit)">${fmt(kev)} known to be exploited</b>` : ""}. ${sla.compliance_pct ?? 100}% are within their remediation target${delta != null ? `; open risk is ${delta <= 0 ? "down" : "up"} ${Math.abs(delta)}% over ${t.length} days` : ""}.</p>
       <div class="cc-threat">Threat level <span class="segs">${[1, 2, 3, 4, 5].map(i => `<i style="${i <= level ? `background:${lc[level]};box-shadow:0 0 10px ${lc[level]}` : ""}"></i>`).join("")}</span><b style="color:${lc[level]}">${names[level]}</b></div></div>
@@ -828,10 +829,11 @@ function ccHero(s) {
 }
 VIEWS.overview = async () => {
   const s = await api("/api/summary"), k = s.kpis, f = s.funnel, t = s.trend || [];
+  if (isEmptyTenant(s)) return gettingStarted(s);
   const crit = (s.by_severity.critical || 0), high = (s.by_severity.high || 0);
   const tabs = [["lead", "Leadership"], ["sec", "Security engineering"], ["dev", "DevOps"]];
   const head = `<div class="dtabs">${tabs.map(([id, n]) => `<button class="dtab ${DASH_TAB === id ? "on" : ""}" data-t="${id}">${n}</button>`).join("")}
-    <span class="sp"></span><span class="muted small">${fmt(k.open_findings)} open findings · ${fmt(k.repos)} repositories · computed from stored scans</span>
+    <span class="sp"></span><span class="muted small">${fmt(k.open_findings)} open ${k.open_findings === 1 ? "finding" : "findings"} · ${fmt(k.repos)} ${k.repos === 1 ? "repository" : "repositories"} · computed from stored scans</span>
     ${MODE === "live" ? `<span class="rep-menu"><button class="btn sm" id="exRep">⇩ ${esc(tabs.find(t => t[0] === DASH_TAB)[1])} report</button><button class="btn sm" id="exRepAll" title="Leadership, Security engineering and DevOps in one report">⇩ All three</button><button class="btn sm" id="exRepCsv">CSV</button></span>` : ""}</div>`;
   const mttr = k.mttr_days ? k.mttr_days + "d" : "—";
   const fw = s.frameworks || [];
@@ -1639,7 +1641,7 @@ const PQC_C = {broken: "var(--crit)", "quantum-vulnerable": "var(--high)", revie
 VIEWS.crypto = async () => {
   const d = await api("/api/v1/pqc"), o = d.overall;
   $("#view").innerHTML = `<div class="grid g4">
-    ${tile(o.score + "<small>%</small>", "Post-quantum readiness", o.status === "action" ? "broken cryptography to replace now" : o.status === "plan" ? "migration plan needed" : "ready", o.status === "ready" ? "var(--ok)" : o.status === "plan" ? "var(--med)" : "var(--crit)", "⚿")}
+    ${Object.values(o.by_class || {}).reduce((a, b) => a + (b || 0), 0) === 0 ? tile("—", "Post-quantum readiness", "nothing scanned yet", "var(--line)", "⚿") : tile(o.score + "<small>%</small>", "Post-quantum readiness", o.status === "action" ? "broken cryptography to replace now" : o.status === "plan" ? "migration plan needed" : "ready", o.status === "ready" ? "var(--ok)" : o.status === "plan" ? "var(--med)" : "var(--crit)", "⚿")}
     ${tile(fmt(o.by_class.broken), "Broken algorithms", "MD5, SHA-1, DES/3DES, RC4, ECB, TLS 1.0/1.1", "var(--crit)", "✕")}
     ${tile(fmt(o.by_class["quantum-vulnerable"]), "Quantum-vulnerable uses", "RSA, ECDSA/ECDH, DH, DSA, Ed25519", "var(--high)", "Q")}
     ${tile(o.pqc_share == null ? "—" : o.pqc_share + "<small>%</small>", "Post-quantum key exchange & signatures", `${fmt(o.pqc_asymmetric_uses)} of ${fmt(o.asymmetric_uses)} public-key uses on ML-KEM / ML-DSA`, "var(--teal)", "✓")}
@@ -2872,8 +2874,30 @@ VIEWS.why = async () => {
   <div class="small muted" style="padding:12px 16px">One finding schema, one RAT Flea Risk Score and one policy at every stage. Cluster enforcement uses signed attestations verified at Kubernetes admission.</div></div>`;
 };
 
+const isEmptyTenant = s => MODE === "live" && !(s.kpis.open_findings || s.kpis.repos || s.kpis.fixed_30d || s.runs_30d || s.kpis.pipelines_24h);
+async function gettingStarted(s) {
+  const k = s.kpis || {}, repos = await api("/api/repos").catch(() => []);
+  const real = (repos || []).filter(r => !/^(cloud|k8s):/.test(r.name || ""));
+  const scanned = real.some(r => r.last_scan || r.last_scan_at || r.open_findings != null) || k.open_findings > 0 || k.fixed_30d > 0;
+  const steps = [
+    ["Connect a repository", "Paste a GitHub, GitLab, Azure DevOps or CodeCommit address, or import a whole organisation. A read-only token is enough.", real.length > 0, "repos", "Add a repository"],
+    ["Run the first scan", "The scan covers code, open-source packages, secrets, infrastructure files and pipelines. It takes a few minutes for a typical repository.", scanned, "repos", "Open Repositories"],
+    ["Put the gate in your pipeline", "One step in CI stops a release that breaks policy, and records the decision. Needs an API key from Access tokens.", (s.runs_30d || k.pipelines_24h) > 0, "tokens", "Create an API key"],
+    ["Connect your tickets and alerts", "Findings can open tickets in Jira or ServiceNow, and notify Teams, Slack or email.", false, "integrations", "Open Integrations"],
+    ["Set who must approve releases", "Choose the policy and the approvers for production, so approvals are recorded against what ships.", false, "policies", "Open Policy as code"],
+  ];
+  const done = steps.filter(x => x[2]).length;
+  $("#view").innerHTML = `<div class="hero"><h2 style="margin:0 0 6px">${done ? "You are " + done + " of " + steps.length + " steps in" : "Welcome. Let's get your first results."}</h2>
+    <div class="muted">Nothing is shown here until your own scans arrive, so every number you see later is real. This page tracks what is set up.</div></div>
+    <div class="grid" style="margin-top:14px;gap:10px">${steps.map(([t, d, ok, to, label], i) => `<div class="card" style="display:flex;gap:14px;align-items:flex-start">
+      <div style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex:none;${ok ? "background:var(--ok);color:#fff" : "border:2px solid var(--line)"}">${ok ? "✓" : i + 1}</div>
+      <div style="flex:1"><b>${esc(t)}</b><div class="muted small" style="margin-top:2px">${esc(d)}</div></div>
+      <button class="btn ${ok ? "" : "pri"} sm" onclick="go('${to}')">${esc(ok ? "Review" : label)}</button></div>`).join("")}</div>
+    <div class="card" style="margin-top:14px"><b>Prefer the command line?</b><div class="muted small" style="margin-top:4px">Run <span class="mono">myelin scan . --server &lt;your server&gt;</span> from any repository. Guides: Scan a repository and CI integration, in the documentation.</div></div>`;
+}
 VIEWS.welcome = async () => {
   const s = await api("/api/summary"), k = s.kpis, C = CUST;
+  if (MODE === "live") return gettingStarted(s);
   const today = new Date().toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"});
   $("#view").innerHTML = `<div class="cover">
     <div class="eyebrow">Customer briefing · RAT Flea DevSec — “Shields”</div>
@@ -3129,6 +3153,7 @@ function renderUser() {
     for (const p of ["/api/summary", "/api/repos", "/api/plans", "/api/tenant"]) S.api[p] = await api(p);
     S.api["/api/sbom/payments-web"] = await api("/api/sbom/payments-web").catch(() => null);   // demo repository; absent in new tenants
   } else snapshotHelpers();
+  if (MODE === "live" && $("#demoBtn")) $("#demoBtn").style.display = "none";
   $("#modePill").textContent = AUTHMODE === "session" ? "Secure session · MFA" : MODE === "live" ? "Connected · live API" : "Demo environment";
   renderUser();
   applyCustomer();
