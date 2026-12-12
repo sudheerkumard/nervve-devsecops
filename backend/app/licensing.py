@@ -10,6 +10,9 @@ Enforcement is deliberately graceful, because a licence problem must never take 
 security tooling or audit evidence offline:
   valid / expiring   full service (expiring = within warn_days of expiry: header + metric warning)
   grace              expired less than grace_days ago: full service, loud warnings
+  trial_ended        an evaluation (trial) licence past its end date: the platform keeps working as the free
+                     Community edition; the Enterprise capabilities (command centre, alerts, SCIM, ticket sync,
+                     change control, AI assistant access ...) are locked until a paid licence is installed
   restricted         missing, invalid, not yet valid or past grace: everything stays readable and
                      exportable (findings, evidence, audit, review, signing of existing evidence);
                      new scans, triage, connector changes/syncs and new evidence collection return 402
@@ -97,14 +100,14 @@ def _ts(v: str) -> datetime:
 
 @dataclass
 class LicenseStatus:
-    state: str                       # community | valid | expiring | grace | restricted
+    state: str                       # community | valid | expiring | grace | trial_ended | restricted
     reason: str = ""
     payload: dict = field(default_factory=dict)
     days_remaining: int | None = None
 
     @property
     def usable(self) -> bool:
-        return self.state in ("community", "valid", "expiring", "grace")
+        return self.state in ("community", "valid", "expiring", "grace", "trial_ended")
 
     @property
     def features(self) -> set[str] | None:
@@ -112,6 +115,13 @@ class LicenseStatus:
         if not self.payload:
             return None
         from . import plans
+        if self.state == "trial_ended":
+            try:
+                from .enterprise import CAPABILITIES
+                locked = set(CAPABILITIES)
+            except ImportError:
+                locked = set()
+            return set(plans.FEATURES) - locked
         try:
             base = set(plans.plan(self.payload["plan"])["features"])
         except StopIteration:
@@ -148,6 +158,9 @@ def evaluate(token: str | None, deployment_id: str = "", now: datetime | None = 
         return LicenseStatus("restricted", "licence is not valid yet", p)
     exp = _ts(p["expires_at"])
     days = int((exp - now).total_seconds() // 86400)
+    if p.get("evaluation") and now > exp:
+        return LicenseStatus("trial_ended", "the Enterprise trial has ended; Enterprise features are locked until a paid licence is installed. "
+                             "Contact sales@nervesecu.co.in", p, days)
     if now <= exp:
         warn = int(p.get("warn_days", 30))
         return LicenseStatus("expiring" if days < warn else "valid", f"expires in {days} days" if days < warn else "", p, days)

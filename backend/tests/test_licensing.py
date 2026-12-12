@@ -80,3 +80,16 @@ def test_vendor_tool_keygen_issue_inspect():
     finally:
         if os.path.exists(pub):
             os.remove(pub)
+
+
+def test_trial_ends_and_locks_enterprise_but_keeps_community_working():
+    t = lic(plan="enterprise", evaluation=True, grace_days=0, warn_days=5, expires_at="2026-11-29T00:00:00+00:00")
+    live = L.evaluate(t, now=NOW, keys=KEYS)                       # day 14 of 15
+    assert live.state in ("valid", "expiring") and "scim" in live.features
+    over = L.evaluate(t, now=NOW + timedelta(days=16), keys=KEYS)  # trial over, nothing paid
+    assert over.state == "trial_ended" and over.usable             # scans and triage keep working
+    assert "sca" in over.features and "sast" in over.features
+    for cap in ("mcp_gateway", "scim", "ticket_sync", "change_control", "event_alerts", "sla_escalation", "scheduled_reports"):
+        assert cap not in over.features
+    paid = lic(plan="enterprise", expires_at="2027-11-29T00:00:00+00:00")
+    assert "scim" in L.evaluate(paid, now=NOW + timedelta(days=16), keys=KEYS).features

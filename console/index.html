@@ -500,7 +500,7 @@ svg text{fill:var(--tx3);font-size:10.5px;font-family:inherit}
 
 <script>
 const SNAPSHOT = null;
-const CFG = {"_comment":"RAT Flea DevSec console configuration. Copyright (c) 2026 Sudheer Kumar. AGPL-3.0. Baked into console/index.html by scripts/build_console.py.","product":"RAT Flea DevSec","tagline":"DevSec","company":"RAT Flea Cyber","author":"Sudheer Kumar","contact":{"web":"https://github.com/sudheerkumard/nervve-devsecops","email":""},"confidentialityNotice":"RAT Flea DevSec Community edition \u2014 open source under AGPL-3.0, designed and developed by Sudheer Kumar.","defaultTheme":"bright","defaultCustomer":{},"api":{"baseUrl":"","_note":"baseUrl empty = same origin as the console. demoApiKey is for demo deployments only; production consoles authenticate through SSO.","demoApiKey":""}} || {product: "RAT Flea DevSec", company: "RAT Flea Cyber", contact: {web: "https://github.com/sudheerkumard/nervve-devsecops", author: "Sudheer Kumar"}, confidentialityNotice: "Proprietary and confidential — RAT Flea DevSec, designed and developed by Sudheer Kumar; shown under NDA.", defaultTheme: "bright", defaultCustomer: {customer: "Your Organisation", industry: "Technology", devs: 0, presenter: ""}, api: {baseUrl: "", demoApiKey: ""}};
+const CFG = {"_comment":"RAT Flea DevSec console configuration. Copyright (c) 2026 Sudheer Kumar. AGPL-3.0. Baked into console/index.html by scripts/build_console.py.","product":"RAT Flea DevSec","tagline":"DevSec","company":"RAT Flea Cyber","author":"Sudheer Kumar","contact":{"web":"https://github.com/sudheerkumard/nervve-devsecops","email":"sales@nervesecu.co.in"},"confidentialityNotice":"RAT Flea DevSec Community edition \u2014 open source under AGPL-3.0, designed and developed by Sudheer Kumar.","defaultTheme":"bright","defaultCustomer":{},"api":{"baseUrl":"","_note":"baseUrl empty = same origin as the console. demoApiKey is for demo deployments only; production consoles authenticate through SSO.","demoApiKey":""}} || {product: "RAT Flea DevSec", company: "RAT Flea Cyber", contact: {web: "https://github.com/sudheerkumard/nervve-devsecops", author: "Sudheer Kumar"}, confidentialityNotice: "Proprietary and confidential — RAT Flea DevSec, designed and developed by Sudheer Kumar; shown under NDA.", defaultTheme: "bright", defaultCustomer: {customer: "Your Organisation", industry: "Technology", devs: 0, presenter: ""}, api: {baseUrl: "", demoApiKey: ""}};
 const API_KEY = CFG.api.demoApiKey, API_BASE = (CFG.api.baseUrl || "").replace(/\/$/, "");
 document.documentElement.dataset.theme = CFG.defaultTheme || "bright";
 let MODE = "snapshot", S = {}, AUTHMODE = "apikey", USER = null;   // AUTHMODE: apikey (demo) | session (enterprise SSO)
@@ -2768,7 +2768,7 @@ VIEWS.eefit = async () => {
 };
 VIEWS.eerequest = async () => {
   const s = (await api("/api/summary").catch(() => ({}))).kpis || {}, C = CUST, em = (CFG.contact || {}).email || "";
-  const feats = [["trial", "A trial on my installation"], ["sync", "Two-way ticket sync"], ["scim", "User provisioning (SCIM)"], ["drift", "Drift and break-glass alerts"], ["cc", "Command centre and board pack"], ["units", "Business units and SLA escalation"], ["change", "Change control (ITSM / CAB)"], ["ai", "AI assistant access"], ["sov", "Hosted, dedicated or sovereign deployment"]];
+  const feats = [["trial", "A free 15-day Enterprise trial on my installation"], ["sync", "Two-way ticket sync"], ["scim", "User provisioning (SCIM)"], ["drift", "Drift and break-glass alerts"], ["cc", "Command centre and board pack"], ["units", "Business units and SLA escalation"], ["change", "Change control (ITSM / CAB)"], ["ai", "AI assistant access"], ["sov", "Hosted, dedicated or sovereign deployment"]];
   $("#view").innerHTML = `<div class="hero"><span class="entbadge">ENTERPRISE</span><h2>Request the Enterprise edition</h2>
     <div class="muted">Tell us a little about your organisation. This form writes the request for you to send; nothing leaves your browser until you send it.</div></div>
     <div class="grid g2" style="margin-top:14px"><div class="card"><h3>Your request</h3>
@@ -2799,7 +2799,7 @@ function trialBanner(v) {
   if (gone) return;
   const el = document.createElement("div"); el.className = "trialbar";
   el.innerHTML = `<span class="entbadge">ENTERPRISE</span><span><b>See Enterprise on your own data.</b> Same results, plus alerts, ticket truth, user provisioning and a board pack.</span>
-    <a class="btn pri" href="#eefit">See your numbers</a><a class="btn" href="#eerequest">Request a trial</a><button class="x" aria-label="Dismiss" title="Dismiss">✕</button>`;
+    <a class="btn pri" href="#eefit">See your numbers</a><a class="btn" href="#eerequest">Request a 15-day trial</a><button class="x" aria-label="Dismiss" title="Dismiss">✕</button>`;
   el.querySelector(".x").onclick = () => { try { sessionStorage.setItem("myelin.trialBanner", "1"); } catch (e) {} el.remove(); };
   $("#view").prepend(el);
 }
@@ -2910,8 +2910,10 @@ function applyCustomer() {
   }
   const lic = (t && t.license) || {state: "demo"};
   if (!["demo", "valid", "community"].includes(lic.state)) {        // licence warnings for live enterprise installs
-    const el = document.createElement("div"); el.className = "banner lic-" + (lic.state === "restricted" ? "bad" : "warn");
-    el.textContent = lic.state === "restricted"
+    const el = document.createElement("div"); el.className = "banner lic-" + (["restricted", "trial_ended"].includes(lic.state) ? "bad" : "warn");
+    el.textContent = lic.state === "trial_ended"
+      ? `The 15-day Enterprise trial has ended. Enterprise features are locked; everything else keeps working as the Community edition. To continue, write to ${(CFG.contact && CFG.contact.email) || "sales@nervesecu.co.in"}.`
+      : lic.state === "restricted"
       ? `Licence restricted: ${lic.reason}. Your data stays available; new scans and syncs are paused until a valid licence is installed.`
       : `Licence ${lic.state}: ${lic.reason || ""} Contact the RAT Flea DevSec product owner to renew.`;
     $("#modeBanner").after(el);
