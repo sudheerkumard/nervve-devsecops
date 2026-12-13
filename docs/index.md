@@ -1,5 +1,6 @@
 ---
 title: RAT Flea DevSec documentation
+description: "Open-source DevSecOps platform for SAST, SCA, DAST, secrets, SBOM, container, Kubernetes, cloud and software supply-chain security, with one risk score and one release policy. Runs air-gapped."
 hide:
   - navigation
   - toc
@@ -111,3 +112,39 @@ an attacker would actually use it, gated by one policy, routed to its owner and 
 !!! note "Documentation conventions"
     Screenshots show the fictional demo tenant *Orion Financial Group*. Figures in them are illustrative. Product
     names of other vendors are trademarks of their owners and are named only to identify compatible products.
+
+## Common questions
+
+### What is DevSecOps?
+
+DevSecOps builds security testing into every stage of software delivery: the editor, the pull request, the build
+pipeline, the cloud and the running workload. Problems are found and fixed early, not after release.
+
+### Which security testing does RAT Flea DevSec cover?
+
+Static analysis (SAST), dependency and licence analysis (SCA) with SBOMs, secrets scanning, infrastructure as code,
+containers and Kubernetes, live application and API testing (DAST), CI/CD pipeline posture, software supply-chain
+attacks, mobile apps, personal-data discovery, cloud posture, identity risk, and AI and MCP security. See
+[what it scans](WHAT-WE-SCAN.md).
+
+### Is there an open-source edition?
+
+Yes. The Community edition is open source under the GNU AGPL-3.0 and is on
+[GitHub](https://github.com/sudheerkumard/nervve-devsecops). See [the editions](EDITIONS.md).
+
+### Can it run without internet access?
+
+Yes. Scans run where the code is, source code is not uploaded, and the product works air-gapped with offline
+vulnerability, licence and end-of-life data. See the [trust center](TRUST-CENTER.md).
+
+### Does it help with the EU Cyber Resilience Act and SBOM rules?
+
+It produces SBOMs in CycloneDX and SPDX, tracks the Article 14 reporting clocks, prepares draft notifications for a
+person to review, and has a readiness view for CERT-In, RBI, SEBI and the DPDP Act. These are aids, not audit opinions.
+See [regulation packs](REGULATION-AND-AGENTS.md).
+
+### Does it secure AI-generated code and AI agents?
+
+Yes. It checks packages that AI assistants suggest for look-alike and invented names, scans for LLM, agent and RAG
+weaknesses, audits the MCP servers agents use, and gives AI coding assistants a gate to check before they write. See
+[AI features](AI-FEATURES.md).

@@ -1,3 +1,7 @@
+---
+description: "Release gates and approvals for CI/CD: stop a release on unscanned code, missing engines or new policy violations, enforced in pipelines, GitOps and Kubernetes admission."
+---
+
 # Release gates and approvals
 
 RAT Flea DevSec decides whether a build may be promoted to each stage of your delivery pipeline, by default **QA** and

@@ -1,3 +1,7 @@
+---
+description: "Quick start for dynamic application security testing (DAST): scan a running web application or API for OWASP Top 10 weaknesses with RAT Flea DevSec."
+---
+
 # Live application testing with RAT Flea DevSec — quick start (Windows / PowerShell)
 
 > **Step-by-step guide (offline and online, with tokens, ownership verification and timings):** [LIVE-APP-TESTING-GUIDE.md](LIVE-APP-TESTING-GUIDE.md)

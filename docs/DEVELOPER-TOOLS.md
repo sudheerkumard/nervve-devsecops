@@ -1,3 +1,7 @@
+---
+description: "Developer security tools: pre-commit hook, VS Code extension, MCP server for AI coding assistants, automated fix pull requests and pull-request comments."
+---
+
 # Developer tools: pre-commit hook, MCP server, AutoFix and air-gapped intelligence
 
 RAT Flea DevSec Product designed and developed by Sudheer Kumar · <https://github.com/sudheerkumard/nervve-devsecops>

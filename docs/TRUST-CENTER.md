@@ -1,3 +1,7 @@
+---
+description: "The RAT Flea DevSec trust center: what data stays on your servers, what we publish, how to verify a release, and what is and is not certified."
+---
+
 # Trust center
 
 RAT Flea DevSec Product designed and developed by Sudheer Kumar.

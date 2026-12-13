@@ -1,0 +1,5 @@
+# RAT Flea DevSec documentation. Search engines and AI assistants may read everything on this site.
+User-agent: *
+Allow: /
+
+Sitemap: https://sudheerkumard.github.io/nervve-devsecops/sitemap.xml

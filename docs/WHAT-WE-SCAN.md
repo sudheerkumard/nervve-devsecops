@@ -1,3 +1,7 @@
+---
+description: "Every security test RAT Flea DevSec runs: SAST for 20+ languages, SCA and SBOM, secrets, infrastructure as code, containers, Kubernetes, DAST, CI/CD, supply chain, mobile, cloud and AI security."
+---
+
 # What RAT Flea DevSec scans
 
 Every kind of software component, from application code down to firmware, and where the vulnerability data comes

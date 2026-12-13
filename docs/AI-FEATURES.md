@@ -1,3 +1,7 @@
+---
+description: "AI in RAT Flea DevSec: optional AI triage that never changes a finding, LLM, agent and RAG security rules, and a gate for AI coding assistants."
+---
+
 # AI in RAT Flea DevSec
 
 There are two parts:

@@ -1,0 +1,68 @@
+{#- Copyright (c) 2026 Sudheer Kumar. SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+    Search and social metadata. No external requests: everything here is static text. -#}
+{% extends "base.html" %}
+{% block extrahead %}
+  {% set desc = page.meta.description if page and page.meta and page.meta.description else config.site_description %}
+  {% set ttl = (page.title ~ " | " ~ config.site_name) if page and page.title and not page.is_homepage else "RAT Flea DevSec: open-source DevSecOps platform for SAST, SCA, DAST, SBOM and supply-chain security" %}
+  <meta name="keywords" content="DevSecOps platform, application security testing, SAST, SCA, DAST, secrets scanning, SBOM, software supply chain security, container security, Kubernetes security, infrastructure as code scanning, CSPM, cloud security, AI security, MCP security, EU Cyber Resilience Act, CERT-In SBOM, open source security scanner">
+  <meta property="og:type" content="{{ 'website' if page.is_homepage else 'article' }}">
+  <meta property="og:site_name" content="RAT Flea DevSec">
+  <meta property="og:title" content="{{ ttl }}">
+  <meta property="og:description" content="{{ desc }}">
+  {% if page and page.canonical_url %}<meta property="og:url" content="{{ page.canonical_url }}">{% endif %}
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{{ ttl }}">
+  <meta name="twitter:description" content="{{ desc }}">
+  {% if page.is_homepage %}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "RAT Flea DevSec",
+        "applicationCategory": "SecurityApplication",
+        "applicationSubCategory": "DevSecOps platform",
+        "operatingSystem": "Linux, Windows, macOS, Kubernetes",
+        "description": "{{ config.site_description }}",
+        "url": "{{ config.site_url }}",
+        "codeRepository": "https://github.com/sudheerkumard/nervve-devsecops",
+        "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+        "author": {"@type": "Person", "name": "Sudheer Kumar"},
+        "featureList": [
+          "Static application security testing (SAST) across 20+ languages",
+          "Software composition analysis (SCA) and SBOM generation in CycloneDX and SPDX",
+          "Dynamic application security testing (DAST) and API testing",
+          "Secrets scanning",
+          "Infrastructure as code, container and Kubernetes security",
+          "Cloud security posture management and identity risk",
+          "Software supply-chain attack detection",
+          "CI/CD pipeline and release gates",
+          "AI, LLM and MCP server security",
+          "EU Cyber Resilience Act and CERT-In SBOM readiness",
+          "Runs air-gapped, source code is not uploaded"
+        ]
+      },
+      {"@type": "WebSite", "name": "RAT Flea DevSec documentation", "url": "{{ config.site_url }}"},
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {"@type": "Question", "name": "What is DevSecOps?",
+           "acceptedAnswer": {"@type": "Answer", "text": "DevSecOps builds security testing into every stage of software delivery, from the developer's editor and the pull request to the build pipeline, the cloud and the running workload, so problems are found and fixed early instead of after release."}},
+          {"@type": "Question", "name": "Which security testing does RAT Flea DevSec cover?",
+           "acceptedAnswer": {"@type": "Answer", "text": "Static code analysis (SAST), dependency and licence analysis (SCA) with SBOMs, secrets scanning, infrastructure as code, container and Kubernetes checks, live application and API testing (DAST), CI/CD pipeline posture, software supply-chain attacks, mobile apps, personal-data discovery, cloud posture and identity risk, and AI and MCP security."}},
+          {"@type": "Question", "name": "Is there an open-source edition?",
+           "acceptedAnswer": {"@type": "Answer", "text": "Yes. The Community edition is open source under the GNU AGPL-3.0 and is on GitHub. It includes the scan engines, the rules, the command line, the CI integrations and the documentation. The Enterprise edition adds the multi-user platform with single sign-on, tenant isolation and approvals."}},
+          {"@type": "Question", "name": "Can it run without internet access?",
+           "acceptedAnswer": {"@type": "Answer", "text": "Yes. Scans run where the code is, source code is not uploaded, and the product works air-gapped with offline vulnerability, licence and end-of-life data."}},
+          {"@type": "Question", "name": "Does it help with the EU Cyber Resilience Act and SBOM rules?",
+           "acceptedAnswer": {"@type": "Answer", "text": "It produces SBOMs in CycloneDX and SPDX with checksums and suppliers, tracks the Article 14 reporting clocks for actively exploited vulnerabilities, prepares draft notifications for a person to review, and has a readiness view for CERT-In, RBI, SEBI and the DPDP Act. These are aids, not audit opinions."}},
+          {"@type": "Question", "name": "Does it secure AI-generated code and AI agents?",
+           "acceptedAnswer": {"@type": "Answer", "text": "Yes. It scans for LLM, agent and RAG weaknesses, checks packages that AI assistants suggest for look-alike and invented names, audits the MCP servers agents use, and gives AI coding assistants a gate to check before they write."}}
+        ]
+      }
+    ]
+  }
+  </script>
+  {% endif %}
+{% endblock %}

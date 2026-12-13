@@ -1,3 +1,7 @@
+---
+description: "Software supply-chain security: detect malicious, look-alike and AI-invented packages before an advisory exists, check repository posture, and prioritise with CISA SSVC."
+---
+
 # Supply-chain defence, SSVC, repository posture, cryptography (CBOM) and EU CRA
 
 RAT Flea DevSec Product designed and developed by Sudheer Kumar · <https://github.com/sudheerkumard/nervve-devsecops>

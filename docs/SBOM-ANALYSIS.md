@@ -1,3 +1,7 @@
+---
+description: "Generate and analyse software bills of materials (SBOM) in CycloneDX and SPDX with checksums, suppliers, vulnerabilities, licences and end-of-life status, and produce a customer-ready SBOM report."
+---
+
 # SBOM analysis
 
 Upload SBOMs you received (from a supplier, another team or a build system) and get a licence and vulnerability

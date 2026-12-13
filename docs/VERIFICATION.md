@@ -1,3 +1,7 @@
+---
+description: "How RAT Flea DevSec cuts false alerts: finding verification, function-level reachability and triage memory that reuses your team's decisions."
+---
+
 # Finding verification, reachability and triage memory
 
 Three features decide how much attention a finding deserves. All three work offline; a model is optional.

@@ -9,6 +9,10 @@ RAT Flea DevSec is a DevSecOps and cloud-native application protection platform.
 to runtime write into one finding schema, one exploitability-based risk score (the RAT Flea Risk Score) and one policy,
 enforced from the developer's laptop through the pull request and pipeline gate to Kubernetes admission.
 
+**What it covers:** SAST, SCA and SBOM (CycloneDX, SPDX), secrets scanning, infrastructure as code, container and Kubernetes
+security, DAST and API testing, CI/CD pipeline security, software supply-chain attack detection, cloud security posture,
+and AI and MCP security. It runs on your own machine or air-gapped, and source code is not uploaded.
+
 📖 **Documentation:** <https://sudheerkumard.github.io/nervve-devsecops/>
 
 ![RAT Flea DevSec console — overview](docs/assets/screenshots/overview.webp)

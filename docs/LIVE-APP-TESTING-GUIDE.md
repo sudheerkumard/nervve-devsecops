@@ -1,3 +1,7 @@
+---
+description: "Step-by-step dynamic application security testing (DAST) and API security testing, including multi-user authorisation tests and a test plan, online or offline."
+---
+
 # Live application testing: step-by-step guide (offline and online)
 
 > To scan **source code** (SAST, SCA, secrets, IaC, SBOM) the simplest way is from the console: see

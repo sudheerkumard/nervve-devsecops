@@ -1,3 +1,7 @@
+---
+description: "Compare the open-source Community edition and the Enterprise edition of RAT Flea DevSec: engines, rules, single sign-on, tenant isolation and approvals."
+---
+
 # Community and Enterprise editions
 
 RAT Flea DevSec comes in two editions built from one code base. Both run on your own infrastructure, and neither sends your code

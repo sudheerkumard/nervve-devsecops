@@ -1,3 +1,7 @@
+---
+description: "Install RAT Flea DevSec and run your first SAST, SCA, secrets and infrastructure-as-code scan in minutes, on your own machine, without sending code anywhere."
+---
+
 # Quick start
 
 Three ways to see RAT Flea DevSec, from a minute to a production-like stack.

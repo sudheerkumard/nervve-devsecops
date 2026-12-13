@@ -1,3 +1,7 @@
+---
+description: "Add DevSecOps security scanning to GitHub Actions, GitLab CI, Azure DevOps, Jenkins and other pipelines with a release gate that fails closed."
+---
+
 # Add RAT Flea DevSec to your pipeline
 
 Two commands do the work in any CI/CD system:

@@ -1,3 +1,7 @@
+---
+description: "EU Cyber Resilience Act notification drafts, an Indian regulation readiness view (CERT-In SBOM, RBI, SEBI, DPDP), and MCP server governance for AI agents."
+---
+
 # Regulation packs, MCP governance and developer extras
 
 What each feature does, what it does not do, and how to use it.
