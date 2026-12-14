@@ -6,6 +6,30 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 
 ## [Unreleased]
 
+### Added
+- **Five new code rules (891 in total)** for the guards that AI-agent tools, MCP servers and webhooks rely on:
+  - SQL accepted because it starts with an allowed keyword (such as `SELECT` or `CREATE TABLE`) and then run as it is, which
+    lets a second statement through after a semicolon (Python and JavaScript/TypeScript).
+  - A URL checked against an allow-list or private-address filter and then fetched with redirects on, so the checked host
+    can redirect the request to an internal address (Python and JavaScript/TypeScript).
+  - An MCP HTTP server bound to every network interface without a list of allowed Host names, which switches off the
+    default protection against DNS rebinding (JavaScript/TypeScript).
+  Each rule has labelled positive and negative samples; they have not yet been measured for false positives on large
+  real-world projects.
+
+### Changed
+- Bundled scanners updated: the code scanner to 1.33.1 (ASP.NET `.ashx` and `.asmx` files are now scanned by the C# and
+  Visual Basic rules), the container and dependency scanner to 0.77.0, and the infrastructure-as-code scanner to 3.4.15.
+- Offline licence database refreshed (December 2026 snapshot of the most-used packages in each ecosystem).
+
+### Security
+- The malicious-package indicator pack now flags the releases of a split, two-package PyPI loader that only unlocks on
+  developer machines and persists through a `.pth` start-up file (October to December 2026), and releases pushed from
+  hijacked accounts during the November 2026 CI secret-stealing campaign.
+- New indicators of compromise for that campaign: its `build-audit-xxxxxx.yml` workflow files, install hooks that run a
+  hidden `.ci-xxxxxx.sh` script, its exfiltration endpoints and marker, and the loader's `.pth` persistence file and
+  command-and-control endpoints.
+
 ## [1.10.0] - 2026-11-29
 
 ### Highlights

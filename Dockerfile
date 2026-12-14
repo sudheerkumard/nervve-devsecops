@@ -11,7 +11,7 @@
 # Release builds pin the base image by digest (ARG PY_BASE=python:3.12-slim@sha256:...) and are signed with cosign.
 ARG PY_BASE=python:3.12-slim
 # Deep-scanning toolchain (all open source, see THIRD-PARTY-NOTICES.md). Pinned; Opengrep binaries checked by SHA-256.
-ARG TRIVY_IMAGE=aquasec/trivy:0.76.2
+ARG TRIVY_IMAGE=aquasec/trivy:0.77.0
 ARG GRYPE_IMAGE=anchore/grype:v0.122.1
 
 FROM ${TRIVY_IMAGE} AS trivy
@@ -44,10 +44,10 @@ RUN go get golang.org/x/crypto@latest golang.org/x/text@latest golang.org/x/net@
 # ---------- scanners stage: Opengrep (LGPL-2.1) and Checkov (Apache-2.0) in their own virtualenv ----------
 FROM ${PY_BASE} AS scanners
 ARG TARGETARCH
-ARG OPENGREP_VERSION=1.33.0
-ARG OPENGREP_SHA256_AMD64=2545812755572e1355ea60f96288f82a26eebed7fc8b512430d49d5667214c24
-ARG OPENGREP_SHA256_ARM64=d58d332649c347678431647661d83f151aa81a0871648228e16a5767117dff92
-ARG CHECKOV_VERSION=3.4.11
+ARG OPENGREP_VERSION=1.33.1
+ARG OPENGREP_SHA256_AMD64=46e8133cc490f9f50518061590ce2f6be5a08afaeda034471c0ceda4b3899808
+ARG OPENGREP_SHA256_ARM64=d1433f63a90b8bc0b6ad4b498a13b372b856ce9a754a43484ba4920fe2d76dcf
+ARG CHECKOV_VERSION=3.4.15
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_CERT=/etc/ssl/certs/ca-certificates.crt
 COPY config/certs/ /tmp/extra-ca/
 RUN if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
