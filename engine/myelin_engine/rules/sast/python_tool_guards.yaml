@@ -1,0 +1,70 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for Python: guards in tools that agents, MCP servers and webhooks expose (SQL checked only by
+# its first keyword, URLs checked once and then redirected).
+# Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.python.sql-checked-by-prefix-only
+    languages: [python]
+    severity: ERROR
+    message: >-
+      The SQL text is accepted because it starts with an allowed keyword and is then run as it is. A prefix check does not
+      stop a second statement after a semicolon, so "SELECT 1; DROP TABLE users" passes. Parse the statement and reject
+      anything that is not exactly one statement of the allowed type, run it on a read-only connection, or offer
+      parameterised operations instead of free SQL.
+    metadata: {cwe: "CWE-89", owasp: "A03:2021", confidence: medium, category: injection}
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              if not <... $Q ...>.startswith($P):
+                  ...
+              ...
+          - pattern-inside: |
+              if <... $Q ...>.startswith($P):
+                  ...
+      - pattern: $C.$EXEC($Q, ...)
+      - metavariable-regex:
+          metavariable: $P
+          regex: '(?i)^[rbu]?["''](select|insert|update|delete|create|alter|drop|with|pragma|show|describe|explain)\b'
+      - metavariable-regex:
+          metavariable: $EXEC
+          regex: '^(execute|executescript|executemany|exec_driver_sql|raw|query|fetch|fetchrow|fetchval)$'
+  - id: nervve.python.url-checked-then-redirect-followed
+    languages: [python]
+    severity: WARNING
+    message: >-
+      The URL is checked against an allow-list or a private-address filter, and then fetched with redirects switched on.
+      The checked host can answer with a redirect to an internal address (cloud metadata, localhost, the intranet), and
+      the client follows it without another check. Fetch with allow_redirects=False and check every Location yourself,
+      or resolve and pin the address inside the HTTP client.
+    metadata: {cwe: "CWE-918", owasp: "A10:2021", confidence: medium, category: ssrf}
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              if not $CHECK($U, ...):
+                  ...
+              ...
+          - pattern-inside: |
+              $CHECK($U, ...)
+              ...
+      - metavariable-regex:
+          metavariable: $CHECK
+          regex: '(?i)^(\w+\.)*(is|assert|validate|check|ensure|verify)_?(url|safe_?url|allowed_?url|public_?url|external_?url|url_?(is_)?(safe|allowed|public))$'
+      - pattern-either:
+          - patterns:
+              - pattern: $SESSION.$M($U, ...)
+              - metavariable-regex:
+                  metavariable: $M
+                  regex: '^(get|post|put|patch|delete|head|options)$'
+              - metavariable-regex:
+                  metavariable: $SESSION
+                  regex: '^(requests|session|sess|http_session|req_session)$'
+              - pattern-not: $SESSION.$M($U, ..., allow_redirects=$X, ...)
+          - patterns:
+              - pattern: $SESSION.request($METHOD, $U, ...)
+              - metavariable-regex:
+                  metavariable: $SESSION
+                  regex: '^(requests|session|sess|http_session|req_session)$'
+              - pattern-not: $SESSION.request($METHOD, $U, ..., allow_redirects=$X, ...)
+          - pattern: urllib.request.urlopen($U, ...)
+          - pattern: urlopen($U, ...)

@@ -110,12 +110,34 @@ MALICIOUS_VERSIONS = {
     ("npm", "axios", "0.30.4"): "Release published with a hijacked maintainer account that pulled a remote-access dropper (March 2026).",
     ("npm", "plain-crypto-js", "4.2.1"): "Pre-staged dropper pulled in by the hijacked axios releases; postinstall installs a remote-access trojan (March 2026).",
     ("pypi", "torchtriton", "*"): "torchtriton on PyPI shadowed the PyTorch nightly dependency and exfiltrated host data (December 2022).",
+    ("pypi", "mailreader", "2.7.1"): "Split two-package PyPI loader: the payload unlocks only on developer machines and persists through a .pth file (October-December 2026).",
+    ("pypi", "mailreader", "2.7.2"): "Split two-package PyPI loader: the payload unlocks only on developer machines and persists through a .pth file (October-December 2026).",
+    ("pypi", "confext", "0.7.2"): "Split two-package PyPI loader: the payload unlocks only on developer machines and persists through a .pth file (October-December 2026).",
+    ("pypi", "colook", "1.1.3"): "Split two-package PyPI loader: the payload unlocks only on developer machines and persists through a .pth file (October-December 2026).",
+    ("pypi", "basic-crypt", "1.5.2"): "Split two-package PyPI loader: the payload unlocks only on developer machines and persists through a .pth file (October-December 2026).",
+    ("pypi", "basic-crypt", "1.5.3"): "Split two-package PyPI loader: the payload unlocks only on developer machines and persists through a .pth file (October-December 2026).",
+    ("pypi", "webreader", "2.3.8"): "Split two-package PyPI loader: the payload unlocks only on developer machines and persists through a .pth file (October-December 2026).",
+    ("pypi", "pafer", "0.9.7"): "Split two-package PyPI loader: the payload unlocks only on developer machines and persists through a .pth file (October-December 2026).",
+    ("pypi", "pafer", "0.9.8"): "Split two-package PyPI loader: the payload unlocks only on developer machines and persists through a .pth file (October-December 2026).",
+    ("pypi", "pafex", "2.3"): "Split two-package PyPI loader: the payload unlocks only on developer machines and persists through a .pth file (October-December 2026).",
+    ("pypi", "resion", "22.0.1"): "Split two-package PyPI loader: the payload unlocks only on developer machines and persists through a .pth file (October-December 2026).",
+    ("composer", "digitalelvis/neuronai-studio", "3.14.3"): "Release pushed from a hijacked maintainer account during a CI secret-stealing campaign (November 2026).",
+    ("go", "github.com/onuragtas/docker-env", "v1.0.278"): "Release pushed from a hijacked maintainer account during a CI secret-stealing campaign (November 2026).",
+    ("go", "github.com/onuragtas/docker-env", "v1.0.280"): "Release pushed from a hijacked maintainer account during a CI secret-stealing campaign (November 2026).",
 }
 # Workflow / file indicators of the Shai-Hulud family of npm/PyPI worms and similar secret-exfiltration campaigns.
-IOC_FILENAME = re.compile(r"(?i)^\.github/workflows/shai-hulud[\w.-]*\.ya?ml$")
+IOC_FILENAME = re.compile(r"(?i)^\.github/workflows/(shai-hulud[\w.-]*|build-audit-[a-z0-9]{6})\.ya?ml$")
+IOC_PTH = {"py_abi2-log.pth"}                                   # persistence file of the split PyPI loader (2026)
 IOC_TEXT = [
     (re.compile(r"webhook\.site/bb8ca5f6-4175-45d2-b042-fc9ebb8170b7"), "Shai-Hulud exfiltration endpoint"),
     (re.compile(r"(?i)\bgit-tanstack\.com\b"), "Mini Shai-Hulud command-and-control domain"),
+    (re.compile(r"\b(194\.150\.166\.244|18\.143\.168\.96|153\.75\.82\.159):8080\b"),
+     "CI secret-stealer exfiltration endpoint (November 2026)"),
+    (re.compile(r"<!--WFX-BEGIN-->"), "CI secret-stealer marker (November 2026)"),
+    (re.compile(r"\"(preinstall|install|postinstall|prepare)\"\s*:\s*\"[^\"]*\.ci-[a-z0-9]{6}\.sh\b"),
+     "install hook runs the hidden CI secret-stealer script (November 2026)"),
+    (re.compile(r"(?i)\b(frjmzbjbhwvtdnsuodmu|tzqrmubxuluyccmiialf)\.supabase\.co\b"),
+     "command-and-control endpoint of the split PyPI loader (2026)"),
 ]
 SECRETS_DUMP = re.compile(r"\$\{\{\s*toJSON\(\s*secrets\s*\)\s*\}\}")
 NET_SEND = re.compile(r"(?i)\b(curl|wget|Invoke-WebRequest|iwr|nc)\b|https?://")
@@ -391,6 +413,9 @@ def scan(root: str, repo: str = "local", comps: list[dict] | None = None, online
                         if not re.search(r"@[0-9a-f]{40}\b", s):
                             out.append(_f("NM-SUP-006", rel, i, repo, s, severity="high" if "http://" in s else "medium"))
         # ---- NM-SUP-010 indicators of compromise
+        if fn in IOC_PTH:
+            out.append(_f("NM-SUP-010", rel, 1, repo, f"start-up hook file name matches a known malware indicator ({fn})",
+                          exposure="internet"))
         if rel.startswith(".github/workflows/") and fn.endswith((".yml", ".yaml")):
             text = _read(p)
             if IOC_FILENAME.match(rel):
