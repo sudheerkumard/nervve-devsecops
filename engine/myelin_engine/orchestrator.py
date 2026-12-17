@@ -12,7 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from . import config_checks, coverage, domains, eol, iac_automation, iac_cloud, mobile, privacy, vendored, licence_scan, platform_scan, precision, reachability, verify, vulndb, remediation
+from . import learned, sbom_coverage, config_checks, coverage, domains, eol, iac_automation, iac_cloud, mobile, privacy, vendored, licence_scan, platform_scan, precision, reachability, verify, vulndb, remediation
 from . import (ai_security, builtin_rules, cd_posture, cicd_posture, crypto_inventory, db_migrations, iac_checks, normalize, repo_posture, sbom,
                secrets, suppress, supply_chain)
 from .scoring import enrich
@@ -278,6 +278,8 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
     engines = engines or list(DEFAULT_ENGINES)
     comps = sbom.inventory(path, use_external) if {"sca", "license"} & set(engines) else sbom.parse_manifests(path)
     inv = coverage.inventory(path)
+    extras = sbom_coverage.declared_extras(path, comps) if {"sca", "license"} & set(engines) else []
+    comps = comps + sbom_coverage.pinned_components(extras)          # packages pinned in Dockerfile pip / npm installs
     findings: list[dict] = []
     jobs = []
     run_info = {}
@@ -370,6 +372,8 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
     crypto = crypto_job.result()
     posture = repo_posture.assess(path, uniq)
     bom = sbom.cyclonedx(comps, repo)
+    bom["components"] += sbom_coverage.cdx_components(extras)         # images, OS packages, project references, unversioned
+    learned.learn(comps)                                             # remember which ecosystem each package name belongs to
     bom["metadata"]["properties"] += [
         {"name": "myelin:posture", "value": json.dumps({"score": posture["score"], "grade": posture["grade"]})},
     ]
@@ -386,7 +390,7 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
             "duration_s": round(time.time() - t0, 2), "tools": tools_used,
             "coverage": cov, "engines": coverage.assessed(cov),
             "tool_versions": {t: coverage.tool_version(t) for t in tools_used if t != "myelin-builtin"},
-            "components": len(comps), "ignored_by_path": ignored,
+            "components": len(comps), "inventory_extras": extras, "ignored_by_path": ignored,
             "stats": {"raw": raw_count, "after_dedup": merged_count, "reported": sum(1 for f in uniq if f.get("engine") != "meta")},
             "sbom": attach_extensions(bom, posture, crypto), "findings": uniq, "posture": posture, "crypto": crypto, "licensing": licensing,
             "intelligence": intel, "reachability": reach_counts, "verification": verify.summary(uniq)}

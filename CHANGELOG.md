@@ -6,33 +6,22 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 
 ## [Unreleased]
 
-### Added
-- **Five new code rules (891 in total)** for the guards that AI-agent tools, MCP servers and webhooks rely on:
-  - SQL accepted because it starts with an allowed keyword (such as `SELECT` or `CREATE TABLE`) and then run as it is, which
-    lets a second statement through after a semicolon (Python and JavaScript/TypeScript).
-  - A URL checked against an allow-list or private-address filter and then fetched with redirects on, so the checked host
-    can redirect the request to an internal address (Python and JavaScript/TypeScript).
-  - An MCP HTTP server bound to every network interface without a list of allowed Host names, which switches off the
-    default protection against DNS rebinding (JavaScript/TypeScript).
-  Each rule has labelled positive and negative samples; they have not yet been measured for false positives on large
-  real-world projects.
-
-### Changed
-- Bundled scanners updated: the code scanner to 1.33.1 (ASP.NET `.ashx` and `.asmx` files are now scanned by the C# and
-  Visual Basic rules), the container and dependency scanner to 0.77.0, and the infrastructure-as-code scanner to 3.4.15.
-- Offline licence database refreshed (December 2026 snapshot of the most-used packages in each ecosystem).
-
-### Security
-- The malicious-package indicator pack now flags the releases of a split, two-package PyPI loader that only unlocks on
-  developer machines and persists through a `.pth` start-up file (October to December 2026), and releases pushed from
-  hijacked accounts during the November 2026 CI secret-stealing campaign.
-- New indicators of compromise for that campaign: its `build-audit-xxxxxx.yml` workflow files, install hooks that run a
-  hidden `.ci-xxxxxx.sh` script, its exfiltration endpoints and marker, and the loader's `.pth` persistence file and
-  command-and-control endpoints.
-
 ## [1.10.0] - 2026-11-29
 
 ### Highlights
+- **SBOM analysis accounts for every component.** Container images, first-party projects and components with no package URL
+  are no longer dropped: each one gets a status (scanned, learned, container, first-party, unversioned, unidentified) with
+  the next step. Repository scans also list images, `apt-get` packages, `pip` and `npm -g` installs in Dockerfiles, project
+  references and unversioned packages. An unreachable advisory service no longer stops an SBOM analysis that has
+  operating-system packages.
+- **Excel reports.** SBOM reports and the findings export download as a workbook: Executive Dashboard, Assessment, Repos
+  Summary, All Original Component Records, Unique Component Versions, Repository-Component Mapping, a component and
+  vulnerability correlation matrix, an input inventory, and detail tabs. CSV cells that start with `=`, `+`, `-` or `@` are
+  written as text.
+- **Learning from earlier scans.** The product remembers which ecosystem a package name belongs to and uses it to identify
+  components with no package URL (`myelin sbom map` sets one by hand; `MYELIN_LEARNING=0` switches it off).
+- **Optional usage statistics, off by default.** `myelin telemetry show` prints exactly what would be sent;
+  `myelin telemetry enable` opts in. Never sent offline or with `DO_NOT_TRACK=1`. See [usage statistics](docs/USAGE-STATISTICS.md).
 - **43 more detection rules (808 in total).** New checks for unrestricted file upload, missing request limits and timeouts,
   secrets written to logs, object lookups by request identifier (review prompts), native library and assembly loading, GraphQL
   depth and introspection, weak key-derivation iterations, and unsafe memory use in C and Rust. Dockerfile checks for unsigned

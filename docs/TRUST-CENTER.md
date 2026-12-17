@@ -17,7 +17,7 @@ where you can check it. Where we cannot show evidence yet, this page says so.
 |---|---|---|
 | Where does your data live? | In your own installation: your servers, your cloud account or an air-gapped site. | Deployment SOP |
 | Does the product send your code to us? | No. Scans run in your runner or on your server, and source code is not uploaded anywhere. | [Data flow](getting-started/data-flow.md) |
-| Does it call home or send usage data? | No telemetry and no call home. Licence keys are verified offline. | Run it in [offline mode](OFFLINE-ADVISORY-PACK.md) with outbound traffic blocked: it works. |
+| Does it call home or send usage data? | Not by default. Anonymous usage statistics exist but stay off unless a person runs `myelin telemetry enable`. There is no call home, and licence keys are verified offline. | `myelin telemetry show` prints exactly what would be sent. Run it in [offline mode](OFFLINE-ADVISORY-PACK.md) with outbound traffic blocked: it works, and statistics are never sent. See [usage statistics](USAGE-STATISTICS.md). |
 | Which subprocessors process your data? | None. We do not host or receive your data in a self-hosted deployment. | [Security questionnaire](security/SECURITY-QUESTIONNAIRE.md) |
 | Who can read the source? | Anyone. The Community edition is open source under AGPL-3.0. | [Repository](https://github.com/sudheerkumard/nervve-devsecops) |
 | How do I know a release is genuine? | Images and release files are signed; each release carries our own scan of it. | [Verify a release](security/VERIFY-A-RELEASE.md) |

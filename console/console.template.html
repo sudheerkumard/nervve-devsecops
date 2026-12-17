@@ -1018,18 +1018,20 @@ VIEWS.findings = async () => {
     <select id="fsv" title="CISA SSVC decision"><option value="">Any SSVC decision</option><option>Act</option><option>Attend</option><option value="Track*">Track*</option><option>Track</option></select>
     <select id="frt" title="Runtime signal from your clusters"><option value="">Any runtime state</option><option value="true">Exploitable here</option></select>
     <select id="fst"><option value="open">Open</option><option value="fixed">Fixed</option><option value="risk_accepted">Risk accepted</option><option value="all">All</option></select>
-    <span class="sp"></span><span class="muted small" id="fcount"></span>${MODE === "live" ? '<button class="btn sm" id="fplan" title="Findings grouped into fix items with step-by-step mitigation">⇩ Remediation plan</button> <button class="btn sm" id="fcsv" title="CSV for Excel, with CVE links, triage decisions and mitigation steps">⇩ Export CSV</button>' : ""}</div><div class="card" style="padding:0" id="ftable"></div>`;
+    <span class="sp"></span><span class="muted small" id="fcount"></span>${MODE === "live" ? '<button class="btn sm" id="fplan" title="Findings grouped into fix items with step-by-step mitigation">⇩ Remediation plan</button> <button class="btn sm pri" id="fxlsx" title="Excel workbook: executive dashboard, assessment, repository summary, component tabs and vulnerability matrix">⇩ Export Excel</button> <button class="btn sm" id="fcsv" title="CSV for Excel, with CVE links, triage decisions and mitigation steps">⇩ Export CSV</button>' : ""}</div><div class="card" style="padding:0" id="ftable"></div>`;
   if ($("#fplan")) $("#fplan").onclick = () => {
     const q = new URLSearchParams({status: $("#fst").value}); if ($("#fr").value) q.set("repo", $("#fr").value);
     if ($("#fe") && $("#fe").value) q.set("engine", $("#fe").value);
     fetchBlob("/api/v1/findings/remediation-plan?" + q);
   };
-  if ($("#fcsv")) $("#fcsv").onclick = async () => {
-    const q = new URLSearchParams({status: $("#fst").value}); if ($("#fr").value) q.set("repo", $("#fr").value);
+  const exportFindings = ext => async () => {
+    const q = new URLSearchParams({status: $("#fst").value, format: ext}); if ($("#fr").value) q.set("repo", $("#fr").value);
     const r = await fetch(API_BASE + "/api/v1/findings/export?" + q, {credentials: "same-origin", headers: authHeaders("GET")});
     if (!r.ok) return toast("Export failed: " + r.status);
-    const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = `myelin-findings-${$("#fst").value}.csv`; a.click();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = `myelin-findings-${$("#fst").value}.${ext}`; a.click();
   };
+  if ($("#fcsv")) $("#fcsv").onclick = exportFindings("csv");
+  if ($("#fxlsx")) $("#fxlsx").onclick = exportFindings("xlsx");
   $("#askGo").onclick = () => runAsk($("#askQ").value);
   $("#askQ").onkeydown = e => { if (e.key === "Enter") runAsk($("#askQ").value); };
   document.querySelectorAll("[data-ask]").forEach(b => b.onclick = () => { $("#askQ").value = b.dataset.ask; runAsk(b.dataset.ask); });
@@ -1281,7 +1283,7 @@ VIEWS.sboms = async (detail) => {
     <button class="btn pri" id="sbGo">Analyse</button><span class="muted small" id="sbMsg"></span></div></div>` : ""}
     <div class="card" style="margin-top:12px"><h3>SBOM projects</h3>
     ${list.length > 1 ? `<div class="filters" id="sbBulk" style="margin-bottom:8px"><span class="muted small" id="sbSel">Select projects to combine them into one report</span>
-      <button class="btn sm pri" id="sbCombHtml" disabled>Combined report</button><button class="btn sm" id="sbCombCsv" disabled>Combined CSV</button>
+      <button class="btn sm pri" id="sbCombHtml" disabled>Combined report</button><button class="btn sm pri" id="sbCombXlsx" disabled>Combined Excel</button><button class="btn sm" id="sbCombCsv" disabled>Combined CSV</button>
       <button class="btn sm" id="sbCombCdx" disabled>Combined CycloneDX</button>${canWrite ? '<button class="btn sm danger" id="sbDelSel" disabled>Delete selected</button>' : ""}</div>` : ""}
     ${list.length ? `<div style="overflow:auto"><table><tr>${list.length > 1 ? '<th style="width:28px"><input type="checkbox" id="sbAll" aria-label="Select all projects"></th>' : ""}<th>Project</th><th>Files</th><th>Components</th><th>Licences</th><th>Vulnerabilities</th><th>Uploaded</th><th></th></tr>
     ${list.map(p => { const d = (p.summary||{}).licence_decisions || {}; return `<tr>${list.length > 1 ? `<td><input type="checkbox" class="sbPick" value="${esc(p.name)}" aria-label="Select ${esc(p.name)}"></td>` : ""}<td><b>${esc(p.name)}</b><div class="muted small">${esc(((p.summary||{}).ecosystems||[]).join(", "))}</div></td>
@@ -1289,7 +1291,7 @@ VIEWS.sboms = async (detail) => {
       <td>${d.deny ? `<span class="chip bad">${d.deny} denied</span> ` : ""}${d.review ? `<span class="chip warn">${d.review} review</span> ` : ""}<span class="chip ok">${d.allow||0} allowed</span></td>
       <td>${sevChips((p.summary||{}).vulnerability_severity)}</td><td class="small muted">${esc(p.uploaded_by||"")}<br>${ago(p.uploaded_at||p.updated_at)}</td>
       <td style="white-space:nowrap"><button class="btn sm pri" data-sbv="${esc(p.name)}">View</button> <button class="btn sm" data-sbr="${esc(p.name)}">Report</button>
-      <button class="btn sm" data-sbc="${esc(p.name)}">CSV</button> <button class="btn sm" data-sbx="${esc(p.name)}">CycloneDX</button>
+      <button class="btn sm pri" data-sbxl="${esc(p.name)}">Excel</button> <button class="btn sm" data-sbc="${esc(p.name)}">CSV</button> <button class="btn sm" data-sbx="${esc(p.name)}">CycloneDX</button>
       ${canWrite ? `<button class="btn sm" data-sbd="${esc(p.name)}">Delete</button>` : ""}</td></tr>`; }).join("")}</table></div>` : '<p class="muted">No SBOM projects yet.</p>'}</div><div id="sbDetail"></div>`;
   if ($("#sbGo")) $("#sbGo").onclick = async () => {
     const name = $("#sbName").value.trim(), files = [...$("#sbFiles").files];
@@ -1306,7 +1308,7 @@ VIEWS.sboms = async (detail) => {
   };
   const picked = () => [...document.querySelectorAll(".sbPick:checked")].map(x => x.value);
   const syncSel = () => { const n = picked().length;
-    ["#sbCombHtml", "#sbCombCsv", "#sbCombCdx"].forEach(id => { if ($(id)) $(id).disabled = n < 1; });
+    ["#sbCombHtml", "#sbCombXlsx", "#sbCombCsv", "#sbCombCdx"].forEach(id => { if ($(id)) $(id).disabled = n < 1; });
     if ($("#sbDelSel")) $("#sbDelSel").disabled = n < 1;
     if ($("#sbSel")) $("#sbSel").textContent = n ? `${n} selected` : "Select projects to combine them into one report";
     if ($("#sbAll")) $("#sbAll").checked = n && n === document.querySelectorAll(".sbPick").length; };
@@ -1322,6 +1324,7 @@ VIEWS.sboms = async (detail) => {
     else if (!window.open(u, "_blank")) toast("Allow pop-ups to open the report");
   }, "Software Bill of Materials Report");
   if ($("#sbCombHtml")) $("#sbCombHtml").onclick = () => sbDoc(combUrl("").replace(/\?$/, ""), "sbom-combined");
+  if ($("#sbCombXlsx")) $("#sbCombXlsx").onclick = () => fetchBlob(combUrl("xlsx"), `sbom-report-combined-${stamp}.xlsx`);
   if ($("#sbCombCsv")) $("#sbCombCsv").onclick = () => fetchBlob(combUrl("csv"), `sbom-report-combined-${stamp}.csv`);
   if ($("#sbCombCdx")) $("#sbCombCdx").onclick = () => fetchBlob(combUrl("cyclonedx"), `sbom-combined-${stamp}.cdx.json`);
   if ($("#sbDelSel")) $("#sbDelSel").onclick = async () => {
@@ -1331,6 +1334,7 @@ VIEWS.sboms = async (detail) => {
     toast(`Deleted ${ok} of ${names.length}`); VIEWS.sboms(); };
   document.querySelectorAll("[data-sbv]").forEach(b => b.onclick = () => VIEWS.sboms(b.dataset.sbv));
   document.querySelectorAll("[data-sbr]").forEach(b => b.onclick = () => sbDoc(`/api/v1/sbom-projects/${enc(b.dataset.sbr)}/report`, b.dataset.sbr));
+  document.querySelectorAll("[data-sbxl]").forEach(b => b.onclick = () => fetchBlob(`/api/v1/sbom-projects/${enc(b.dataset.sbxl)}/report?format=xlsx`, `sbom-report-${b.dataset.sbxl}.xlsx`));
   document.querySelectorAll("[data-sbc]").forEach(b => b.onclick = () => fetchBlob(`/api/v1/sbom-projects/${enc(b.dataset.sbc)}/report?format=csv`, `sbom-report-${b.dataset.sbc}.csv`));
   document.querySelectorAll("[data-sbx]").forEach(b => b.onclick = () => fetchBlob(`/api/v1/sbom-projects/${enc(b.dataset.sbx)}/report?format=cyclonedx`, `${b.dataset.sbx}.cdx.json`));
   document.querySelectorAll("[data-sbd]").forEach(b => b.onclick = async () => {

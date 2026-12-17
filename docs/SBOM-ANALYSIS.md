@@ -65,6 +65,41 @@ Tick two or more projects in **SBOM projects** and choose **Combined report**, *
 CycloneDX**. A component used by several projects is listed once, with the projects that use it, and the report starts
 with a summary per project. **Delete selected** removes several projects at once.
 
+
+## Every component is accounted for
+
+Nothing is dropped. Each component in an uploaded SBOM, and each dependency a repository declares, gets a status:
+
+| Status | Meaning |
+|---|---|
+| scanned | Matched against vulnerability, licence and end-of-life data (package URL, operating-system package or CPE). |
+| learned | No package URL, but the name was seen in earlier scans as one ecosystem, so it was scanned and marked as identified by learning. |
+| container | A container image. End of life is checked from the tag. Vulnerabilities inside an image need an image scan. |
+| first-party | Your own application or project. Its code is covered by the code scan, not by vulnerability data. |
+| unversioned | A package with no resolvable version, such as an `apt-get install` with no version or a NuGet reference with none. |
+| unidentified | No package URL and nothing learned. The report says what to do. |
+
+A repository scan also lists container images (from Dockerfiles and Compose files), operating-system packages installed in
+Dockerfiles, `pip` and `npm -g` installs inside them, project references and packages with no version. The **Coverage Gaps**
+tab and the `coverage-gap` rows in the CSV list what was not matched and the next step for each.
+
+## Learning from earlier scans
+
+The product remembers which ecosystem each package name belongs to. When a later SBOM lists a name with no package URL and
+the name was seen at least twice, always in one ecosystem, it is identified and scanned, and marked in the report. A name
+seen in two ecosystems is never guessed. To map one by hand: `myelin sbom map paho-mqtt pypi`. The memory is a plain JSON
+file of names and ecosystems; set `MYELIN_LEARNING=0` to switch it off. It never changes rules, policy or code.
+
+## Excel report
+
+Choose **Excel** next to a project, or **Combined Excel** for several, or add `?format=xlsx` to the report endpoints. The
+workbook has an Executive Dashboard with charts, an Assessment, a Repos Summary, All Original Component Records (every
+record as written, duplicates included), Unique Component Versions, Repository-Component Mapping, a Component and
+Vulnerability Correlation Matrix, an Input Inventory, and Vulnerabilities, Licences, End of Life and Coverage Gaps tabs.
+The findings page has **Export Excel** with the same layout plus Findings and Findings by Rule tabs; there the component tabs
+list components that have findings, and the full inventory is the repository SBOM. A workbook is a snapshot; run the
+analysis again for current data. CSV stays available for tools that need flat rows.
+
 ## API
 
 ```text

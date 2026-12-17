@@ -540,3 +540,29 @@ forward Falco / Tetragon runtime detections to the platform
 usage: myelin runtime [-h] --cluster CLUSTER [--server SERVER] {forward} file
 ```
 
+## `myelin telemetry`
+
+opt-in anonymous usage statistics (off by default): enable, disable, status or show
+
+| Option | Description |
+|---|---|
+| `action` | (enable · disable · status · show) |
+
+```text
+usage: myelin telemetry [-h] {enable,disable,status,show}
+```
+
+## `myelin sbom`
+
+SBOM helpers: map a component name to an ecosystem, or show what has been learned
+
+| Option | Description |
+|---|---|
+| `action` | (map · learned) |
+| `name` |  |
+| `ecosystem` |  |
+
+```text
+usage: myelin sbom [-h] {map,learned} [name] [ecosystem]
+```
+

@@ -2,7 +2,7 @@
 
 # Detection rules
 
-RAT Flea DevSec ships **891 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
+RAT Flea DevSec ships **886 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
 
 <div class="grid cards" markdown>
 
@@ -16,7 +16,7 @@ RAT Flea DevSec ships **891 built-in rules** across 18 rule sets. Runtime detect
 
     ---
 
-    309 rules · [jump](#sast-taint)
+    304 rules · [jump](#sast-taint)
 
 -   **Secrets**
 
@@ -354,9 +354,6 @@ RAT Flea DevSec ships **891 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.js.insecure-tls-version` | TLS 1.0/1.1 is allowed. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
 | `nervve.js.disabled-html-escaping` | Raw HTML is rendered from a variable; if it contains user input this is cross-site scripting. | :material-alert-circle-outline:{ .med } medium | CWE-79 |
 | `nervve.js.mcp-tool-shell-command` | An MCP tool handler builds a shell command from its arguments. | :material-alert:{ .high } high | CWE-78 |
-| `nervve.js.sql-checked-by-prefix-only` | The SQL text is accepted because it starts with an allowed keyword and is then run as it is. | :material-alert:{ .high } high | CWE-89 |
-| `nervve.js.url-checked-then-redirect-followed` | The URL is checked against an allow-list or a private-address filter, and then fetched with redirects switched on (the default for fetch and | :material-alert-circle-outline:{ .med } medium | CWE-918 |
-| `nervve.js.mcp-http-server-without-host-allowlist` | The MCP HTTP server listens on every network interface without a list of allowed Host names. | :material-alert-circle-outline:{ .med } medium | CWE-346 |
 | `nervve.kotlin.sql-injection` | SQL built by string concatenation or a string template. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.kotlin.command-injection` | A process is started from a command string built at run time. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.kotlin.webview-javascript-bridge` | A JavaScript bridge exposes app code to every page the WebView loads; any page (or injected script) | :material-alert-circle-outline:{ .med } medium | CWE-749 |
@@ -419,8 +416,6 @@ RAT Flea DevSec ships **891 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.python.insecure-tls-version` | TLS 1.0/1.1 or SSLv3 is allowed. | :material-alert-circle-outline:{ .med } medium | CWE-326 |
 | `nervve.python.bind-all-interfaces` | The server listens on every network interface. | :material-information-outline:{ .low } low | CWE-1327 |
 | `nervve.python.mcp-tool-shell-command` | An MCP tool function passes its arguments to a shell. | :material-alert:{ .high } high | CWE-78 |
-| `nervve.python.sql-checked-by-prefix-only` | The SQL text is accepted because it starts with an allowed keyword and is then run as it is. | :material-alert:{ .high } high | CWE-89 |
-| `nervve.python.url-checked-then-redirect-followed` | The URL is checked against an allow-list or a private-address filter, and then fetched with redirects switched on. | :material-alert-circle-outline:{ .med } medium | CWE-918 |
 | `nervve.rpg.command-built-from-text` | A command passed to QCMDEXC (or system) | :material-alert:{ .high } high | CWE-78 |
 | `nervve.rpg.command-call` | The program runs a CL command through QCMDEXC. | :material-information-outline:{ .low } low | CWE-78 |
 | `nervve.rpg.dynamic-sql-from-variable` | A SQL statement is prepared or executed from a host variable. | :material-alert-circle-outline:{ .med } medium | CWE-89 |

@@ -567,14 +567,26 @@ def findings_remediation_plan(status: str = "open", repo: str | None = None, eng
 
 
 @app.get("/api/v1/findings/export")
-def findings_export(status: str = "open", repo: str | None = None, c: Ctx = Depends(ctx("findings:read"))):
-    """Findings as CSV (opens in Excel), with CVE links and triage decisions."""
+def findings_export(status: str = "open", repo: str | None = None, format: str = Query("csv", pattern="^(csv|xlsx)$"),
+                    c: Ctx = Depends(ctx("findings:read"))):
+    """Findings as CSV (opens in Excel), with CVE links and triage decisions, or as an Excel workbook with a dashboard,
+    assessment, repository summary, component tabs and a vulnerability-by-repository matrix."""
     import csv
     import io
     from fastapi.responses import Response
     from myelin_engine.report_enterprise import vuln_id, vuln_url
     _expire(c)
     fs = [f for f in c.store.findings() if (status == "all" or f.get("status") == status) and (not repo or f.get("repo") == repo)]
+    if format == "xlsx":
+        from myelin_engine import sbom_workbook
+        try:
+            data = sbom_workbook.build(sbom_workbook.from_findings(fs, repo or "All repositories"), organisation=c.store.tenant().get("name", ""),
+                                       title="Vulnerability Scan Assessment", findings=fs)
+        except sbom_workbook.WorkbookUnavailable as e:
+            raise HTTPException(501, str(e)) from None
+        c.store.audit_event("findings.exported", c.p.actor, {"text": f"{len(fs)} findings exported as Excel", "status": status})
+        return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="myelin-findings-{status}.xlsx"'})
     buf = io.StringIO()
     buf.write("\ufeff")                                                    # Excel reads UTF-8 correctly with a BOM
     w = csv.writer(buf)
@@ -3168,9 +3180,21 @@ def _sbom_doc(request: Request, c: Ctx, rec: dict) -> str:
         reviewer=q.get("reviewer", "")[:120])
 
 
+def _sbom_xlsx(c, rec: dict, safe: str):
+    """The Excel workbook for an SBOM analysis (dashboard, assessment, repository and component tabs)."""
+    from fastapi.responses import Response
+    from myelin_engine import sbom_workbook
+    try:
+        data = sbom_workbook.build(rec, organisation=c.store.tenant().get("name", ""))
+    except sbom_workbook.WorkbookUnavailable as e:
+        raise HTTPException(501, str(e)) from None
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="sbom-report-{safe}.xlsx"'})
+
+
 @app.get("/api/v1/sbom-report")
 def sbom_combined_report(request: Request, projects: list[str] = Query(..., min_length=1, max_length=100),
-                         format: str = Query("html", pattern="^(html|csv|cyclonedx)$"),
+                         format: str = Query("html", pattern="^(html|csv|xlsx|cyclonedx)$"),
                          c: Ctx = Depends(ctx("findings:read"))):
     """One report for several SBOM projects (each component once, with the projects that use it)."""
     from fastapi.responses import HTMLResponse, Response
@@ -3181,6 +3205,8 @@ def sbom_combined_report(request: Request, projects: list[str] = Query(..., min_
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", recs[0]["name"]) if len(recs) == 1 else f"combined-{len(recs)}-projects-{stamp}"
     c.store.audit_event("sbom.report.combined", c.p.actor, {"text": f"Combined SBOM report ({format}) for "
                                                                     f"{len(recs)} project(s)", "projects": list(projects)[:100]})
+    if format == "xlsx":
+        return _sbom_xlsx(c, rec, safe)
     if format == "csv":
         return Response(sbom_analysis.to_csv(rec), media_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="sbom-report-{safe}.csv"'})
@@ -3192,12 +3218,14 @@ def sbom_combined_report(request: Request, projects: list[str] = Query(..., min_
 
 
 @app.get("/api/v1/sbom-projects/{name}/report")
-def sbom_project_report(name: str, request: Request, format: str = Query("html", pattern="^(html|csv|cyclonedx)$"),
+def sbom_project_report(name: str, request: Request, format: str = Query("html", pattern="^(html|csv|xlsx|cyclonedx)$"),
                         c: Ctx = Depends(ctx("findings:read"))):
     from fastapi.responses import HTMLResponse, Response
     from myelin_engine import sbom_analysis
     rec = _sbom_project_or_404(c, name)
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", name)
+    if format == "xlsx":
+        return _sbom_xlsx(c, rec, safe)
     if format == "csv":
         return Response(sbom_analysis.to_csv(rec), media_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="sbom-report-{safe}.csv"'})

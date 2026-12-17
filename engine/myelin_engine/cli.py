@@ -156,6 +156,8 @@ def cmd_scan(a):
         return 2
     res = orchestrator.scan(a.path, repo=a.repo or os.path.basename(os.path.abspath(a.path)), engines=engines,
                             use_external=not a.builtin_only)
+    from . import telemetry
+    telemetry.record_scan(res)                                  # does nothing unless a person ran: myelin telemetry enable
     if a.ai_verify:
         from . import ai_verify
         r = ai_verify.run(res["findings"], a.path, limit=a.ai_verify)
@@ -552,6 +554,43 @@ def cmd_runtime(a):
     return 0
 
 
+
+def cmd_telemetry(a):
+    from . import telemetry
+    if a.action == "enable":
+        d = telemetry.enable()
+        print("Usage statistics are ON. They are anonymous, and you can turn them off at any time with: myelin telemetry disable")
+        print(f"  install id: {d['install_id']}  (random, not linked to you)")
+        print("  Run 'myelin telemetry show' to see exactly what is sent after a scan.")
+        if not telemetry.url():
+            print("  No receiver address is configured in this build, so events stay on this machine.")
+    elif a.action == "disable":
+        telemetry.disable()
+        print("Usage statistics are OFF. The install id and any queued events were deleted.")
+    elif a.action == "status":
+        print(json.dumps(telemetry.status(), indent=2))
+    else:
+        sample = {"findings": [{"severity": "high"}, {"severity": "medium"}, {"severity": "medium"}], "engines": ["sast", "sca", "secrets"],
+                  "components": 214, "duration_s": 12}
+        print("Exactly what is sent after a scan (example values):")
+        print(json.dumps(telemetry.payload(sample), indent=2, sort_keys=True))
+        print("Never sent: source code, file or repository names, finding text, package names, secrets, host or user names.")
+    return 0
+
+
+def cmd_sbom(a):
+    from . import learned
+    if a.action == "map":
+        if not (a.name and a.ecosystem):
+            print("usage: myelin sbom map NAME ECOSYSTEM   (for example: myelin sbom map paho-mqtt pypi)", file=sys.stderr)
+            return 2
+        learned.map_name(a.name, a.ecosystem)
+        print(f"From now on '{a.name}' with no package URL is read as {a.ecosystem}.")
+    else:
+        print(json.dumps(learned.stats(), indent=2))
+    return 0
+
+
 def main():
     _safe_console()
     p = argparse.ArgumentParser(prog="myelin", description="RAT Flea DevSec CLI")
@@ -638,6 +677,10 @@ def main():
     rt = sub.add_parser("runtime", help="forward Falco / Tetragon runtime detections to the platform")
     rt.add_argument("action", choices=["forward"]); rt.add_argument("file", help="JSON / JSON-lines file, or - for stdin")
     rt.add_argument("--cluster", required=True); rt.add_argument("--server")
+    tl = sub.add_parser("telemetry", help="opt-in anonymous usage statistics (off by default): enable, disable, status or show")
+    tl.add_argument("action", choices=["enable", "disable", "status", "show"])
+    sb = sub.add_parser("sbom", help="SBOM helpers: map a component name to an ecosystem, or show what has been learned")
+    sb.add_argument("action", choices=["map", "learned"]); sb.add_argument("name", nargs="?"); sb.add_argument("ecosystem", nargs="?")
     a = p.parse_args()
     if a.cmd == "mcp":
         from . import mcp_server
@@ -649,7 +692,7 @@ def main():
         print(f"copy {a.dest} to the offline site and set MYELIN_OSV_EXPORT_DIR={a.dest} with MYELIN_OFFLINE=1")
         sys.exit(0)
     sys.exit({"precommit": cmd_precommit, "scan": cmd_scan, "quickstart": cmd_quickstart, "mcp-guard": cmd_mcp_guard, "dast": cmd_dast, "vex": cmd_vex, "gate": cmd_gate, "attest": cmd_attest, "import": cmd_import,
-              "cloud": cmd_cloud, "runtime": cmd_runtime, **release_cli.COMMANDS}[a.cmd](a))
+              "cloud": cmd_cloud, "runtime": cmd_runtime, "telemetry": cmd_telemetry, "sbom": cmd_sbom, **release_cli.COMMANDS}[a.cmd](a))
 
 
 if __name__ == "__main__":

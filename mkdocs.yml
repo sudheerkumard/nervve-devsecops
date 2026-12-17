@@ -137,11 +137,11 @@ nav:
       - Multi-tenancy: enterprise/MULTI-TENANCY.md
       - Connectors: enterprise/CONNECTORS.md
       - Operations: enterprise/OPERATIONS.md
-      - Pilot guide: enterprise/PILOT-GUIDE.md
       - Advisory feed operations: SPDX-ADVISORY-FEED-OPERATIONS.md
       - Offline and air-gapped scanning: OFFLINE-ADVISORY-PACK.md
   - Security:
       - Trust center: TRUST-CENTER.md
+      - Usage statistics: USAGE-STATISTICS.md
       - Editions: EDITIONS.md
       - Regulation packs, MCP and developer extras: REGULATION-AND-AGENTS.md
       - Verify a release: security/VERIFY-A-RELEASE.md

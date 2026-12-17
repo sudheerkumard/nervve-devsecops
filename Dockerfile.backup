@@ -22,7 +22,7 @@ RUN apt-get update \
 # the commands the backup job uses still load; pip itself (which vendors an old
 # setuptools) is removed afterwards, as in the API image.
 RUN /opt/az/bin/python3 -m pip install --no-cache-dir --upgrade \
-      "cryptography>=50.0.0" "pyopenssl>=26.0.0" "urllib3>=2.8.0" "oauthlib>=4.0.0" "setuptools>=78.1.1" "semver>=3.1.3" \
+      "cryptography>=50.0.0" "pyopenssl>=26.0.0" "urllib3>=2.8.0" "oauthlib>=4.0.0" "setuptools>=78.1.1" \
  && az version >/dev/null \
  && az storage blob upload --help >/dev/null \
  && aws --version \

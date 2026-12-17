@@ -184,3 +184,21 @@ def test_purge_repositories_without_a_source(monkeypatch):
     assert not any(f["repo"] in ("orphan-history", "has-source") for f in store.db["findings"])
     assert [x["name"] for x in fake.rows] == ["busy"]
     assert c.post("/api/v1/repos/purge", headers=H, json={"names": []}).status_code == 422
+
+
+def test_sbom_and_findings_excel_downloads():
+    openpyxl = __import__("pytest").importorskip("openpyxl")
+    one = base64.b64encode(json.dumps(CDX).encode()).decode()
+    assert c.post("/api/v1/sbom-projects", headers=H, json={"name": "Xl A", "replace": True, "files": [
+        {"filename": "xl.json", "content_b64": one}]}).status_code == 201
+    r = c.get("/api/v1/sbom-projects/Xl A/report", headers=H, params={"format": "xlsx"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    assert ".xlsx" in r.headers["content-disposition"]
+    wb = openpyxl.load_workbook(io.BytesIO(r.content))
+    assert "Executive Dashboard" in wb.sheetnames and "All Original Component Records" in wb.sheetnames
+    r = c.get("/api/v1/sbom-report", headers=H, params=[("projects", "Xl A"), ("format", "xlsx")])
+    assert r.status_code == 200 and openpyxl.load_workbook(io.BytesIO(r.content)).sheetnames[0] == "Executive Dashboard"
+    r = c.get("/api/v1/findings/export", headers=H, params={"status": "all", "format": "xlsx"})
+    assert r.status_code == 200 and "Findings" in openpyxl.load_workbook(io.BytesIO(r.content)).sheetnames
+    assert c.get("/api/v1/findings/export", headers=H, params={"format": "pdf"}).status_code == 422
+    assert c.delete("/api/v1/sbom-projects/Xl A", headers=H).status_code == 204

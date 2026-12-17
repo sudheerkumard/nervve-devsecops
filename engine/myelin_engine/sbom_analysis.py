@@ -15,7 +15,7 @@ import time
 import xml.etree.ElementTree as ET  # noqa: S405 - parsed with entity expansion disabled below
 import zipfile
 
-from . import license_policy, resolve, sbom, vulndb
+from . import learned, license_policy, resolve, sbom, sbom_coverage, vulndb
 from .brand import HEADER_CSS, report_footer, report_header
 
 MAX_FILES = 500
@@ -212,8 +212,25 @@ def parse(name: str, data: bytes) -> tuple[list[dict], str]:
         if n["how"] and n["how"] != "SBOM":
             c["license_source"] = n["how"]
     if without_purl:
-        fmt += f" ({without_purl} components without a package URL were skipped)"
+        fmt += f" ({without_purl} components without a package URL are listed in the coverage inventory, not matched)"
     return comps, fmt
+
+
+def raw_components(name: str, data: bytes) -> list[dict]:
+    """Every component of one SBOM file as written, nested components flattened. Used for the coverage inventory."""
+    if data.lstrip()[:1] == b"<":
+        return _xml_components(data)
+    try:
+        doc = json.loads(data.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return []
+    if not isinstance(doc, dict):
+        return []
+    if doc.get("bomFormat") == "CycloneDX":
+        return _flatten(doc.get("components"))
+    if str(doc.get("spdxVersion") or "").startswith("SPDX-"):
+        return _spdx_components(doc)
+    return []
 
 
 def merge(components: list[dict]) -> list[dict]:
@@ -268,16 +285,21 @@ def analyse(project: str, files: list[tuple[str, bytes]], policy: dict | None = 
     expanded = expand(files)
     if not expanded:
         raise SbomError("no SBOM files found (upload CycloneDX or SPDX JSON/XML files, or a ZIP of them)")
-    parsed, everything = [], []
+    parsed, everything, inventory = [], [], []
     for name, data in expanded:
         try:
             comps, fmt = parse(name, data)
-            parsed.append({"file": name, "format": fmt, "components": len(comps)})
-            everything += comps
+            inv = sbom_coverage.classify_all(raw_components(name, data), name)
+            learned.learn(comps)                                # remember which ecosystem each name belongs to
+            extra = sbom_coverage.learned_components(inv)       # no package URL, but identified from earlier scans
+            parsed.append({"file": name, "format": fmt, "components": len(comps) + len(extra),
+                           "listed": len(inv), "not_matched": sum(1 for r in inv if r["status"] not in ("scanned", "learned"))})
+            everything += comps + extra
+            inventory += inv
         except (SbomError, ET.ParseError) as e:
             parsed.append({"file": name, "error": str(e)[:300]})
     comps = merge(everything)
-    if not comps:
+    if not comps and not inventory:
         raise SbomError("the SBOM files contain no components with package URLs; " +
                         "; ".join(f"{p['file']}: {p.get('error') or 'no components'}" for p in parsed)[:600])
     resolved = _resolve_licences(comps)
@@ -289,6 +311,7 @@ def analyse(project: str, files: list[tuple[str, bytes]], policy: dict | None = 
             vulns += platform_vulnerabilities(platform, project)
         from . import eol
         lifecycle = eol.scan(None, f"sbom:{project}", comps)      # end-of-life frameworks and libraries
+        lifecycle += sbom_coverage.container_lifecycle(inventory, f"sbom:{project}")
         status = vulndb.scan_status()
         intel = {"sources": sorted(status["sources"]), "errors": sorted(status["errors"])[:10], "offline": vulndb.offline()}
     lic_rows = license_policy.evaluate_components(
@@ -309,6 +332,7 @@ def analyse(project: str, files: list[tuple[str, bytes]], policy: dict | None = 
         "summary": {"licence_decisions": counts, "licence_categories": by_cat, "licences_resolved_online": resolved,
                     "vulnerabilities": len(vulns), "vulnerability_severity": sev, "end_of_life": len(lifecycle),
                     "ecosystems": sorted({c["ecosystem"] for c in comps})},
+        "inventory": inventory, "coverage": sbom_coverage.summary(inventory), "learning": learned.stats(),
         "licences": lic_rows, "vulnerabilities": vulns, "end_of_life": lifecycle, "intelligence": intel,
         "sbom": sbom.cyclonedx(comps, project),
     }
@@ -407,7 +431,10 @@ SBOM were looked up in the package registry where possible. This is triage guida
 
 
 def to_csv(rec: dict) -> str:
-    q = lambda v: '"' + str("" if v is None else v).replace('"', '""') + '"'  # noqa: E731
+    def q(v):                                  # a cell that starts with = + - @ would run as a formula in Excel
+        t = str("" if v is None else v)
+        return '"' + ("'" + t if t[:1] in ("=", "+", "-", "@") else t).replace('"', '""') + '"'
+
     lines = [",".join(["type", "package", "version", "licence", "decision", "category", "severity", "advisory",
                        "fixed_version", "reason", "obligations", "action", "sbom_files", "projects"])]
     for r in rec.get("licences") or []:
@@ -426,6 +453,10 @@ def to_csv(rec: dict) -> str:
                                              v.get("severity"), v.get("rule_id"), v.get("fixed_version"),
                                              v.get("title"), "", mitigation.as_text(v), "",
                                              "; ".join(v.get("projects") or [])]))
+    for r in rec.get("inventory") or []:                 # listed but not matched: the reader sees what is not covered, and why
+        if r.get("status") not in ("scanned", "learned"):
+            lines.append(",".join(q(x) for x in ["coverage-gap", r.get("name"), r.get("version"), "", "", r.get("ecosystem"), "", r.get("status"),
+                                                 "", r.get("reason"), "", r.get("next_step"), r.get("sbom_file"), r.get("project") or ""]))
     return "\r\n".join(lines)
 
 
@@ -434,6 +465,7 @@ def combine(records: list[dict], title: str = "") -> dict:
     once, with the projects it appears in, plus a per-project summary. Renders with render_html / to_csv."""
     names = [r.get("name") or "?" for r in records]
     lic, vul, life, files, comps = {}, {}, {}, [], {}
+    inventory = []
     for r in records:
         pn = r.get("name") or "?"
         files += [{**f, "file": f"{pn} / {f.get('file')}"} for f in r.get("files") or []]
@@ -454,6 +486,7 @@ def combine(records: list[dict], title: str = "") -> dict:
                 e["projects"].append(pn)
         for c in (r.get("sbom") or {}).get("components") or []:
             comps.setdefault(c.get("purl") or (c.get("name"), c.get("version")), c)
+        inventory += [{**row, "project": pn} for row in r.get("inventory") or []]
     lic_rows, vulns, eol_rows = list(lic.values()), list(vul.values()), list(life.values())
     sev, counts, by_cat = {}, {k: 0 for k in ("allow", "review", "deny")}, {}
     for v in vulns:
@@ -476,6 +509,7 @@ def combine(records: list[dict], title: str = "") -> dict:
         "name": name, "combined": True, "projects": per_project, "files": files, "components": len(lic_rows),
         "summary": {"licence_decisions": counts, "licence_categories": by_cat, "vulnerabilities": len(vulns),
                     "vulnerability_severity": sev, "end_of_life": len(eol_rows), "ecosystems": eco},
+        "inventory": inventory, "coverage": sbom_coverage.summary(inventory), "source_projects": records,
         "licences": lic_rows, "vulnerabilities": vulns, "end_of_life": eol_rows,
         "intelligence": {"sources": intel_sources, "errors": []},
         "sbom": {**{k: v for k, v in base.items() if k != "components"}, "components": list(comps.values()),

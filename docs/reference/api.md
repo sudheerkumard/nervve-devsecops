@@ -98,7 +98,7 @@ The platform exposes **192 operations**. The live, interactive OpenAPI document 
 | `GET` | `/api/findings/{fid}/events` | Finding Events |
 | `POST` | `/api/findings/{fid}/explain` | AI remediation assistant: what it is, why it matters here, step-by-step fix, verification and references. |
 | `POST` | `/api/findings/{fid}/status` | Set Status |
-| `GET` | `/api/v1/findings/export` | Findings as CSV (opens in Excel), with CVE links and triage decisions. |
+| `GET` | `/api/v1/findings/export` | Findings as CSV (opens in Excel), with CVE links and triage decisions, or as an Excel workbook with a dashboard, |
 | `GET` | `/api/v1/findings/remediation-plan` | HTML remediation plan: the findings grouped into fix items with numbered steps, verification and locations. |
 | `POST` | `/api/v1/findings/{fid}/verify-remediation` | Verify Remediation |
 

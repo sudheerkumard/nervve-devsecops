@@ -507,9 +507,9 @@ def match_online(inv: dict) -> list[tuple[dict, dict]] | None:
     hits = {}
     for start in range(0, len(uniq), 500):
         batch = uniq[start:start + 500]
-        res = vulndb._http_json(f"{vulndb.OSV_URL}/v1/querybatch",
-                                {"queries": [{"package": {"name": n, "ecosystem": eco}, "version": v} for n, v in batch]},
-                                ttl=6 * 3600)
+        res = vulndb._safe(vulndb._http_json, f"{vulndb.OSV_URL}/v1/querybatch",
+                           {"queries": [{"package": {"name": n, "ecosystem": eco}, "version": v} for n, v in batch]},
+                           6 * 3600)
         if not isinstance(res, dict) or len(res.get("results") or []) != len(batch):
             return None
         for k, r in zip(batch, res["results"]):
