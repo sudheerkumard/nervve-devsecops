@@ -39,7 +39,7 @@ receiver does not store IP addresses or request headers, and refuses a payload w
 
 ## How it behaves
 
-- Sent over HTTPS only, in the background, with a 3-second limit, so a scan is never slowed or stopped by it.
+- Sent over HTTPS only, to `stats.devsec.ratfleacyber.com` (set `MYELIN_TELEMETRY_URL` to use your own receiver), in the background, with a 3-second limit, so a scan is never slowed or stopped by it.
 - A failed send is retried at the next scan. At most 100 events are kept on disk.
 - If the build has no receiver address, events stay on your machine and nothing leaves it.
 - The Enterprise server never enables it by itself.

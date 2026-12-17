@@ -31,6 +31,7 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("MYELIN_TELEMETRY_FILE", str(tmp_path / "telemetry.json"))
     monkeypatch.delenv("DO_NOT_TRACK", raising=False)
     monkeypatch.delenv("MYELIN_TELEMETRY", raising=False)
+    monkeypatch.setattr(telemetry, "DEFAULT_URL", "")       # tests must never send anything to the real receiver
 
 
 def _analyse(name="proj", doc=DOC):

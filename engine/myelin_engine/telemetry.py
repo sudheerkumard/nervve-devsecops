@@ -23,7 +23,7 @@ from . import __version__
 
 # Where statistics go. Empty means nothing leaves the machine: events are only written to the local outbox so that
 # ``myelin telemetry show`` has something to show. The project owner sets this to the address of their receiver.
-DEFAULT_URL = ""
+DEFAULT_URL = "https://stats.devsec.ratfleacyber.com/collect.php"
 OUTBOX_MAX = 100
 TIMEOUT = 3
 
