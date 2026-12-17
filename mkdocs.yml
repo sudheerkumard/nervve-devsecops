@@ -1,7 +1,7 @@
 # RAT Flea DevSec documentation site. Copyright (c) 2026 Sudheer Kumar. SPDX-License-Identifier: AGPL-3.0-only.
 # Build:  pip install -r docs/requirements.txt && python scripts/build_docs.py   (output: site/, fully offline)
 site_name: RAT Flea DevSec Documentation
-site_url: https://sudheerkumard.github.io/nervve-devsecops/
+site_url: https://devsec.ratfleacyber.com/
 site_description: Open-source DevSecOps platform for SAST, SCA, DAST, secrets, SBOM, container, Kubernetes, cloud and software supply-chain security, with one risk score and one release policy. Runs air-gapped.
 site_author: Sudheer Kumar
 copyright: Copyright &copy; 2026 Sudheer Kumar · RAT Flea DevSec Community edition, licensed under the GNU AGPL-3.0.

@@ -21,7 +21,7 @@ where you can check it. Where we cannot show evidence yet, this page says so.
 | Which subprocessors process your data? | None. We do not host or receive your data in a self-hosted deployment. | [Security questionnaire](security/SECURITY-QUESTIONNAIRE.md) |
 | Who can read the source? | Anyone. The Community edition is open source under AGPL-3.0. | [Repository](https://github.com/sudheerkumard/nervve-devsecops) |
 | How do I know a release is genuine? | Images and release files are signed; each release carries our own scan of it. | [Verify a release](security/VERIFY-A-RELEASE.md) |
-| How do I report a vulnerability? | Privately, through GitHub. Acknowledged within 3 business days. | [security.txt](https://sudheerkumard.github.io/nervve-devsecops/.well-known/security.txt) and the [policy](https://github.com/sudheerkumard/nervve-devsecops/blob/main/SECURITY.md) |
+| How do I report a vulnerability? | Privately, through GitHub. Acknowledged within 3 business days. | [security.txt](https://devsec.ratfleacyber.com/.well-known/security.txt) and the [policy](https://github.com/sudheerkumard/nervve-devsecops/blob/main/SECURITY.md) |
 
 ## What leaves your network when you scan
 
@@ -91,7 +91,7 @@ The complete list, with what is covered partly, is in [Security testing coverage
 Report privately through GitHub's "Report a vulnerability" on the repository, or from the support channel named in your
 agreement, marked "Security". We acknowledge within 3 business days, assess within 7, and fix critical and high issues
 typically within 30 days, then disclose together with the reporter. Good-faith research under this policy has safe harbour.
-The machine-readable contact is [security.txt](https://sudheerkumard.github.io/nervve-devsecops/.well-known/security.txt).
+The machine-readable contact is [security.txt](https://devsec.ratfleacyber.com/.well-known/security.txt).
 
 ## Documents
 

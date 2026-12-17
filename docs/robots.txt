@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sudheerkumard.github.io/nervve-devsecops/sitemap.xml
+Sitemap: https://devsec.ratfleacyber.com/sitemap.xml

@@ -13,7 +13,7 @@ enforced from the developer's laptop through the pull request and pipeline gate 
 security, DAST and API testing, CI/CD pipeline security, software supply-chain attack detection, cloud security posture,
 and AI and MCP security. It runs on your own machine or air-gapped, and source code is not uploaded.
 
-📖 **Documentation:** <https://sudheerkumard.github.io/nervve-devsecops/>
+📖 **Documentation:** <https://devsec.ratfleacyber.com/>
 
 ![RAT Flea DevSec console — overview](docs/assets/screenshots/overview.webp)
 
