@@ -7,12 +7,35 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 ## [Unreleased]
 
 ### Added
+- **Local user management, invitations and enforced MFA policy.** New console page **Users & access** and API
+  (`/api/v1/users`, `/api/v1/security/policy`) list users, invite a local user with a role, change roles, disable or
+  enable an account, resend invitations and send reset links. Disabling or changing a role revokes sessions and
+  personal tokens. Invitation links are single-use and valid for 7 days (`/?invite_token=...`). A workspace MFA
+  policy (`require_mfa`) blocks local sign-in until the user sets up an authenticator, with a password-checked,
+  rate-limited setup step. The last administrator cannot be disabled or demoted. Migration 0023 adds
+  `users.disabled` and invite tokens.
+- **Brand aliases without breaking existing installs.** The CLI is available as `ratflea` while `myelin` keeps
+  working. Settings check `RATFLEA_*` first and fall back to `MYELIN_*`. The Python distribution is now
+  `ratflea-devsec`; the import package and database names stay the same for now. See `docs/BRAND.md`.
+- **Commercial and comparison pages.** `docs/COMMERCIAL.md` explains editions, the commercial licence, support and
+  service levels, and contact-for-quote with no invented prices. `docs/COMPARISON.md` explains the value beside
+  bundling open-source tools and points to real proof and honest limits (no certification, customers or
+  unmeasured accuracy claims).
+- **Numeric and logic bug-class rules.** New built-in SAST checks cover off-by-one loop bounds, division by a
+  request value, modulo bias, unsafe decimal conversion from floating point, and integer overflow in C allocation
+  size arithmetic. Samples and expectations are in the labelled benchmark corpus; they have not yet been measured
+  on large real projects.
 - **Built-in email and password sign-in, beside Keycloak/OIDC.** The sign-in page now offers a simple form like RAT Flea
   Pentest: email, password and an optional tenant slug, plus **Create a workspace** for a new organisation and owner.
   Optional TOTP MFA can be set up and enabled per local account; password change and MFA disable revoke sessions.
   Uses the same server-side session cookies, CSRF protection, RBAC, tenant isolation and audit log as OIDC sign-in.
   `MYELIN_LOCAL_AUTH=0` keeps an SSO-only installation; `MYELIN_ALLOW_REGISTRATION=0` stops self-service signup.
   Database migration 0021 adds the columns and two `SECURITY DEFINER` helpers (sign-in lookup, workspace creation).
+- **Password reset and optional email verification for local accounts.** Reset and verification links use random,
+  single-use, expiring tokens stored only as SHA-256 hashes; password reset revokes every local session and personal
+  token of the account. Requests give the same generic answer for known and unknown emails, and are rate-limited per
+  IP and per email. Optional SMTP settings (`MYELIN_SMTP_*`) send the links; `MYELIN_REQUIRE_EMAIL_VERIFICATION=1`
+  blocks sign-in until the email is verified (default off). Migration 0022 adds the table, column and helper.
 
 ## [1.10.0] - 2026-11-29
 

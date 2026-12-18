@@ -65,6 +65,8 @@ if ENTERPRISE:
     AUTH = AuthService(settings)
     DB_URL = AUTH.db
     app.include_router(AUTH.router())
+    from .auth.users_api import router as users_router
+    app.include_router(users_router(AUTH, lambda r, perm: _principal_for(r, perm), DB_URL))
     from .connectors.api import router as connectors_router
     from .evidence.audit_api import router as audit_router
     app.include_router(connectors_router(lambda r, perm: _principal_for(r, perm), DB_URL))

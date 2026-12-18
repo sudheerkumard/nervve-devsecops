@@ -21,6 +21,19 @@ from .crypto import decrypt, encrypt, random_token
 
 PBKDF2_ITERATIONS = 310_000
 PASSWORD_MIN = 12
+RESET_TTL = 30 * 60          # seconds a password reset link is valid
+VERIFY_TTL = 24 * 3600       # seconds an email verification link is valid
+INVITE_TTL = 7 * 24 * 3600   # seconds an invitation link is valid
+USER_ROLES = ("viewer", "developer", "auditor", "policy_approver", "security_lead", "tenant_admin")
+
+
+def new_reset_token() -> str:
+    return random_token(32)
+
+
+def token_hash(token: str) -> str:
+    """Only a hash of a reset/verification token is stored, so a database read cannot use it."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def hash_password(password: str) -> str:

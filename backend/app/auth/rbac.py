@@ -40,6 +40,7 @@ class Principal:
     name: str = ""
     method: str = "oidc"            # oidc | session | api_key | personal_token | demo
     mfa: bool = False
+    email_verified: bool = False    # meaningful for built-in local accounts
 
     @property
     def permissions(self) -> set[str]:

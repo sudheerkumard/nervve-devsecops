@@ -176,6 +176,10 @@ helm upgrade --install myelin deploy/helm/myelin -f config/deploy/values-custome
 
 **First installation?** Read [First-time setup and common issues](docs/getting-started/first-time-setup.md): corporate networks that inspect HTTPS, creating organisations and linking users.
 
+The console **Users & access** page (Enterprise) lets a workspace administrator invite local users, change roles,
+disable or enable accounts, resend invitations, send password reset links and require MFA in the workspace. See
+[identity](docs/enterprise/IDENTITY.md).
+
 Built-in email + password sign-in (create a workspace on the sign-in page, optional TOTP MFA) or OIDC sign-in (Keycloak, Entra ID, Okta, Auth0, Ping, Google), MFA with step-up, six-role RBAC, PostgreSQL row-level security for multi-tenancy, read-only cloud connectors and a hash-chained audit log are all included. No licence key is needed. See [identity](docs/enterprise/IDENTITY.md), [multi-tenancy](docs/enterprise/MULTI-TENANCY.md), [connectors](docs/enterprise/CONNECTORS.md) and [operations](docs/enterprise/OPERATIONS.md).
 
 ## Repository layout
@@ -192,7 +196,9 @@ demo/                  start/stop scripts, offline console and an intentionally 
 docs/                  documentation site sources (mkdocs.yml; build with scripts/build_docs.py)
 ```
 
-Code identifiers (the `myelin` command, `myelin_engine`, `MYELIN_*` settings) keep their original names so existing pipelines and configuration keep working.
+Code identifiers keep their old names so existing pipelines and configuration keep working. New names work as
+aliases: the CLI runs as `ratflea` or `myelin`, and settings check `RATFLEA_*` first and fall back to `MYELIN_*`.
+See [brand and compatibility](docs/BRAND.md).
 
 ## Security model
 
@@ -222,6 +228,9 @@ MYELIN_TEST_PG="host=localhost port=5432 user=postgres password=..." python -m p
 | [Cloud security](docs/CLOUD-SECURITY.md) | Cloud, Kubernetes, identities and runtime. |
 | [Trust center](docs/TRUST-CENTER.md) | Security posture, verification and disclosure. |
 | [Editions](docs/EDITIONS.md) | Community and enterprise editions. |
+| [Commercial](docs/COMMERCIAL.md) | Licensing, support, service levels and how to get a quote. |
+| [Comparison](docs/COMPARISON.md) | Value beside wiring open-source scanners yourself, with honest proof limits. |
+| [Brand and compatibility](docs/BRAND.md) | New `ratflea` names beside the older `myelin` names. |
 
 ## Contributing
 
@@ -229,7 +238,7 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code
 
 ## Licence
 
-RAT Flea DevSec Community edition is licensed under the GNU Affero General Public License v3.0 only ([LICENSE](LICENSE)). If you run a modified version as a network service, the AGPL requires you to offer its source to the users of that service. Commercial licences (for use without AGPL obligations), support and customisation are available from the author through <https://github.com/sudheerkumard/nervve-devsecops>. Third-party components are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); see [NOTICE.md](NOTICE.md) for names and trademarks.
+RAT Flea DevSec Community edition is licensed under the GNU Affero General Public License v3.0 only ([LICENSE](LICENSE)). If you run a modified version as a network service, the AGPL requires you to offer its source to the users of that service. Commercial licences (for use without AGPL obligations), support and customisation are available from the author through <https://github.com/sudheerkumard/nervve-devsecops>; see [Commercial](docs/COMMERCIAL.md) for editions, support levels and contact-for-quote (no public price list). Third-party components are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); see [NOTICE.md](NOTICE.md) for names and trademarks.
 
 ---
 

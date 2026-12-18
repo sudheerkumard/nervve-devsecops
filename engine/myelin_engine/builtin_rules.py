@@ -74,6 +74,12 @@ SAST = [
     ("NM-SAST-053", r"kSecAttrAccessibleAlways|Insecure\.(MD5|SHA1)|CC_MD5\(|completionHandler\(\s*\.useCredential\s*,\s*URLCredential\(\s*trust:", "Insecure iOS crypto, keychain or TLS trust", "high", "CWE-295", (".swift",)),
     ("NM-SAST-054", r"danger_accept_invalid_(certs|hostnames)\(true\)|SslVerifyMode::NONE", "TLS verification disabled", "high", "CWE-295", (".rs",)),
     ("NM-SAST-055", r"\b(curl|wget)\b[^|\n]*\|\s*(sudo\s+)?(ba|z)?sh\b|\bcurl\b[^\n]*\s(-k|--insecure)\b|--no-check-certificate", "Unverified download or script piped to a shell", "medium", "CWE-494", (".sh", ".bash")),
+    # numeric, bounds and math bugs (off-by-one, divide-by-zero, modulo bias, decimal precision, integer overflow)
+    ("NM-SAST-056", r"for\s*\([^;]*;\s*\w+\s*<=\s*[\w.]+\.(length|size|count|length\(\))\s*;|range\(\s*len\([^)]+\)\s*\+\s*1\s*\)", "Loop bound uses <= length: off-by-one access or out-of-range index", "medium", "CWE-193", (".py", ".js", ".ts", ".java", ".kt", ".c", ".cpp", ".cs")),
+    ("NM-SAST-057", r"(?:/|%)\s*(?:int|float|Decimal)\(\s*(?:request\.|req\.|params|input\(|\$_(GET|POST|REQUEST|COOKIE)|\w+\.query_params)", "Division or modulo by a request-derived number: check for zero first", "medium", "CWE-369", (".py", ".js", ".ts", ".java", ".cs", ".php")),
+    ("NM-SAST-058", r"\brandom\.(?:randint|randrange|random)\([^)]*\)\s*%\s*\w+|getrandbits\([^)]*\)\s*%\s*\w+|Math\.random\(\)\s*\*\s*[^;%\n]+\s*%\s*\w+", "Modulo on a random number: modulo bias; use a uniform range helper", "low", "CWE-338", (".py", ".js", ".ts", ".java")),
+    ("NM-SAST-059", r"Decimal\(\s*(?:\d+\.\d+|float\()|new\s+BigDecimal\(\s*\d+\.\d+\s*\)|BigDecimal\.valueOf\(\s*\d+\.\d+\s*\)|new\s+decimal\(\s*\d+\.\d+", "Decimal built from a floating-point value: rounding error; use a string or integer units", "low", "CWE-681", (".py", ".java", ".kt", ".cs")),
+    ("NM-SAST-060", r"\b(?:malloc|realloc|alloca)\(\s*[^;\n]*\*\s*[A-Za-z_]\w*", "Allocation size multiplies a variable: check for integer overflow before allocating", "medium", "CWE-190", (".c", ".cc", ".cpp", ".h", ".hpp")),
 ]
 IAC = [   # line patterns for Terraform/Bicep/ARM; Dockerfile, Compose and Kubernetes are parsed in iac_checks
     ("NM-IAC-003", r"(?i)0\.0\.0\.0/0", "Network rule open to the internet (0.0.0.0/0)", "high", (".tf", ".bicep", ".yaml", ".yml", ".json")),

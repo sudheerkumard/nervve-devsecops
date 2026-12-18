@@ -65,6 +65,42 @@ class PasswordChangeIn(BaseModel):
     new_password: str
 
 
+class PasswordResetRequestIn(BaseModel):
+    email: str
+    tenant_slug: str | None = None
+
+
+class PasswordResetConfirmIn(BaseModel):
+    token: str
+    new_password: str
+
+
+class EmailRequestIn(BaseModel):
+    email: str
+
+
+class EmailTokenIn(BaseModel):
+    token: str
+
+
+class InviteAcceptIn(BaseModel):
+    token: str
+    new_password: str
+
+
+class LocalMfaSetupIn(BaseModel):
+    email: str
+    password: str
+    tenant_slug: str | None = None
+
+
+class LocalMfaSetupEnableIn(BaseModel):
+    email: str
+    password: str
+    code: str
+    tenant_slug: str | None = None
+
+
 class AuthService:
     def __init__(self, settings, http: httpx.Client | None = None, jwks=None):
         self.s = settings
@@ -176,7 +212,8 @@ class AuthService:
             ws.last_seen_at = now
             c = ws.claims
             return Principal(tenant_id=tenant, subject=c["sub"], issuer=c["iss"], roles=frozenset(c.get("roles", [])),
-                             email=c.get("email", ""), name=c.get("name", ""), method="session", mfa=c.get("mfa", False))
+                             email=c.get("email", ""), name=c.get("name", ""), method="session", mfa=c.get("mfa", False),
+                             email_verified=bool(c.get("email_verified", False)))
 
     # ------------------------------------------------------------------ API keys
     def create_api_key(self, p: Principal, name: str, roles: list[str], days: int = 90) -> str:
@@ -244,7 +281,8 @@ class AuthService:
             s.flush()
             s.add(WebSession(id_hash=hmac_sha256(self.k_session, sid), tenant_id=principal.tenant_id, user_id=u.id,
                              claims={"sub": principal.subject, "iss": principal.issuer, "email": principal.email,
-                                     "name": principal.name, "roles": sorted(principal.roles), "mfa": principal.mfa},
+                                     "name": principal.name, "roles": sorted(principal.roles), "mfa": principal.mfa,
+                                     "email_verified": bool(principal.email_verified)},
                              csrf_hash=hmac_sha256(self.k_session, "csrf:" + csrf),
                              refresh_token_enc=encrypt(self.k_refresh, refresh_token, str(principal.tenant_id)) if refresh_token else None,
                              absolute_expiry=now + timedelta(hours=self.s.session_absolute_hours)))
@@ -260,10 +298,68 @@ class AuthService:
                             max_age=self.s.session_absolute_hours * 3600)
 
     def _revoke_local_sessions(self, s, principal: Principal) -> None:
+        """Revoke every local console session and personal token of this user (same tenant)."""
         for ws in s.scalars(select(WebSession).where(WebSession.revoked.is_(False))).all():
             c = ws.claims or {}
             if c.get("sub") == principal.subject and c.get("iss") == "local":
                 ws.revoked = True
+        now = datetime.now(timezone.utc)
+        email = (principal.email or "").lower()
+        for k in s.scalars(select(ApiKey).where(ApiKey.kind == "personal", ApiKey.revoked_at.is_(None))).all():
+            if k.owner_issuer == "local" and (k.owner_subject == principal.subject or
+                                              (email and (k.owner_email or "").lower() == email)):
+                k.revoked_at = now
+
+    def _send_local_link(self, to: str, org: str, link: str, kind: str) -> bool:
+        """Send a reset or verification link. Never raises: a mail failure must not reveal account state."""
+        from . import mail
+        password = ""
+        if mail.configured(self.s) and getattr(self.s, "smtp_user", ""):
+            try:
+                password = sm.resolve(self.s.smtp_password_ref)
+            except Exception:
+                password = ""
+        where = f" in the workspace {org}" if org else ""
+        if kind == "reset":
+            subject = "Reset your RAT Flea DevSec password"
+            body = (f"Hello,\n\nWe received a request to reset the password for the RAT Flea DevSec account {to}{where}.\n\n"
+                    f"Open this link within 30 minutes to choose a new password:\n{link}\n\n"
+                    "After the change, all sessions and personal tokens are signed out.\n"
+                    "If you did not ask for this, ignore this email. Your password stays the same.\n")
+        elif kind == "invite":
+            subject = "You are invited to RAT Flea DevSec"
+            body = (f"Hello,\n\nYou were invited to join the RAT Flea DevSec workspace {org or ''} as {to}.\n\n"
+                    f"Open this link within 7 days to set your password:\n{link}\n\n"
+                    "If you did not expect this invitation, ignore this email.\n")
+        else:
+            subject = "Verify your email address for RAT Flea DevSec"
+            body = (f"Hello,\n\nPlease verify the email address {to}{where} for RAT Flea DevSec.\n\n"
+                    f"Open this link within 24 hours:\n{link}\n\n"
+                    "If you did not create this account, ignore this email.\n")
+        sent = mail.send_text(self.s, to, subject, body, password=password)
+        if not sent and getattr(self.s, "mail_log_links", False):
+            log.warning("mail link (%s) for %s: %s", kind, to, link)
+        return sent
+
+    def _tenant_requires_mfa(self, tenant_id) -> bool:
+        from ..db.models import Tenant, TenantFeatureSetting
+        with tenant_tx(self.db, tenant_id) as s:
+            t = s.get(Tenant, tenant_id)
+            require = bool((t.settings or {}).get("require_mfa")) if t else False
+            fs = s.get(TenantFeatureSetting, (tenant_id, "require_mfa"))
+            if fs is not None:
+                require = bool(fs.value)
+        return require
+
+    @staticmethod
+    def _create_local_token(s, tenant_id, user_id, purpose: str, ttl: int) -> str:
+        """Insert a hashed single-use token inside an open tenant transaction and return the raw token."""
+        token = local.new_reset_token()
+        s.execute(text("INSERT INTO local_account_tokens (tenant_id, user_id, purpose, token_hash, expires_at) "
+                       "VALUES (:t, :u, :p, :h, :x)"),
+                  {"t": tenant_id, "u": user_id, "p": purpose, "h": local.token_hash(token),
+                   "x": datetime.now(timezone.utc) + timedelta(seconds=ttl)})
+        return token
 
     # ------------------------------------------------------------------ console login (BFF)
     def router(self) -> APIRouter:
@@ -394,13 +490,19 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
         def me(request: Request):
             p = self.authenticate(request)
             return {"tenant_id": str(p.tenant_id), "subject": p.subject, "email": p.email, "name": p.name,
-                    "roles": sorted(p.roles), "permissions": sorted(p.permissions), "method": p.method, "mfa": p.mfa}
+                    "roles": sorted(p.roles), "permissions": sorted(p.permissions), "method": p.method, "mfa": p.mfa,
+                    "email_verified": p.email_verified}
 
         # ------------------------------------------------------------ built-in local accounts (email + password)
         @r.get("/local/config")
         def local_config():
+            from . import mail
             return {"enabled": bool(self.s.local_auth_enabled),
-                    "registration": bool(self.s.local_auth_enabled and self.s.allow_registration)}
+                    "registration": bool(self.s.local_auth_enabled and self.s.allow_registration),
+                    "password_reset": bool(self.s.local_auth_enabled),
+                    "email_verification": bool(self.s.local_auth_enabled),
+                    "verification_required": bool(getattr(self.s, "require_email_verification", False)),
+                    "email_delivery": bool(mail.configured(self.s))}
 
         @r.post("/local/login")
         def local_login(body: LocalLoginIn, request: Request):
@@ -413,8 +515,8 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
             email = body.email.strip().lower()
             with system_tx(self.db) as s:
                 rows = [dict(r._mapping) for r in s.execute(text(
-                    "SELECT user_id, tenant_id, tenant_slug, display_name, roles, password_hash, mfa_enabled, mfa_secret_enc "
-                    "FROM myelin_local_accounts(:e)"), {"e": email}).all()]
+                    "SELECT user_id, tenant_id, tenant_slug, tenant_name, display_name, roles, password_hash, "
+                    "mfa_enabled, mfa_secret_enc, email_verified, disabled FROM myelin_local_accounts(:e)"), {"e": email}).all()]
             slug = (body.tenant_slug or "").strip().lower()
             if slug:
                 rows = [row for row in rows if (row["tenant_slug"] or "").lower() == slug]
@@ -422,6 +524,13 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
             if matched is None:
                 local.hash_password(body.password)               # equalise work for unknown accounts
                 raise HTTPException(401, "Invalid email, password, tenant, or MFA code")
+            if matched.get("disabled"):
+                raise HTTPException(403, "This account is disabled. Contact an administrator.")
+            if getattr(self.s, "require_email_verification", False) and not matched.get("email_verified"):
+                raise HTTPException(403, "Verify your email address before signing in. Check your inbox for the verification link.")
+            if not matched["mfa_enabled"] and self._tenant_requires_mfa(matched["tenant_id"]):
+                raise HTTPException(403, "This workspace requires MFA. Set up an authenticator app before signing in.",
+                                    headers={"X-MFA-Setup-Required": "true"})
             if matched["mfa_enabled"]:
                 if not body.totp_code:
                     raise HTTPException(401, "MFA code required", headers={"X-MFA-Required": "true"})
@@ -433,10 +542,11 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
                 raise HTTPException(403, "This account has no RAT Flea DevSec role. Ask an administrator to assign one.")
             principal = Principal(tenant_id=matched["tenant_id"], subject=email, issuer="local", roles=roles,
                                   email=email, name=matched["display_name"] or email, method="local",
-                                  mfa=bool(matched["mfa_enabled"]))
+                                  mfa=bool(matched["mfa_enabled"]), email_verified=bool(matched.get("email_verified")))
             resp = JSONResponse({"ok": True, "tenant_id": str(principal.tenant_id), "subject": principal.subject,
                                  "email": principal.email, "name": principal.name, "roles": sorted(roles),
-                                 "permissions": sorted(principal.permissions), "method": "local", "mfa": principal.mfa})
+                                 "permissions": sorted(principal.permissions), "method": "local", "mfa": principal.mfa,
+                                 "email_verified": principal.email_verified})
             self._issue_session(principal, resp)
             return resp
 
@@ -470,12 +580,17 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
             with tenant_tx(self.db, tenant_id) as s:
                 audit_append(s, tenant_id, email, "tenant.created", {"slug": slug, "name": tenant_name})
                 audit_append(s, tenant_id, email, "user.registered", {"role": "tenant_admin", "user_id": str(user_id)})
+                verify_token = self._create_local_token(s, tenant_id, user_id, "verify", local.VERIFY_TTL)
+            link = f"{self.s.public_url}/?verify_token={verify_token}"
+            self._send_local_link(email, tenant_name, link, "verify")
             principal = Principal(tenant_id=tenant_id, subject=email, issuer="local", roles=frozenset({"tenant_admin"}),
-                                  email=email, name=name, method="local", mfa=False)
+                                  email=email, name=name, method="local", mfa=False, email_verified=False)
             resp = JSONResponse({"ok": True, "tenant_id": str(tenant_id), "subject": email, "email": email,
                                  "name": name, "roles": ["tenant_admin"], "permissions": sorted(principal.permissions),
-                                 "method": "local", "mfa": False}, status_code=201)
-            self._issue_session(principal, resp)
+                                 "method": "local", "mfa": False, "email_verified": False,
+                                 "verification_sent": True}, status_code=201)
+            if not getattr(self.s, "require_email_verification", False):
+                self._issue_session(principal, resp)        # verification required: user signs in after verifying
             return resp
 
         def _local_account(request: Request) -> Principal:
@@ -529,7 +644,7 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
                     raise HTTPException(400, "Password or MFA code is invalid")
                 u.mfa_enabled, u.mfa_secret_enc = False, None
                 self._revoke_local_sessions(s, p)
-            return {"mfa_enabled": False, "notice": "All sessions were revoked. Sign in again."}
+            return {"mfa_enabled": False, "notice": "All sessions and personal tokens were revoked. Sign in again."}
 
         @r.post("/local/change-password")
         def local_change_password(body: PasswordChangeIn, request: Request):
@@ -543,7 +658,215 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
                     raise HTTPException(400, "Current password is invalid")
                 u.password_hash = local.hash_password(body.new_password)
                 self._revoke_local_sessions(s, p)
-            return {"changed": True, "notice": "All sessions were revoked. Sign in again."}
+            return {"changed": True, "notice": "All sessions and personal tokens were revoked. Sign in again."}
+
+        # ------------------------------------------------------------ passwordless-step MFA setup (only when the workspace requires MFA)
+        def _mfa_account(body, ip: str):
+            email = body.email.strip().lower()
+            with system_tx(self.db) as s:
+                rows = [dict(r._mapping) for r in s.execute(text(
+                    "SELECT user_id, tenant_id, tenant_slug, tenant_name, display_name, roles, password_hash, "
+                    "mfa_enabled, mfa_secret_enc, email_verified, disabled FROM myelin_local_accounts(:e)"), {"e": email}).all()]
+            slug = (body.tenant_slug or "").strip().lower()
+            if slug:
+                rows = [row for row in rows if (row["tenant_slug"] or "").lower() == slug]
+            matched = next((row for row in rows if local.verify_password(body.password, row["password_hash"] or "")), None)
+            if matched is None:
+                local.hash_password(body.password)
+                raise HTTPException(401, "Invalid email or password")
+            if matched.get("disabled"):
+                raise HTTPException(403, "This account is disabled. Contact an administrator.")
+            if matched["mfa_enabled"]:
+                raise HTTPException(409, "MFA is already enabled")
+            if not self._tenant_requires_mfa(matched["tenant_id"]):
+                raise HTTPException(403, "Sign in first to set up MFA.")
+            return email, matched
+
+        @r.post("/local/mfa/setup-required")
+        def local_mfa_setup_required(body: LocalMfaSetupIn, request: Request):
+            if not self.s.local_auth_enabled:
+                raise HTTPException(404, "local sign-in is not enabled")
+            ip = request.client.host if request.client else "unknown"
+            if not local.rate_allow(f"mfa-setup:{body.email.strip().lower()}:{ip}", 10, 300):
+                raise HTTPException(429, "Too many attempts. Try again later.")
+            email, matched = _mfa_account(body, ip)
+            with tenant_tx(self.db, matched["tenant_id"]) as s:
+                u = s.get(User, matched["user_id"])
+                if u is None:
+                    raise HTTPException(401, "Invalid email or password")
+                secret = local.new_totp_secret()
+                u.mfa_secret_enc = local.encrypt_mfa_secret(self.k_refresh, secret, str(u.id))
+            return {"secret": secret, "otpauth_uri": local.totp_uri(secret, email),
+                    "notice": "Add this secret to an authenticator app, then confirm with a code."}
+
+        @r.post("/local/mfa/setup-required/enable")
+        def local_mfa_setup_required_enable(body: LocalMfaSetupEnableIn, request: Request):
+            if not self.s.local_auth_enabled:
+                raise HTTPException(404, "local sign-in is not enabled")
+            ip = request.client.host if request.client else "unknown"
+            if not local.rate_allow(f"mfa-setup:{body.email.strip().lower()}:{ip}", 10, 300):
+                raise HTTPException(429, "Too many attempts. Try again later.")
+            email, matched = _mfa_account(body, ip)
+            with tenant_tx(self.db, matched["tenant_id"]) as s:
+                u = s.get(User, matched["user_id"])
+                secret = local.decrypt_mfa_secret(self.k_refresh, u.mfa_secret_enc if u else None, str(matched["user_id"]))
+                if not secret or not local.verify_totp(secret, body.code):
+                    raise HTTPException(400, "Invalid MFA code")
+                u.mfa_enabled = True
+            return {"mfa_enabled": True, "notice": "MFA enabled. Sign in with your password and code."}
+
+        @r.post("/local/invite/accept")
+        def local_invite_accept(body: InviteAcceptIn, request: Request):
+            if not self.s.local_auth_enabled:
+                raise HTTPException(404, "local sign-in is not enabled")
+            ip = request.client.host if request.client else "unknown"
+            if not local.rate_allow(f"invite-accept:{ip}", 20, 300):
+                raise HTTPException(429, "Too many attempts. Try again later.")
+            problem = local.password_problem(body.new_password)
+            if problem:
+                raise HTTPException(422, problem)
+            token = (body.token or "").strip()
+            if not token or len(token) > 200:
+                raise HTTPException(400, "This invitation link is invalid or has expired.")
+            with system_tx(self.db) as s:
+                row = s.execute(text("SELECT user_id, tenant_id, email, tenant_slug FROM myelin_local_token_consume(:h, :p)"),
+                                {"h": local.token_hash(token), "p": "invite"}).mappings().first()
+            if not row:
+                raise HTTPException(400, "This invitation link is invalid or has expired.")
+            from ..evidence.audit import append as audit_append
+            now = datetime.now(timezone.utc)
+            with tenant_tx(self.db, row["tenant_id"]) as s:
+                u = s.get(User, row["user_id"])
+                if u is None or u.issuer != "local":
+                    raise HTTPException(400, "This invitation link is invalid or has expired.")
+                u.password_hash, u.email_verified, u.email_verified_at, u.disabled = local.hash_password(body.new_password), True, now, False
+                try:
+                    audit_append(s, u.tenant_id, u.email or u.subject, "auth.invite_accepted", {"ip": ip})
+                except Exception:
+                    pass
+            return {"ok": True, "notice": "Password set. Sign in to continue."}
+
+        # ------------------------------------------------------------ password reset & email verification
+        @r.post("/local/password-reset/request", status_code=202)
+        def local_password_reset_request(body: PasswordResetRequestIn, request: Request):
+            if not self.s.local_auth_enabled:
+                raise HTTPException(404, "local sign-in is not enabled")
+            ip = request.client.host if request.client else "unknown"
+            email = body.email.strip().lower()
+            if not local.rate_allow(f"pwreset-ip:{ip}", 20, 900) or not local.rate_allow(
+                    f"pwreset-email:{email}:{ip}", 5, 900) or not local.rate_allow(f"pwreset-email-all:{email}", 10, 3600):
+                raise HTTPException(429, "Too many reset requests. Try again later.")
+            notice = {"ok": True, "notice": "If that email belongs to a local account, we sent a reset link. Check your inbox."}
+            if "@" not in email or len(email) > 320:
+                return notice
+            slug = (body.tenant_slug or "").strip().lower()
+            with system_tx(self.db) as s:
+                rows = [dict(r._mapping) for r in s.execute(text(
+                    "SELECT user_id, tenant_id, tenant_slug, tenant_name, display_name FROM myelin_local_accounts(:e)"),
+                    {"e": email}).all()]
+            if slug:
+                rows = [row for row in rows if (row["tenant_slug"] or "").lower() == slug]
+            from ..evidence.audit import append as audit_append
+            for row in rows[:5]:
+                with tenant_tx(self.db, row["tenant_id"]) as s:
+                    token = self._create_local_token(s, row["tenant_id"], row["user_id"], "reset", local.RESET_TTL)
+                    try:
+                        audit_append(s, row["tenant_id"], email, "auth.password_reset_requested", {"ip": ip})
+                    except Exception:
+                        pass
+                self._send_local_link(email, row.get("tenant_name") or row.get("tenant_slug") or "",
+                                      f"{self.s.public_url}/?reset_token={token}", "reset")
+            return notice
+
+        @r.post("/local/password-reset/confirm")
+        def local_password_reset_confirm(body: PasswordResetConfirmIn, request: Request):
+            if not self.s.local_auth_enabled:
+                raise HTTPException(404, "local sign-in is not enabled")
+            ip = request.client.host if request.client else "unknown"
+            if not local.rate_allow(f"pwreset-confirm:{ip}", 20, 300):
+                raise HTTPException(429, "Too many attempts. Try again later.")
+            problem = local.password_problem(body.new_password)
+            if problem:
+                raise HTTPException(422, problem)
+            token = (body.token or "").strip()
+            if not token or len(token) > 200:
+                raise HTTPException(400, "This reset link is invalid or has expired.")
+            with system_tx(self.db) as s:
+                row = s.execute(text("SELECT user_id, tenant_id, email, tenant_slug FROM myelin_local_token_consume(:h, :p)"),
+                                {"h": local.token_hash(token), "p": "reset"}).mappings().first()
+            if not row:
+                raise HTTPException(400, "This reset link is invalid or has expired.")
+            from ..evidence.audit import append as audit_append
+            now = datetime.now(timezone.utc)
+            with tenant_tx(self.db, row["tenant_id"]) as s:
+                u = s.get(User, row["user_id"])
+                if u is None or u.issuer != "local":
+                    raise HTTPException(400, "This reset link is invalid or has expired.")
+                u.password_hash = local.hash_password(body.new_password)
+                u.email_verified, u.email_verified_at = True, now
+                principal = Principal(tenant_id=u.tenant_id, subject=u.subject, issuer="local", roles=frozenset(u.roles or []),
+                                      email=u.email or "", name=u.display_name or "", method="local")
+                self._revoke_local_sessions(s, principal)
+                s.execute(text("UPDATE local_account_tokens SET used_at = :n WHERE user_id = :u AND used_at IS NULL"),
+                          {"n": now, "u": u.id})
+                try:
+                    audit_append(s, u.tenant_id, u.email or u.subject, "auth.password_reset", {"ip": ip})
+                except Exception:
+                    pass
+            return {"ok": True, "notice": "Password changed. All sessions and personal tokens were revoked. Sign in again."}
+
+        @r.post("/local/verify-email/request", status_code=202)
+        def local_verify_email_request(body: EmailRequestIn, request: Request):
+            if not self.s.local_auth_enabled:
+                raise HTTPException(404, "local sign-in is not enabled")
+            ip = request.client.host if request.client else "unknown"
+            email = body.email.strip().lower()
+            if not local.rate_allow(f"verify-ip:{ip}", 20, 900) or not local.rate_allow(
+                    f"verify-email:{email}:{ip}", 5, 900) or not local.rate_allow(f"verify-email-all:{email}", 10, 3600):
+                raise HTTPException(429, "Too many requests. Try again later.")
+            notice = {"ok": True, "notice": "If that email belongs to a local account, we sent a verification link. Check your inbox."}
+            if "@" not in email or len(email) > 320:
+                return notice
+            with system_tx(self.db) as s:
+                rows = [dict(r._mapping) for r in s.execute(text(
+                    "SELECT user_id, tenant_id, tenant_slug, tenant_name, email_verified FROM myelin_local_accounts(:e)"),
+                    {"e": email}).all()]
+            for row in rows[:5]:
+                if row.get("email_verified"):
+                    continue
+                with tenant_tx(self.db, row["tenant_id"]) as s:
+                    token = self._create_local_token(s, row["tenant_id"], row["user_id"], "verify", local.VERIFY_TTL)
+                self._send_local_link(email, row.get("tenant_name") or row.get("tenant_slug") or "",
+                                      f"{self.s.public_url}/?verify_token={token}", "verify")
+            return notice
+
+        @r.post("/local/verify-email/confirm")
+        def local_verify_email_confirm(body: EmailTokenIn, request: Request):
+            if not self.s.local_auth_enabled:
+                raise HTTPException(404, "local sign-in is not enabled")
+            ip = request.client.host if request.client else "unknown"
+            if not local.rate_allow(f"verify-confirm:{ip}", 20, 300):
+                raise HTTPException(429, "Too many attempts. Try again later.")
+            token = (body.token or "").strip()
+            if not token or len(token) > 200:
+                raise HTTPException(400, "This verification link is invalid or has expired.")
+            with system_tx(self.db) as s:
+                row = s.execute(text("SELECT user_id, tenant_id, email, tenant_slug FROM myelin_local_token_consume(:h, :p)"),
+                                {"h": local.token_hash(token), "p": "verify"}).mappings().first()
+            if not row:
+                raise HTTPException(400, "This verification link is invalid or has expired.")
+            from ..evidence.audit import append as audit_append
+            now = datetime.now(timezone.utc)
+            with tenant_tx(self.db, row["tenant_id"]) as s:
+                u = s.get(User, row["user_id"])
+                if u is None or u.issuer != "local":
+                    raise HTTPException(400, "This verification link is invalid or has expired.")
+                u.email_verified, u.email_verified_at = True, now
+                try:
+                    audit_append(s, u.tenant_id, u.email or u.subject, "auth.email_verified", {"ip": ip})
+                except Exception:
+                    pass
+            return {"verified": True, "notice": "Email address verified. You can sign in."}
 
         return r
 

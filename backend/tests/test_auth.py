@@ -191,6 +191,13 @@ def test_local_password_and_totp_helpers():
     local.rate_reset()
     assert all(local.rate_allow("k", 2, 60) for _ in range(2)) and not local.rate_allow("k", 2, 60)
     local.rate_reset()
+    reset = local.new_reset_token()
+    assert local.token_hash(reset) == local.token_hash(reset) and len(local.token_hash(reset)) == 64
+    assert local.token_hash(reset) != reset and local.new_reset_token() != reset
+    from app.auth import mail
+    from types import SimpleNamespace
+    assert not mail.configured(SimpleNamespace(smtp_host="")) and mail.configured(SimpleNamespace(smtp_host="smtp.test"))
+    assert not mail.send_text(SimpleNamespace(smtp_host=""), "a@b.test", "Subject", "Body")
 
 
 def test_shipped_identity_provider_files_load():

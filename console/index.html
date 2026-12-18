@@ -615,6 +615,7 @@ function snapshotSupplyGraph() {
 
 /* ───────── navigation ───────── */
 const ICON = {eecc: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>', eeunits: '<path d="M3 21V8l9-5 9 5v13M9 21v-6h6v6M3 21h18"/>', eeai: '<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>', eereports: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', eechange: '<path d="M4 7h11l-3-3M20 17H9l3 3"/><circle cx="18" cy="7" r="2"/><circle cx="6" cy="17" r="2"/>', eeedition: '<rect x="3" y="4" width="8" height="16" rx="2"/><rect x="13" y="4" width="8" height="16" rx="2"/>',tokens: '<path d="M15 7a4 4 0 1 1-3.9 4.9L3 20v-3l2-2v-2h2l1.1-1.1A4 4 0 0 1 15 7z"/><circle cx="16" cy="10" r="1"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   welcome:'<path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M9 22V12h6v10"/>',
   overview:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
   releases:'<path d="M4 12h4l3-7 4 14 3-7h2"/>',
@@ -657,13 +658,13 @@ const NAV = [
   ["Security", [["overview", "Executive overview"], ["findings", "Findings"], ["pipelines", "Pipelines & posture"], ["releases", "Releases & approvals"], ["integrity", "Release integrity"], ["defence", "Supply-chain defence"], ["supply", "Artifact integrity"], ["posture", "Repository posture"], ["crypto", "Cryptography & PQC"], ["graph", "Risk graph"], ["intel", "Vulnerability intelligence"], ["licenses", "Licence governance"], ["sboms", "SBOM analysis"], ["campaigns", "Remediation campaigns"], ["vex", "VEX / CSAF intelligence"], ["scanners", "Scanner intake"], ["baseline", "Baseline gate"], ["repos", "Repositories"], ["apptest", "Live app testing"]]],
   ["Cloud & runtime", [["cnapp", "Cloud overview"], ["cloud", "Cloud posture"], ["kubernetes", "Kubernetes posture"], ["identities", "Identities & entitlements"], ["runtime", "Runtime protection"]]],
   ["Demo", [["live", "Live scan"]]],
-  ["Governance", [["compliance", "Compliance"], ["cra", "EU CRA readiness"], ["india", "Indian regulation"], ["teams", "Team fix rates"], ["mcpguard", "MCP governance"], ["policies", "Policy as code"], ["policyLifecycle", "Policy lifecycle"], ["exceptions", "Exception register"], ["memory", "Triage memory"], ["audit", "Audit log"], ["tokens", "Access tokens"], ["integrations", "Integrations"]]],
+  ["Governance", [["compliance", "Compliance"], ["cra", "EU CRA readiness"], ["india", "Indian regulation"], ["teams", "Team fix rates"], ["mcpguard", "MCP governance"], ["policies", "Policy as code"], ["policyLifecycle", "Policy lifecycle"], ["exceptions", "Exception register"], ["memory", "Triage memory"], ["audit", "Audit log"], ["users", "Users & access"], ["tokens", "Access tokens"], ["integrations", "Integrations"]]],
   ["Enterprise", [["eecc", "Command centre"], ["eeunits", "Business units"], ["eereports", "Reports & escalation"], ["eechange", "Change control"], ["eesync", "Ticket sync"], ["eescim", "User provisioning"], ["eedrift", "Drift & break-glass alerts"], ["eefit", "Your numbers with Enterprise"], ["eeai", "AI assistant access"], ["eeedition", "Community vs Enterprise"]]],
   ["About", [["why", "Why RAT Flea DevSec"]]]
 ];
 /* Enterprise pages a Community console shows as previews; an Enterprise build replaces them with the working pages. */
 const ENT_LOCKED = new Set(["eecc", "eeunits", "eeai", "eereports", "eechange", "eesync", "eescim", "eedrift", "eefit", "eerequest"]);
-const TITLES = {eefit:["Your numbers with Enterprise","Enterprise edition — what the extra automation would do with your own counts"],eerequest:["Request Enterprise","Tell us about your organisation and we will set up a trial or a quote"],eesync:["Ticket sync","Enterprise edition — ticket state and owner read back onto every finding; a closed ticket is never taken as a fix"],eescim:["User provisioning","Enterprise edition — people and groups follow Entra ID or Okta, and leavers lose access at once"],eedrift:["Drift & break-glass alerts","Enterprise edition — instant alerts when something runs that nobody approved"],integrity:["Release integrity","Sealed manifests, per-target rollout, drift and unauthorised changes, classification and break-glass"],eecc:["Command centre","Enterprise edition — one page for leadership across every business unit"],eeunits:["Business units","Enterprise edition — repositories grouped by unit, with delegated administrators and SLA goals"],eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],teams:["Team fix rates","How quickly each team closes findings, so effort goes where it is needed"],mcpguard:["MCP governance","Check the tools an AI assistant may use for hidden instructions, and pin them so a later change is noticed"],india:["Indian regulation","CERT-In bill of materials guidelines, RBI, SEBI CSCRF and the DPDP Act: what scanning supports and what needs your own evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
+const TITLES = {eefit:["Your numbers with Enterprise","Enterprise edition — what the extra automation would do with your own counts"],eerequest:["Request Enterprise","Tell us about your organisation and we will set up a trial or a quote"],eesync:["Ticket sync","Enterprise edition — ticket state and owner read back onto every finding; a closed ticket is never taken as a fix"],eescim:["User provisioning","Enterprise edition — people and groups follow Entra ID or Okta, and leavers lose access at once"],eedrift:["Drift & break-glass alerts","Enterprise edition — instant alerts when something runs that nobody approved"],integrity:["Release integrity","Sealed manifests, per-target rollout, drift and unauthorised changes, classification and break-glass"],eecc:["Command centre","Enterprise edition — one page for leadership across every business unit"],eeunits:["Business units","Enterprise edition — repositories grouped by unit, with delegated administrators and SLA goals"],eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],teams:["Team fix rates","How quickly each team closes findings, so effort goes where it is needed"],mcpguard:["MCP governance","Check the tools an AI assistant may use for hidden instructions, and pin them so a later change is noticed"],india:["Indian regulation","CERT-In bill of materials guidelines, RBI, SEBI CSCRF and the DPDP Act: what scanning supports and what needs your own evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],users:["Users & access","Built-in local accounts: invite, roles, disable/enable and the MFA policy"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
 function renderNav(cur) {
   const NAVX = NAV.filter(([g]) => !(MODE === "live" && g === "Demo")).map(([g, items]) => [g, g === "Start" && MODE === "live" ? [["welcome", "Getting started"]] : items]);
   const ct = {findings: S.api["/api/summary"].kpis.open_findings, pipelines: S.api["/api/summary"].kpis.blocked_24h};
@@ -2577,6 +2578,67 @@ VIEWS.tokens = async () => {
   });
 };
 
+VIEWS.users = async () => {
+  if (MODE !== "live" || AUTHMODE !== "session") {
+    $("#view").innerHTML = `<div class="card"><h3>Users &amp; access</h3><p class="muted">Invite local users, change their role, disable access and require MFA in the live console after signing in to the Enterprise edition.</p></div>`;
+    return;
+  }
+  if (!can("users:manage")) {
+    $("#view").innerHTML = `<div class="card"><h3>Users &amp; access</h3><p class="muted">You need the workspace administrator role to manage users.</p></div>`;
+    return;
+  }
+  const d = await api("/api/v1/users");
+  const canSet = can("settings:manage");
+  const roleOpts = sel => d.roles.map(r => `<option value="${esc(r)}" ${r === sel ? "selected" : ""}>${esc(r.replace(/_/g, " "))}</option>`).join("");
+  const rows = d.users.map(u => {
+    if (!u.local) return `<tr><td><b>${esc(u.name || u.email)}</b><div class="muted small">${esc(u.email)}</div></td><td class="small">Single sign-on</td><td class="small">${esc(u.roles.join(", "))}</td><td class="small">Managed by the identity provider</td><td></td></tr>`;
+    const state = u.disabled ? '<span class="chip bad">disabled</span>' : u.invited ? '<span class="chip warn">invited</span>' : u.email_verified ? '<span class="chip ok">active</span>' : '<span class="chip warn">unverified</span>';
+    const primary = (u.roles && u.roles[0]) || "viewer";
+    return `<tr><td><b>${esc(u.name || u.email)}</b><div class="muted small">${esc(u.email)}</div><div class="muted small">${state}${u.mfa_enabled ? ' <span class="chip ok">MFA on</span>' : ' <span class="chip">MFA off</span>'}</div></td>
+      <td class="small">Local account</td>
+      <td><select data-user-role="${esc(u.id)}">${roleOpts(primary)}</select></td>
+      <td class="small">${u.last_login_at ? ago(u.last_login_at) : "never"}</td>
+      <td><button class="btn sm" data-save-user="${esc(u.id)}">Save role</button>
+        <button class="btn sm" data-toggle-user="${esc(u.id)}" data-disabled="${u.disabled ? "false" : "true"}">${u.disabled ? "Enable" : "Disable"}</button>
+        ${u.invited ? `<button class="btn sm" data-invite-user="${esc(u.id)}">Resend invite</button>` : `<button class="btn sm" data-reset-user="${esc(u.id)}">Send reset link</button>`}</td></tr>`;
+  }).join("");
+  $("#view").innerHTML = `<div class="grid g2">
+    <div class="card"><h3>Security policy</h3>
+      <p class="small">When <b>Require MFA</b> is on, local users must set up an authenticator app before they can sign in to this workspace.</p>
+      <label><input type="checkbox" id="usRequireMfa" ${d.policy.require_mfa ? "checked" : ""} ${canSet ? "" : "disabled"}> Require MFA for local accounts</label>
+      ${canSet ? '<p><button class="btn pri" id="usSavePolicy">Save policy</button></p>' : '<p class="muted small">Only a workspace administrator with settings permission can change this.</p>'}
+    </div>
+    <div class="card"><h3>Invite a local user</h3>
+      <p><label>Full name <input id="usInvName" placeholder="Alex Morgan" style="width:100%"></label></p>
+      <p><label>Work email <input id="usInvEmail" type="email" placeholder="you@company.com" style="width:100%"></label></p>
+      <p><label>Role <select id="usInvRole">${d.roles.map(r => `<option value="${esc(r)}">${esc(r.replace(/_/g, " "))}</option>`).join("")}</select></label></p>
+      <button class="btn pri" id="usInvite">Send invitation</button>
+    </div></div>
+    <div class="card" style="padding:0;margin-top:12px"><table><tr><th>User</th><th>Type</th><th>Role</th><th>Last sign-in</th><th></th></tr>${rows || '<tr><td colspan="5" class="muted">No users yet</td></tr>'}</table></div>
+    <p class="muted small">Invitations and reset links need SMTP to be configured (<span class="mono">MYELIN_SMTP_HOST</span>, new name <span class="mono">RATFLEA_SMTP_HOST</span>). Until then, account changes work but no email is sent. Single sign-on accounts are read-only here.</p>`;
+  const act = async (path, opt, btn) => {
+    if (btn) btn.disabled = true;
+    try {
+      const r = await api(path, opt);
+      const msg = r.notice || (r.invite_sent === true || r.sent === true ? "Email sent." : r.invite_sent === false || r.sent === false ? "Saved, but no email was sent (SMTP is not configured)." : "Saved.");
+      toast(msg); await VIEWS.users();
+    } catch (e) { toast(e.message); if (btn) btn.disabled = false; }
+  };
+  if ($("#usInvite")) $("#usInvite").onclick = () => {
+    const email = $("#usInvEmail").value.trim(), name = $("#usInvName").value.trim(), role = $("#usInvRole").value;
+    if (!email) return toast("Enter a work email");
+    act("/api/v1/users/invite", {method: "POST", body: JSON.stringify({email, name, role})}, $("#usInvite"));
+  };
+  if ($("#usSavePolicy")) $("#usSavePolicy").onclick = () => act("/api/v1/security/policy", {method: "PUT", body: JSON.stringify({require_mfa: $("#usRequireMfa").checked})}, $("#usSavePolicy"));
+  document.querySelectorAll("[data-save-user]").forEach(b => b.onclick = () => {
+    const sel = document.querySelector(`[data-user-role="${b.dataset.saveUser}"]`);
+    act("/api/v1/users/" + encodeURIComponent(b.dataset.saveUser), {method: "PATCH", body: JSON.stringify({roles: sel && sel.value ? [sel.value] : []})}, b);
+  });
+  document.querySelectorAll("[data-toggle-user]").forEach(b => b.onclick = () => act("/api/v1/users/" + encodeURIComponent(b.dataset.toggleUser), {method: "PATCH", body: JSON.stringify({disabled: b.dataset.disabled === "true"})}, b));
+  document.querySelectorAll("[data-invite-user]").forEach(b => b.onclick = () => act("/api/v1/users/" + encodeURIComponent(b.dataset.inviteUser) + "/invite", {method: "POST"}, b));
+  document.querySelectorAll("[data-reset-user]").forEach(b => b.onclick = () => act("/api/v1/users/" + encodeURIComponent(b.dataset.resetUser) + "/reset", {method: "POST"}, b));
+};
+
 VIEWS.integrations = async () => {
   const xs = await api("/api/integrations"); const cats = [...new Set(xs.map(x => x.category))];
   const srv = location.origin;
@@ -3199,7 +3261,7 @@ async function showSignIn(msg) {
       <label id="siMfaRow" style="display:none">Authenticator code<input id="siMfa" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></label>
       <button class="btn pri si-btn" type="submit" id="siSubmit" style="margin-bottom:4px">Sign in</button>
     </form>
-    <p class="si-alt">New here? <a href="#" id="siShowReg">Create a workspace</a></p>` : "";
+    <p class="si-alt" id="siNewHere">New here? <a href="#" id="siShowReg">Create a workspace</a> · <a href="#" id="siShowReset">Reset password</a> · <a href="#" id="siShowResend">Resend verification</a></p>` : "";
   const regForm = localCfg.registration ? `<form id="siRegForm" class="si-form" style="display:none">
       <div id="siRegErr" class="si-err" style="display:none"></div>
       <label>Full name<input id="siRegName" required minlength="2" autocomplete="name" placeholder="Alex Morgan"></label>
@@ -3210,13 +3272,42 @@ async function showSignIn(msg) {
       <button class="btn pri si-btn" type="submit" id="siRegBtn" style="margin-bottom:4px">Create workspace</button>
       <p class="si-alt" style="margin:0">Already have an account? <a href="#" id="siShowLogin">Sign in</a></p>
     </form>` : "";
+  const resetForm = localCfg.enabled ? `<form id="siResetForm" class="si-form" style="display:none">
+      <div id="siResetErr" class="si-err" style="display:none"></div>
+      <div id="siResetOk" style="display:none;font-size:13px;color:#9fb0c3"></div>
+      <label>Work email<input id="siResetEmail" type="email" required autocomplete="email" placeholder="you@company.com"></label>
+      <label>Tenant slug <span class="si-opt">optional</span><input id="siResetTenant" autocomplete="organization"></label>
+      <button class="btn pri si-btn" type="submit" id="siResetBtn" style="margin-bottom:4px">Send reset link</button>
+      <p class="si-alt" style="margin:0"><a href="#" id="siResetBack">Back to sign in</a></p>
+    </form>
+    <form id="siResendForm" class="si-form" style="display:none">
+      <div id="siResendErr" class="si-err" style="display:none"></div>
+      <div id="siResendOk" style="display:none;font-size:13px;color:#9fb0c3"></div>
+      <label>Work email<input id="siResendEmail" type="email" required autocomplete="email" placeholder="you@company.com"></label>
+      <button class="btn pri si-btn" type="submit" id="siResendBtn" style="margin-bottom:4px">Resend verification email</button>
+      <p class="si-alt" style="margin:0"><a href="#" id="siResendBack">Back to sign in</a></p>
+    </form>
+    <form id="siResetConfirmForm" class="si-form" style="display:none">
+      <div id="siResetConfirmErr" class="si-err" style="display:none"></div>
+      <label>New password <span class="si-opt">12+ characters, with 3 of: lower case, upper case, digits, symbols</span><input id="siResetPass" type="password" required minlength="12" autocomplete="new-password"></label>
+      <label>Confirm new password<input id="siResetPass2" type="password" required autocomplete="new-password"></label>
+      <button class="btn pri si-btn" type="submit" id="siResetConfirmBtn" style="margin-bottom:4px">Change password</button>
+      <p class="si-alt" style="margin:0"><a href="#" id="siConfirmBack">Back to sign in</a></p>
+    </form>
+    <form id="siInviteForm" class="si-form" style="display:none">
+      <div id="siInviteErr" class="si-err" style="display:none"></div>
+      <label>Choose a password <span class="si-opt">12+ characters, with 3 of: lower case, upper case, digits, symbols</span><input id="siInvitePass" type="password" required minlength="12" autocomplete="new-password"></label>
+      <label>Confirm password<input id="siInvitePass2" type="password" required autocomplete="new-password"></label>
+      <button class="btn pri si-btn" type="submit" id="siInviteBtn" style="margin-bottom:4px">Accept invitation</button>
+      <p class="si-alt" style="margin:0"><a href="#" id="siInviteBack">Back to sign in</a></p>
+    </form>` : "";
   const fallback = (!provs.length && !localCfg.enabled) ? '<div class="si-err">No sign-in method is configured. Ask your administrator to check identity-providers.yaml or enable built-in sign-in.</div>' : "";
   const emailOr = (provs.length && localCfg.enabled) ? '<div class="si-or">or sign in with email</div>' : "";
   ov.innerHTML = `<section class="si-left"><div class="si-card">
     <div class="si-logo">${MARK}<div><b>RAT Flea DevSec</b><span>RAT Flea Cyber</span></div></div>
     <h1>Welcome back</h1>
     <p class="si-sub">${esc(msg || "Sign in with your work email, or use your organisation's single sign-on.")}</p>
-    ${sso}${emailOr}${fallback}${localForm}${regForm}
+    ${sso}${emailOr}${fallback}${localForm}${regForm}${resetForm}
     <div class="si-or">or</div>
     <button class="btn si-btn" onclick="openProductDemo()">▶ Explore the product demo</button>
     <div class="si-trust"><span>MFA supported</span><span>Tenant-isolated data</span><span>Audited sign-in</span></div>
@@ -3232,22 +3323,113 @@ async function showSignIn(msg) {
     return {r, d};
   };
   const showErr = (id, text) => { const el = document.getElementById(id); if (!el) return; el.textContent = text; el.style.display = text ? "" : "none"; };
+  const showPanel = id => {
+    for (const f of ["siLocalForm", "siRegForm", "siResetForm", "siResendForm", "siResetConfirmForm", "siInviteForm"]) {
+      const el = document.getElementById(f); if (el) el.style.display = id === f ? "" : "none";
+    }
+    const nh = document.getElementById("siNewHere"); if (nh) nh.style.display = id === "siLocalForm" ? "" : "none";
+  };
+  const panelBody = async (path, body, errId, okId, btnId, okMsg) => {
+    showErr(errId, ""); const okEl = document.getElementById(okId); if (okEl) okEl.style.display = "none";
+    const btn = document.getElementById(btnId); if (btn) btn.disabled = true;
+    try {
+      const {r, d} = await postJson(path, body);
+      if (r.ok) { if (okEl) { okEl.textContent = d.notice || okMsg; okEl.style.display = ""; } return; }
+      showErr(errId, errText(d.detail || ("Request failed (HTTP " + r.status + ")")));
+    } catch (e) { showErr(errId, "Could not reach the server. Try again."); }
+    if (btn) btn.disabled = false;
+  };
+  const qs = new URLSearchParams(location.search);
+  const resetToken = qs.get("reset_token"), verifyToken = qs.get("verify_token"), inviteToken = qs.get("invite_token");
+  if (localCfg.enabled && verifyToken) {
+    const {r, d} = await postJson("/auth/local/verify-email/confirm", {token: verifyToken});
+    history.replaceState(null, "", location.pathname + location.hash);
+    return showSignIn(r.ok ? (d.notice || "Email address verified. You can sign in.") : errText(d.detail || "Verification link is invalid or expired."));
+  }
+  if (localCfg.enabled) {
+    const showReset = document.getElementById("siShowReset");
+    if (showReset) showReset.onclick = ev => { ev.preventDefault(); showPanel("siResetForm"); const f = document.getElementById("siResetEmail"); if (f) f.focus(); };
+    const showResend = document.getElementById("siShowResend");
+    if (showResend) showResend.onclick = ev => { ev.preventDefault(); showPanel("siResendForm"); const f = document.getElementById("siResendEmail"); if (f) f.focus(); };
+    for (const id of ["siResetBack", "siResendBack", "siConfirmBack", "siInviteBack"]) {
+      const el = document.getElementById(id);
+      if (el) el.onclick = ev => { ev.preventDefault(); if (id === "siConfirmBack" || id === "siInviteBack") { location.href = location.pathname; return; } showPanel("siLocalForm"); };
+    }
+    const invf = document.getElementById("siInviteForm");
+    if (invf && inviteToken) {
+      showPanel("siInviteForm");
+      invf.onsubmit = async ev => {
+        ev.preventDefault(); showErr("siInviteErr", "");
+        const pass = document.getElementById("siInvitePass").value, confirm = document.getElementById("siInvitePass2").value;
+        if (pass !== confirm) { showErr("siInviteErr", "Passwords do not match."); return; }
+        const btn = document.getElementById("siInviteBtn"); btn.disabled = true;
+        try {
+          const {r, d} = await postJson("/auth/local/invite/accept", {token: inviteToken, new_password: pass});
+          if (r.ok) { history.replaceState(null, "", location.pathname + location.hash); return showSignIn(d.notice || "Password set. Sign in to continue."); }
+          showErr("siInviteErr", errText(d.detail || "Invitation link is invalid or has expired."));
+        } catch (e) { showErr("siInviteErr", "Could not reach the server. Try again."); }
+        btn.disabled = false;
+      };
+    }
+    const rf = document.getElementById("siResetForm");
+    if (rf) rf.onsubmit = async ev => { ev.preventDefault(); await panelBody("/auth/local/password-reset/request", {
+      email: document.getElementById("siResetEmail").value.trim(),
+      tenant_slug: document.getElementById("siResetTenant").value.trim() || null,
+    }, "siResetErr", "siResetOk", "siResetBtn", "If that email belongs to a local account, we sent a reset link."); };
+    const vf = document.getElementById("siResendForm");
+    if (vf) vf.onsubmit = async ev => { ev.preventDefault(); await panelBody("/auth/local/verify-email/request", {
+      email: document.getElementById("siResendEmail").value.trim(),
+    }, "siResendErr", "siResendOk", "siResendBtn", "If that email belongs to a local account, we sent a verification link."); };
+    const cf = document.getElementById("siResetConfirmForm");
+    if (cf && resetToken) {
+      showPanel("siResetConfirmForm");
+      cf.onsubmit = async ev => {
+        ev.preventDefault(); showErr("siResetConfirmErr", "");
+        const pass = document.getElementById("siResetPass").value, confirm = document.getElementById("siResetPass2").value;
+        if (pass !== confirm) { showErr("siResetConfirmErr", "Passwords do not match."); return; }
+        const btn = document.getElementById("siResetConfirmBtn"); btn.disabled = true;
+        try {
+          const {r, d} = await postJson("/auth/local/password-reset/confirm", {token: resetToken, new_password: pass});
+          if (r.ok) { history.replaceState(null, "", location.pathname + location.hash); return showSignIn(d.notice || "Password changed. Sign in again."); }
+          showErr("siResetConfirmErr", errText(d.detail || "Reset link is invalid or has expired."));
+        } catch (e) { showErr("siResetConfirmErr", "Could not reach the server. Try again."); }
+        btn.disabled = false;
+      };
+    }
+  }
   const mfaRow = document.getElementById("siMfaRow");
   if (mfaRow) {
+    let siSetup = false;
     document.getElementById("siLocalForm").onsubmit = async ev => {
       ev.preventDefault(); showErr("siErr", "");
       const btn = document.getElementById("siSubmit"); btn.disabled = true;
+      const email = document.getElementById("siEmail").value.trim(), pass = document.getElementById("siPass").value;
+      const slug = document.getElementById("siTenant").value.trim() || null;
       try {
+        if (siSetup) {
+          const {r: er, d: ed} = await postJson("/auth/local/mfa/setup-required/enable", {
+            email, password: pass, code: document.getElementById("siMfa").value.trim(), tenant_slug: slug});
+          if (!er.ok) { showErr("siErr", errText(ed.detail || "Invalid MFA code.")); btn.disabled = false; return; }
+          siSetup = false;
+        }
         const {r, d} = await postJson("/auth/local/login", {
-          email: document.getElementById("siEmail").value.trim(),
-          password: document.getElementById("siPass").value,
+          email, password: pass,
           totp_code: mfaRow.style.display !== "none" ? document.getElementById("siMfa").value.trim() : null,
-          tenant_slug: document.getElementById("siTenant").value.trim() || null,
+          tenant_slug: slug,
         });
         if (r.ok) { location.reload(); return; }
         if (r.status === 401 && r.headers.get("x-mfa-required") === "true") {
           mfaRow.style.display = ""; document.getElementById("siMfa").focus();
           showErr("siErr", "Enter the 6-digit code from your authenticator app.");
+        } else if (r.status === 403 && r.headers.get("x-mfa-setup-required") === "true") {
+          const {r: sr, d: sd} = await postJson("/auth/local/mfa/setup-required", {email, password: pass, tenant_slug: slug});
+          if (sr.ok) {
+            siSetup = true; mfaRow.style.display = ""; document.getElementById("siMfa").value = "";
+            document.getElementById("siMfa").focus();
+            showErr("siErr", "This workspace requires MFA. Add this secret to your authenticator app: " + sd.secret + " (or open " + sd.otpauth_uri + "), then enter the 6-digit code and press Sign in.");
+          } else {
+            showErr("siErr", errText(sd.detail || "Could not start MFA setup."));
+          }
         } else {
           showErr("siErr", errText(d.detail || ("Sign-in failed (HTTP " + r.status + ")")));
         }
@@ -3257,9 +3439,7 @@ async function showSignIn(msg) {
     const showReg = document.getElementById("siShowReg");
     if (showReg) showReg.onclick = ev => {
       ev.preventDefault();
-      document.getElementById("siLocalForm").style.display = "none";
-      if (showReg.closest("p")) showReg.closest("p").style.display = "none";
-      const reg = document.getElementById("siRegForm"); if (reg) reg.style.display = "";
+      showPanel("siRegForm");
       const first = document.getElementById("siRegName"); if (first) first.focus();
     };
     const reg = document.getElementById("siRegForm");
@@ -3276,18 +3456,19 @@ async function showSignIn(msg) {
             email: document.getElementById("siRegEmail").value.trim(),
             password: pass,
           });
-          if (r.ok) { location.reload(); return; }
+          if (r.ok) {
+            if (localCfg.verification_required) {
+              history.replaceState(null, "", location.pathname + location.hash);
+              return showSignIn("Workspace created. Check your email for the verification link, then sign in.");
+            }
+            location.reload(); return;
+          }
           showErr("siRegErr", errText(d.detail || ("Registration failed (HTTP " + r.status + ")")));
         } catch (e) { showErr("siRegErr", "Could not reach the server. Try again."); }
         btn.disabled = false;
       };
       const loginBack = document.getElementById("siShowLogin");
-      if (loginBack) loginBack.onclick = ev => {
-        ev.preventDefault();
-        reg.style.display = "none";
-        document.getElementById("siLocalForm").style.display = "";
-        const alt = document.getElementById("siShowReg"); if (alt && alt.closest("p")) alt.closest("p").style.display = "";
-      };
+      if (loginBack) loginBack.onclick = ev => { ev.preventDefault(); showPanel("siLocalForm"); };
     }
   }
 }

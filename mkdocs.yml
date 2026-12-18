@@ -143,6 +143,9 @@ nav:
       - Trust center: TRUST-CENTER.md
       - Usage statistics: USAGE-STATISTICS.md
       - Editions: EDITIONS.md
+      - Commercial and support: COMMERCIAL.md
+      - Comparison with open-source tools: COMPARISON.md
+      - Brand and compatibility: BRAND.md
       - Regulation packs, MCP and developer extras: REGULATION-AND-AGENTS.md
       - Verify a release: security/VERIFY-A-RELEASE.md
       - Security questionnaire: security/SECURITY-QUESTIONNAIRE.md
