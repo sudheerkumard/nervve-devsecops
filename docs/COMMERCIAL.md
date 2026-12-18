@@ -46,6 +46,15 @@ An Enterprise installation starts a 15-day evaluation. When it ends without a li
 capabilities lock and all scanned data stays readable and exportable; Community keeps working. The
 console **Request Enterprise** page starts a conversation. Nothing is ordered from that page.
 
+## Companion products and services
+
+Alongside RAT Flea DevSec, we also offer:
+
+- **Penetration testing service.** Manual and automated penetration testing with a written report and a free re-test after fixes. Ask through the **Request Enterprise** page or your commercial contact.
+- **RAT Flea Cortax.** OT and industrial monitoring and SIEM for operational-technology environments. Ask through the **Request Enterprise** page or your commercial contact.
+
+Both are quoted for your size and scope. Nothing is ordered from the console; the **Request Enterprise** page only starts a conversation.
+
 ## What we do not claim yet
 
 We do not hold a SOC 2 or ISO/IEC 27001 report, and no independent penetration test summary is

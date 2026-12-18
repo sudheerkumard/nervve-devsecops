@@ -2950,7 +2950,7 @@ VIEWS.eefit = async () => {
 };
 VIEWS.eerequest = async () => {
   const s = (await api("/api/summary").catch(() => ({}))).kpis || {}, C = CUST, em = (CFG.contact || {}).email || "";
-  const feats = [["trial", "A free 15-day Enterprise trial on my installation"], ["sync", "Two-way ticket sync"], ["scim", "User provisioning (SCIM)"], ["drift", "Drift and break-glass alerts"], ["cc", "Command centre and board pack"], ["units", "Business units and SLA escalation"], ["change", "Change control (ITSM / CAB)"], ["ai", "AI assistant access"], ["sov", "Hosted, dedicated or sovereign deployment"]];
+  const feats = [["trial", "A free 15-day Enterprise trial on my installation"], ["sync", "Two-way ticket sync"], ["scim", "User provisioning (SCIM)"], ["drift", "Drift and break-glass alerts"], ["cc", "Command centre and board pack"], ["units", "Business units and SLA escalation"], ["change", "Change control (ITSM / CAB)"], ["ai", "AI assistant access"], ["sov", "Hosted, dedicated or sovereign deployment"], ["pentest", "Penetration testing service (manual + automated, with re-test)"], ["cortax", "RAT Flea Cortax — OT / industrial SIEM and monitoring"]];
   $("#view").innerHTML = `<div class="hero"><span class="entbadge">ENTERPRISE</span><h2>Request the Enterprise edition</h2>
     <div class="muted">Tell us a little about your organisation. This form writes the request for you to send; nothing leaves your browser until you send it.</div></div>
     <div class="grid g2" style="margin-top:14px"><div class="card"><h3>Your request</h3>

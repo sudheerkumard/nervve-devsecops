@@ -84,6 +84,8 @@ ADDONS = [
     {"id": "dast", "name": "DAST & API Security", "price": "On request", "for": ["team", "business"]},
     {"id": "aibom", "name": "AI application & coding-agent security", "price": "On request", "for": ["team", "business"]},
     {"id": "pro_services", "name": "Onboarding & policy design (2 weeks)", "price": "On request", "for": ["team", "business", "enterprise"]},
+    {"id": "pentest", "name": "Penetration testing service (manual + automated, with re-test)", "price": "On request", "for": ["team", "business", "enterprise"]},
+    {"id": "cortax", "name": "RAT Flea Cortax — OT / industrial SIEM and monitoring", "price": "On request", "for": ["business", "enterprise"]},
 ]
 
 
