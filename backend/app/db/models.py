@@ -57,13 +57,6 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     roles: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # Built-in local accounts (migration 0021/0022); NULL for OIDC users.
-    password_hash: Mapped[str | None] = mapped_column(String(256))
-    mfa_secret_enc: Mapped[str | None] = mapped_column(Text)
-    mfa_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
-    email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
-    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     __table_args__ = (UniqueConstraint("tenant_id", "issuer", "subject"),)
 
 

@@ -2,7 +2,7 @@
 
 # Detection rules
 
-RAT Flea DevSec ships **886 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
+RAT Flea DevSec ships **893 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
 
 <div class="grid cards" markdown>
 
@@ -10,7 +10,7 @@ RAT Flea DevSec ships **886 built-in rules** across 18 rule sets. Runtime detect
 
     ---
 
-    55 rules · [jump](#sast)
+    62 rules · [jump](#sast)
 
 -   **Code (SAST): data-flow and hardening rules**
 
@@ -175,6 +175,13 @@ RAT Flea DevSec ships **886 built-in rules** across 18 rule sets. Runtime detect
 | `NM-SAST-053` | Insecure iOS crypto, keychain or TLS trust | :material-alert:{ .high } high | CWE-295 |
 | `NM-SAST-054` | TLS verification disabled | :material-alert:{ .high } high | CWE-295 |
 | `NM-SAST-055` | Unverified download or script piped to a shell | :material-alert-circle-outline:{ .med } medium | CWE-494 |
+| `NM-SAST-056` | SQL query built from variables (use query parameters) | :material-alert:{ .high } high | CWE-89 |
+| `NM-SAST-057` | SQL query built from variables (use query parameters) | :material-alert:{ .high } high | CWE-89 |
+| `NM-SAST-058` | File path taken from request data (path traversal) | :material-alert:{ .high } high | CWE-22 |
+| `NM-SAST-059` | File path taken from request data (path traversal) | :material-alert:{ .high } high | CWE-22 |
+| `NM-SAST-060` | Redirect to a location taken from request data (open redirect) | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `NM-SAST-061` | Redirect to a location taken from request data (open redirect) | :material-alert-circle-outline:{ .med } medium | CWE-601 |
+| `NM-SAST-062` | Dynamic code evaluation of a variable | :material-alert:{ .high } high | CWE-95 |
 
 ## Code (SAST): data-flow and hardening rules { #sast-taint }
 

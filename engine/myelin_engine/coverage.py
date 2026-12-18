@@ -199,11 +199,16 @@ def build(inv: dict, engines: list[str], tools_used: list[str], findings: list[d
     sca_tools.extend(t for t in ("OSV", "OSV offline export") if t in intel.get("sources", []))
     sca_tools += [t for t in ("trivy", "grype") if t in tools_used
                                                and (t != "trivy" or "sca" in run_info.get(t, {}).get("domains", ["sca"]))]
-    cov["sca"] = {"applicable": has_deps, "assessed": "sca" in engines and has_deps,
+    # no OSV (online or offline export) means only the small advisory set shipped with the product was used
+    thin = has_deps and not ({"OSV", "OSV offline export"} & set(intel.get("sources", [])))
+    cov["sca"] = {"applicable": has_deps, "assessed": "sca" in engines and has_deps, "thin_data": thin,
                   "examined": f"{components} components inventoried from {len(inv.get('manifests') or [])} manifest/lock files" if has_deps else "",
                   "depth": "Known vulnerabilities (CVE/GHSA/OSV) with available CVSS, EPSS, CISA KEV and function-level reachability",
                   "tools": tools_for(sca_tools), "errors": intel.get("errors") or [],
-                  "limitations": ["Coverage is limited to discovered dependencies and available advisory sources."]}
+                  "limitations": (["Only the small advisory set shipped with the product was used, so most known vulnerabilities in these "
+                                   "dependencies were not checked. Allow access to OSV, or download the advisory export on a connected "
+                                   "machine (myelin advisories download DIR) and set MYELIN_OSV_EXPORT_DIR."] if thin else [])
+                  + ["Coverage is limited to discovered dependencies and available advisory sources."]}
     cov["license"] = {"applicable": components > 0, "assessed": "license" in engines and components > 0,
                       "examined": f"{components} components" if components else "", "depth": "Licence of every component against the policy",
                       "tools": [{"name": "RAT Flea licence policy", "version": ""}]}
@@ -261,7 +266,7 @@ def build(inv: dict, engines: list[str], tools_used: list[str], findings: list[d
             c["reason"] = "no applicable source language rules" if k == "sast" and k in engines else "engine not selected for this scan"
         tool_errors = [t["error"] for t in c["tools"] if t.get("error")]
         c["errors"] = sorted(set(c.get("errors", []) + tool_errors))
-        partial = bool(c["errors"] or (k == "sast" and c.get("limitations")))
+        partial = bool(c["errors"] or (k == "sast" and c.get("limitations")) or (k == "sca" and c.get("thin_data")))
         c["complete"] = c["assessed"] and not partial
         c["status"] = ("partial" if partial else "complete") if c["assessed"] else "not_assessed"
     return cov

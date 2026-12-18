@@ -6,50 +6,16 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 
 ## [Unreleased]
 
-### Added
-- **Customer readiness capabilities.** Shared endpoints for remediation ownership, SLA and escalation
-  (`/api/v1/remediation/*`), developer-facing fix snippets and notifications (`/api/v1/developer-feedback/*`),
-  release supply-chain verification (`/api/v1/release/*`), policy-as-code evaluation (`/api/v1/policy/evaluate`),
-  false-positive feedback and tuning (`/api/v1/false-positives/*`) and compliance evidence collection/export
-  (`/api/v1/compliance/evidence`). A release workflow signs images and SBOMs and records provenance.
-- **myRequest preset, live Wiz connector and native SIEM forwarding.** Ticketing now has a `myrequest` kind with
-  default paths and field names, plus a `myrequest` change-control provider in Enterprise. A read-only Wiz connector
-  reads open issues and vulnerability findings through the Wiz GraphQL API. Audit events can be forwarded to Azure
-  Monitor Logs (DCR), Splunk HEC or a generic HTTPS webhook (`/api/v1/siem`). See `docs/TICKETING.md`,
-  `docs/enterprise/CONNECTORS.md` and `docs/enterprise/SIEM.md`. Live provider APIs were not tested in this change.
-- **Local user management, invitations and enforced MFA policy.** New console page **Users & access** and API
-  (`/api/v1/users`, `/api/v1/security/policy`) list users, invite a local user with a role, change roles, disable or
-  enable an account, resend invitations and send reset links. Disabling or changing a role revokes sessions and
-  personal tokens. Invitation links are single-use and valid for 7 days (`/?invite_token=...`). A workspace MFA
-  policy (`require_mfa`) blocks local sign-in until the user sets up an authenticator, with a password-checked,
-  rate-limited setup step. The last administrator cannot be disabled or demoted. Migration 0023 adds
-  `users.disabled` and invite tokens.
-- **Brand aliases without breaking existing installs.** The CLI is available as `ratflea` while `myelin` keeps
-  working. Settings check `RATFLEA_*` first and fall back to `MYELIN_*`. The Python distribution is now
-  `ratflea-devsec`; the import package and database names stay the same for now. See `docs/BRAND.md`.
-- **Commercial and comparison pages.** `docs/COMMERCIAL.md` explains editions, the commercial licence, support and
-  service levels, and contact-for-quote with no invented prices. `docs/COMPARISON.md` explains the value beside
-  bundling open-source tools and points to real proof and honest limits (no certification, customers or
-  unmeasured accuracy claims).
-- **Numeric and logic bug-class rules.** New built-in SAST checks cover off-by-one loop bounds, division by a
-  request value, modulo bias, unsafe decimal conversion from floating point, and integer overflow in C allocation
-  size arithmetic. Samples and expectations are in the labelled benchmark corpus; they have not yet been measured
-  on large real projects.
-- **Built-in email and password sign-in, beside Keycloak/OIDC.** The sign-in page now offers a simple form like RAT Flea
-  Pentest: email, password and an optional tenant slug, plus **Create a workspace** for a new organisation and owner.
-  Optional TOTP MFA can be set up and enabled per local account; password change and MFA disable revoke sessions.
-  Uses the same server-side session cookies, CSRF protection, RBAC, tenant isolation and audit log as OIDC sign-in.
-  `MYELIN_LOCAL_AUTH=0` keeps an SSO-only installation; `MYELIN_ALLOW_REGISTRATION=0` stops self-service signup.
-  Database migration 0021 adds the columns and two `SECURITY DEFINER` helpers (sign-in lookup, workspace creation).
-- **Password reset and optional email verification for local accounts.** Reset and verification links use random,
-  single-use, expiring tokens stored only as SHA-256 hashes; password reset revokes every local session and personal
-  token of the account. Requests give the same generic answer for known and unknown emails, and are rate-limited per
-  IP and per email. Optional SMTP settings (`MYELIN_SMTP_*`) send the links; `MYELIN_REQUIRE_EMAIL_VERIFICATION=1`
-  blocks sign-in until the email is verified (default off). Migration 0022 adds the table, column and helper.
-
 ## [1.10.0] - 2026-11-29
 
 ### Highlights
+- **Built-in code rules catch more request-data weaknesses without a second engine.** New rules for SQL built from
+  variables (Python, Node.js), file paths and redirects taken from request data (Python, Node.js) and dynamic evaluation of a
+  variable (Python). Command injection through a renamed `child_process` and Java deserialisation through a fully qualified
+  `ObjectInputStream` are now found. A pipeline file that is not valid YAML is still checked for the pull-request takeover
+  pattern and for a step that dumps every secret.
+- **Dependency coverage says when it is thin.** A scan that had no access to OSV data and no downloaded export now reports
+  dependency coverage as partial, with the step to fix it, instead of reporting it complete.
 - **SBOM analysis accounts for every component.** Container images, first-party projects and components with no package URL
   are no longer dropped: each one gets a status (scanned, learned, container, first-party, unversioned, unidentified) with
   the next step. Repository scans also list images, `apt-get` packages, `pip` and `npm -g` installs in Dockerfiles, project

@@ -29,11 +29,6 @@ _FILE = _load_env_file(os.getenv("MYELIN_ENV_FILE") or os.path.join(ROOT, "confi
 
 
 def _get(key: str, default: str = "") -> str:
-    # RATFLEA_* is the new prefix; MYELIN_* keeps working during the migration period.
-    if key.startswith("MYELIN_"):
-        alt = "RATFLEA_" + key[len("MYELIN_"):]
-        if os.getenv(alt) is not None or alt in _FILE:
-            return os.getenv(alt, _FILE.get(alt, default))
     return os.getenv(key, _FILE.get(key, default))
 
 
@@ -55,18 +50,6 @@ class Settings:
     cookie_secure = _bool("MYELIN_COOKIE_SECURE", True)
     session_idle_minutes = int(_get("MYELIN_SESSION_IDLE_MINUTES", "30"))
     session_absolute_hours = int(_get("MYELIN_SESSION_ABSOLUTE_HOURS", "12"))
-    # Built-in email + password sign-in (with optional TOTP MFA), beside OIDC/Keycloak.
-    local_auth_enabled = _bool("MYELIN_LOCAL_AUTH", True)
-    allow_registration = _bool("MYELIN_ALLOW_REGISTRATION", True)      # self-service workspace creation with local sign-in
-    require_email_verification = _bool("MYELIN_REQUIRE_EMAIL_VERIFICATION", False)   # optional: block local sign-in until verified
-    # SMTP for password reset and email verification links. Empty host = mail is not sent (generic reply only).
-    smtp_host = _get("MYELIN_SMTP_HOST", "")
-    smtp_port = int(_get("MYELIN_SMTP_PORT", "587"))
-    smtp_user = _get("MYELIN_SMTP_USER", "")
-    smtp_password_ref = _get("MYELIN_SMTP_PASSWORD_REF", "env://MYELIN_SMTP_PASSWORD")
-    smtp_from = _get("MYELIN_SMTP_FROM", "")
-    smtp_starttls = _bool("MYELIN_SMTP_STARTTLS", True)
-    mail_log_links = _bool("MYELIN_MAIL_LOG_LINKS", False)   # local development only: write links to the log
     metrics_enabled = _bool("MYELIN_METRICS_ENABLED", True)
     license_ref = _get("MYELIN_LICENSE_REF", "env://MYELIN_LICENSE")      # NMLIC1.… key issued for RAT Flea DevSec
     deployment_id = _get("MYELIN_DEPLOYMENT_ID", "")                  # optional: binds a licence to one installation

@@ -123,9 +123,14 @@ def _generic_text_rules(text, rel, repo):
 
 
 def _line_fallback(text, rel, repo):
-    """When a workflow is not valid YAML, still report the two highest-signal issues line by line."""
+    """When a workflow is not valid YAML, still report the highest-signal issues line by line."""
     out = []
+    pr_target = bool(re.search(r"(?m)^\s*(?:on\s*:.*|-\s*|\s+)\bpull_request_target\b", text))
     for i, ln in enumerate(text.splitlines(), 1):
+        if pr_target and re.search(r"\bref\s*:.*(?:pull_request\.head|head_ref)", ln):
+            out.append(_f("NM-CICD-002", rel, i, repo, ln.strip()))
+        if re.search(r"\$\{\{\s*toJSON\(\s*secrets\s*\)\s*\}\}", ln):
+            out.append(_f("NM-CICD-013", rel, i, repo, ln.strip()))
         m = re.match(r"^\s*-?\s*uses:\s*['\"]?([^\s'\"#]+)", ln)
         if m and "@" in m.group(1) and not m.group(1).startswith(("./", "docker://")) and not SHA_RE.match(m.group(1).split("@", 1)[1]):
             f = _f("NM-CICD-001", rel, i, repo, m.group(1))

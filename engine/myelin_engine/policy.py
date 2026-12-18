@@ -41,18 +41,12 @@ def load(path: str | None) -> dict:
 
 
 def _matches(f: dict, when: dict) -> bool:
-    if not isinstance(f, dict) or not isinstance(when, dict):
-        return False
     for k, v in when.items():
         if k == "mrs_gte":
-            try:
-                if float(f.get("mrs") or 0) < float(v):
-                    return False
-            except (TypeError, ValueError):
+            if (f.get("mrs") or 0) < v:
                 return False
         elif k == "min_severity":
-            from .scoring import SEV_ORDER
-            if SEV_ORDER.get(f.get("severity"), 0) < SEV_ORDER.get(v, 0):
+            if SEV_ORDER.get(f.get("severity"), 0) < SEV_ORDER[v]:
                 return False
         elif isinstance(v, list):
             if f.get(k) not in v:
@@ -65,8 +59,6 @@ def _matches(f: dict, when: dict) -> bool:
 def _excepted(f: dict, exceptions: list) -> dict | None:
     today = date.today().isoformat()
     for ex in exceptions or []:
-        if not isinstance(ex, dict):
-            continue
         if ex.get("expires") and str(ex["expires"]) < today:
             continue
         # A broad finding exception must never turn a failed required scanner into a pass.
@@ -87,14 +79,12 @@ def evaluate(findings: list[dict], policy: dict | None = None) -> dict:
     """
     policy = policy or DEFAULT_POLICY
     violations, excepted = [], []
-    for f in findings or []:
-        if not isinstance(f, dict):
-            continue
+    for f in findings:
         if f.get("status") in ("fixed", "suppressed", "risk_accepted", "false_positive"):
             continue
         ex = _excepted(f, policy.get("exceptions"))
         matched = False
-        for g in (policy.get("gates") or []):
+        for g in policy.get("gates", []):
             if not _matches(f, g.get("when", {})):
                 continue
             matched = True  # noqa: F841

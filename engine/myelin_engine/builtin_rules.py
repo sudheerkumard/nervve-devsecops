@@ -27,7 +27,7 @@ SAST = [
     ("NM-SAST-015", r"lxml\.etree\.(parse|fromstring|XML)\(|etree\.XMLParser\((?![^)]*resolve_entities\s*=\s*False)", "XML parsed with external entities enabled (XXE)", "medium", "CWE-611", (".py",)),
     ("NM-SAST-016", r"(?i)allow_origins\s*=\s*\[\s*['\"]\*['\"]", "CORS allows any origin", "low", "CWE-942", (".py",)),
     ("NM-SAST-017", r"\b(eval|new\s+Function)\s*\(\s*(?![\"'`])", "Dynamic code evaluation", "high", "CWE-95", (".js", ".ts", ".jsx", ".tsx")),
-    ("NM-SAST-018", r"(child_process\.|(?<![.\w]))(exec|execSync)\(\s*(`[^`]*\$\{|[^,)`'\"]*\+|['\"][^'\"]*['\"]\s*\+)", "OS command built from variables (command injection)", "high", "CWE-78", (".js", ".ts", ".mjs", ".cjs")),
+    ("NM-SAST-018", r"((?:child_process|childProcess|cp|child)\.|(?<![.\w]))(exec|execSync)\(\s*(`[^`]*\$\{|[^,)`'\"]*\+|['\"][^'\"]*['\"]\s*\+)", "OS command built from variables (command injection)", "high", "CWE-78", (".js", ".ts", ".mjs", ".cjs")),
     # only when the HTML is built from variables: a constant string literal cannot carry attacker input
     ("NM-SAST-019", r"document\.write\(\s*(?=\S)(?!" + _LIT + r"\s*\))|\.outerHTML\s*=\s*(?=\S)(?!" + _LIT + r"\s*;?\s*$)|"
                     r"insertAdjacentHTML\(\s*" + _LIT + r"\s*,\s*(?=\S)(?!" + _LIT + r"\s*\))", "DOM XSS sink", "medium", "CWE-79", (".js", ".ts", ".jsx", ".tsx", ".html")),
@@ -35,7 +35,7 @@ SAST = [
     # ── Java / Kotlin ──
     ("NM-SAST-021", r"\.(executeQuery|executeUpdate|execute|prepareStatement|createQuery|createNativeQuery)\(\s*\"[^\"]*\"\s*\+\s*\w", "SQL query built by string concatenation", "high", "CWE-89", (".java", ".kt")),
     ("NM-SAST-022", r"Runtime\.getRuntime\(\)\.exec\(\s*(\"[^\"]*\"\s*\+|[a-z]\w*\s*\))|new\s+ProcessBuilder\(\s*\"(sh|bash|cmd(\.exe)?)\"\s*,\s*\"(-c|/c)\"\s*,\s*(?!\")", "OS command built from variables", "high", "CWE-78", (".java", ".kt")),
-    ("NM-SAST-023", r"new\s+ObjectInputStream\(|\bXMLDecoder\(|enableDefaultTyping\(\)|activateDefaultTyping\(", "Unsafe Java deserialisation", "high", "CWE-502", (".java", ".kt")),
+    ("NM-SAST-023", r"new\s+(?:[\w.]+\.)?ObjectInputStream\(|\bXMLDecoder\(|enableDefaultTyping\(\)|activateDefaultTyping\(", "Unsafe Java deserialisation", "high", "CWE-502", (".java", ".kt")),
     ("NM-SAST-024", r"MessageDigest\.getInstance\(\s*\"(MD5|SHA-?1)\"|Cipher\.getInstance\(\s*\"(DES|RC4|AES/ECB|DESede)[^\"]*\"", "Weak cryptographic algorithm", "medium", "CWE-327", (".java", ".kt")),
     ("NM-SAST-025", r"(?s)checkServerTrusted\([^)]*\)\s*(throws\s+\w+\s*)?\{\s*\}|setHostnameVerifier\(\s*\(?[^)]*\)?\s*->\s*true|ALLOW_ALL_HOSTNAME_VERIFIER|NoopHostnameVerifier", "TLS certificate or hostname verification disabled", "high", "CWE-295", (".java", ".kt")),
     ("NM-SAST-026", r"\.setFeature\(\s*\"http://apache\.org/xml/features/disallow-doctype-decl\"\s*,\s*false|XMLInputFactory\.SUPPORT_DTD\s*,\s*true", "XML parser allows external entities (XXE)", "high", "CWE-611", (".java", ".kt")),
@@ -74,12 +74,15 @@ SAST = [
     ("NM-SAST-053", r"kSecAttrAccessibleAlways|Insecure\.(MD5|SHA1)|CC_MD5\(|completionHandler\(\s*\.useCredential\s*,\s*URLCredential\(\s*trust:", "Insecure iOS crypto, keychain or TLS trust", "high", "CWE-295", (".swift",)),
     ("NM-SAST-054", r"danger_accept_invalid_(certs|hostnames)\(true\)|SslVerifyMode::NONE", "TLS verification disabled", "high", "CWE-295", (".rs",)),
     ("NM-SAST-055", r"\b(curl|wget)\b[^|\n]*\|\s*(sudo\s+)?(ba|z)?sh\b|\bcurl\b[^\n]*\s(-k|--insecure)\b|--no-check-certificate", "Unverified download or script piped to a shell", "medium", "CWE-494", (".sh", ".bash")),
-    # numeric, bounds and math bugs (off-by-one, divide-by-zero, modulo bias, decimal precision, integer overflow)
-    ("NM-SAST-056", r"for\s*\([^;]*;\s*\w+\s*<=\s*[\w.]+\.(length|size|count|length\(\))\s*;|range\(\s*len\([^)]+\)\s*\+\s*1\s*\)", "Loop bound uses <= length: off-by-one access or out-of-range index", "medium", "CWE-193", (".py", ".js", ".ts", ".java", ".kt", ".c", ".cpp", ".cs")),
-    ("NM-SAST-057", r"(?:/|%)\s*(?:int|float|Decimal)\(\s*(?:request\.|req\.|params|input\(|\$_(GET|POST|REQUEST|COOKIE)|\w+\.query_params)", "Division or modulo by a request-derived number: check for zero first", "medium", "CWE-369", (".py", ".js", ".ts", ".java", ".cs", ".php")),
-    ("NM-SAST-058", r"\brandom\.(?:randint|randrange|random)\([^)]*\)\s*%\s*\w+|getrandbits\([^)]*\)\s*%\s*\w+|Math\.random\(\)\s*\*\s*[^;%\n]+\s*%\s*\w+", "Modulo on a random number: modulo bias; use a uniform range helper", "low", "CWE-338", (".py", ".js", ".ts", ".java")),
-    ("NM-SAST-059", r"Decimal\(\s*(?:\d+\.\d+|float\()|new\s+BigDecimal\(\s*\d+\.\d+\s*\)|BigDecimal\.valueOf\(\s*\d+\.\d+\s*\)|new\s+decimal\(\s*\d+\.\d+", "Decimal built from a floating-point value: rounding error; use a string or integer units", "low", "CWE-681", (".py", ".java", ".kt", ".cs")),
-    ("NM-SAST-060", r"\b(?:malloc|realloc|alloca)\(\s*[^;\n]*\*\s*[A-Za-z_]\w*", "Allocation size multiplies a variable: check for integer overflow before allocating", "medium", "CWE-190", (".c", ".cc", ".cpp", ".h", ".hpp")),
+    # request data reaching a dangerous call without a variable-name assumption; one source line at a time, so a call split over
+    # several lines or fed through an intermediate variable needs the data-flow engine (Semgrep rule pack) instead
+    ("NM-SAST-056", r"""(?i)\.(?:execute|executemany|executescript|raw|extra)\(\s*(?:f(?:"[^"\n]*\b(?:select|insert|update|delete)\b[^"\n]*\{|'[^'\n]*\b(?:select|insert|update|delete)\b[^'\n]*\{)|(?:"[^"\n]*\b(?:select|insert|update|delete)\b[^"\n]*"|'[^'\n]*\b(?:select|insert|update|delete)\b[^'\n]*')\s*(?:\+|%\s*[\w(]|\.format\())""", "SQL query built from variables (use query parameters)", "high", "CWE-89", (".py",)),
+    ("NM-SAST-057", r"""(?i)\.(?:query|execute|run|all|get|raw)\(\s*(?:`[^`\n]*\b(?:select|insert|update|delete)\b[^`\n]*\$\{|"[^"\n]*\b(?:select|insert|update|delete)\b[^"\n]*"\s*\+|'[^'\n]*\b(?:select|insert|update|delete)\b[^'\n]*'\s*\+)""", "SQL query built from variables (use query parameters)", "high", "CWE-89", (".js", ".ts", ".mjs", ".cjs", ".jsx", ".tsx")),
+    ("NM-SAST-058", r"\b(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|appendFile|sendFile|unlink|unlinkSync|readdir|readdirSync)\(\s*(?:[^,)\n]*\breq(?:uest)?\.(?:query|params|body)\b|(?:path\.)?(?:join|resolve)\([^)\n]*\breq(?:uest)?\.(?:query|params|body)\b)", "File path taken from request data (path traversal)", "high", "CWE-22", (".js", ".ts", ".mjs", ".cjs")),
+    ("NM-SAST-059", r"\b(?:open|send_file|send_from_directory|FileResponse)\(\s*[^,)\n]*\brequest\.(?:args|GET|POST|form|values|json|data|query_params|path_params)\b", "File path taken from request data (path traversal)", "high", "CWE-22", (".py",)),
+    ("NM-SAST-060", r"\bres\.redirect\(\s*(?:\d{3}\s*,\s*)?[^,)\n]*\breq(?:uest)?\.(?:query|params|body)\b", "Redirect to a location taken from request data (open redirect)", "medium", "CWE-601", (".js", ".ts", ".mjs", ".cjs")),
+    ("NM-SAST-061", r"\b(?:redirect|HttpResponseRedirect|RedirectResponse)\(\s*[^,)\n]*\brequest\.(?:args|GET|POST|form|values|json|query_params)\b", "Redirect to a location taken from request data (open redirect)", "medium", "CWE-601", (".py",)),
+    ("NM-SAST-062", r"(?<![.\w])(?:eval|exec)\(\s*(?![\"'(\[{])[A-Za-z_]\w*\s*[,)]", "Dynamic code evaluation of a variable", "high", "CWE-95", (".py",)),
 ]
 IAC = [   # line patterns for Terraform/Bicep/ARM; Dockerfile, Compose and Kubernetes are parsed in iac_checks
     ("NM-IAC-003", r"(?i)0\.0\.0\.0/0", "Network rule open to the internet (0.0.0.0/0)", "high", (".tf", ".bicep", ".yaml", ".yml", ".json")),

@@ -6,8 +6,6 @@
   jira           Jira Cloud / Data Center       Cloud: API token (+ account e-mail in config); Data Center: personal access token
   servicenow     ServiceNow (any table)         "username:password" (basic) or "Bearer <OAuth token>"
   azure_boards   Azure DevOps Boards            personal access token with Work Items (Read & write)
-  myrequest      myRequest (prebuilt REST preset) optional header, e.g. "Authorization: Bearer <token>"
-  rest           any REST ticketing system       optional header, e.g. "Authorization: Bearer <token>"
   webhook        Microsoft Teams, Slack, any    optional "Header-Name: value" (e.g. an authorisation header)
 
 Behaviour
@@ -42,17 +40,11 @@ KINDS = {
     "azure_boards": {"title": "Azure DevOps Boards",
                      "fields": ["organization", "project", "work_item_type", "area_path", "resolved_state"],
                      "credential": "Personal access token with Work Items: Read & write."},
-    "rest": {"title": "Any REST ticketing system",
+    "rest": {"title": "myRequest or any REST ticketing system",
              "fields": ["base_url", "create_path", "get_path", "update_path", "method_update", "key_field", "url_field", "state_field",
                         "assignee_field", "title_field", "description_field", "priority_field", "comment_field", "done_states",
                         "resolve_body", "reopen_body"],
              "credential": "Optional header, e.g. 'Authorization: Bearer <token>' or 'X-Api-Key: <key>'."},
-    "myrequest": {"title": "myRequest (prebuilt REST preset)",
-                  "fields": ["base_url", "create_path", "get_path", "update_path", "method_update", "key_field", "url_field", "state_field",
-                             "assignee_field", "title_field", "description_field", "priority_field", "comment_field", "done_states",
-                             "resolve_body", "reopen_body"],
-                  "credential": "Optional header, e.g. 'Authorization: Bearer <token>' or 'X-Api-Key: <key>'."},
-
     "webhook": {"title": "Webhook (Microsoft Teams, Slack, any HTTPS endpoint)", "fields": ["url"],
                 "credential": "Optional header, e.g. 'Authorization: Bearer <token>'."},
 }
@@ -123,14 +115,8 @@ def new_integration(body: dict, actor: str) -> dict:
                 raise ItsmError(f"{f} is required")
         cfg.setdefault("work_item_type", "Bug")
         cfg.setdefault("resolved_state", "Done")
-    elif kind in ("rest", "myrequest"):
+    elif kind == "rest":
         cfg["base_url"] = _https(cfg.get("base_url"), "Ticketing system address")
-        if kind == "myrequest":
-            cfg.setdefault("create_path", "/api/requests")
-            cfg.setdefault("get_path", "/api/requests/{key}")
-            cfg.setdefault("update_path", "/api/requests/{key}")
-            cfg.setdefault("resolve_body", {"status": "Resolved"})
-            cfg.setdefault("reopen_body", {"status": "Open"})
         if not str(cfg.get("create_path", "")).startswith("/"):
             raise ItsmError("create_path is the address that creates a ticket, e.g. /api/requests")
         for k, d in (("get_path", "/api/requests/{key}"), ("update_path", "/api/requests/{key}")):
@@ -262,7 +248,7 @@ class Client:
             return {"Authorization": "Basic " + base64.b64encode(f":{c}".encode()).decode()}
         if k == "rest" and c.lower().startswith("bearer "):
             return {"Authorization": c}
-        if k in ("webhook", "rest", "myrequest") and ":" in c:
+        if k in ("webhook", "rest") and ":" in c:
             name, _, val = c.partition(":")
             return {name.strip(): val.strip()}
         return {}
@@ -302,7 +288,7 @@ class Client:
             p = self._req("GET", f"https://dev.azure.com/{c['organization']}/_apis/projects/{urllib.parse.quote(c['project'])}",
                           params={"api-version": "7.1"}).json()
             return f"connected; project {p.get('name')} found"
-        if k in ("rest", "myrequest"):
+        if k == "rest":
             try:
                 self._req("GET", c["base_url"] + c["get_path"].replace("{key}", "0"))      # a 404 for ticket 0 still proves the address and credential
             except ItsmError as e:
@@ -365,7 +351,7 @@ class Client:
             return {"system": "azure_boards", "key": str(r["id"]),
                     "url": ((r.get("_links") or {}).get("html") or {}).get("href") or
                     f"https://dev.azure.com/{c['organization']}/{urllib.parse.quote(c['project'])}/_workitems/edit/{r['id']}"}
-        if k in ("rest", "myrequest"):
+        if k == "rest":
             doc = {c["title_field"]: title, c["description_field"]: body, c["priority_field"]: f.get("priority")}
             for fld, key in (("assignee_field", "assignee"),):
                 if assign.get(key):
@@ -413,7 +399,7 @@ class Client:
                           headers={"Content-Type": "application/json-patch+json"})
                 return True
             return False
-        if k in ("rest", "myrequest"):
+        if k == "rest":
             patch = {c["comment_field"]: text}
             if resolve and c.get("resolve_body"):
                 patch.update(c["resolve_body"])
@@ -443,7 +429,7 @@ class Client:
             state = str(j.get("System.State") or "")
             return {"state": state, "done": state.lower() in [x.lower() for x in c.get("done_states", [])],
                     "assignee": _text(j.get("System.AssignedTo")), "updated": j.get("System.ChangedDate")}
-        if k in ("rest", "myrequest"):
+        if k == "rest":
             j = self._req("GET", c["base_url"] + c["get_path"].replace("{key}", urllib.parse.quote(str(ticket["key"])))).json()
             state = _text(dotted(j, c["state_field"])) or ""
             return {"state": state, "done": state.lower() in [x.lower() for x in c["done_states"]],
@@ -478,7 +464,7 @@ class Client:
                       content=json.dumps([{"op": "add", "path": "/fields/System.State", "value": c.get("reopen_state") or "Active"}]),
                       headers={"Content-Type": "application/json-patch+json"})
             return True
-        if k in ("rest", "myrequest"):
+        if k == "rest":
             patch = {c["comment_field"]: text, **(c.get("reopen_body") or {})}
             self._req(c["method_update"], c["base_url"] + c["update_path"].replace("{key}", urllib.parse.quote(str(ticket["key"]))), json=patch)
             return bool(c.get("reopen_body"))

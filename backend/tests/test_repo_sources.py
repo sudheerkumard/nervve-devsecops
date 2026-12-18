@@ -220,7 +220,10 @@ def test_rescan_closes_fixed_findings_and_reopens_regressions(monkeypatch):
     from myelin_engine import vulndb
 
     # Simulate a complete offline feed; the scan still combines it with the bundled advisories.
-    monkeypatch.setattr(vulndb, "_offline_osv", lambda comps: {})
+    def complete_feed(comps):
+        vulndb.scan_status()["sources"].add("OSV offline export")      # a real export records itself as a source
+        return {}
+    monkeypatch.setattr(vulndb, "_offline_osv", complete_feed)
     archives = {"v1": _archive(top="acme-svc-1111111"), "v2": None}
     import tempfile
     tmp = tempfile.mkdtemp()
