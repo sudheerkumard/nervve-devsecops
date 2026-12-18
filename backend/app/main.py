@@ -65,6 +65,8 @@ if ENTERPRISE:
     AUTH = AuthService(settings)
     DB_URL = AUTH.db
     app.include_router(AUTH.router())
+    from .auth.users_api import router as users_router
+    app.include_router(users_router(AUTH, lambda r, perm: _principal_for(r, perm), DB_URL))
     from .connectors.api import router as connectors_router
     from .evidence.audit_api import router as audit_router
     app.include_router(connectors_router(lambda r, perm: _principal_for(r, perm), DB_URL))
@@ -3251,7 +3253,7 @@ ITSM_TRANSPORT = None          # test hook: an httpx transport for the ticketing
 
 
 class IntegrationIn(BaseModel):
-    kind: str = Field(pattern="^(jira|servicenow|azure_boards|rest|webhook)$")
+    kind: str = Field(pattern="^(jira|servicenow|azure_boards|rest|myrequest|webhook)$")
     name: str | None = Field(default=None, max_length=200)
     config: dict = {}
     routing: list[dict] = Field(default=[], max_length=100)
@@ -4626,6 +4628,26 @@ def seed_cloud_demo():
 
 
 seed_cloud_demo()
+
+
+# ─── Native SIEM forwarding (audit trail to Azure Monitor, Splunk HEC or a webhook) ─────────────────────────────
+from . import siem as _siem  # noqa: E402
+import sys as _sys  # noqa: E402
+_siem.register(app, _sys.modules[__name__])
+
+# ─── Customer readiness capabilities (remediation ownership, developer feedback, supply-chain verification, policy gate, false-positive feedback, compliance evidence) ──
+from . import remediation as _remediation  # noqa: E402
+from . import developer_feedback as _developer_feedback  # noqa: E402
+from . import supply_chain_verify as _supply_chain_verify  # noqa: E402
+from . import policy_gate as _policy_gate  # noqa: E402
+from . import false_positives as _false_positives  # noqa: E402
+from . import compliance_evidence as _compliance_evidence  # noqa: E402
+_remediation.register(app, _sys.modules[__name__])
+_developer_feedback.register(app, _sys.modules[__name__])
+_supply_chain_verify.register(app, _sys.modules[__name__])
+_policy_gate.register(app, _sys.modules[__name__])
+_false_positives.register(app, _sys.modules[__name__])
+_compliance_evidence.register(app, _sys.modules[__name__])
 
 
 # ─── Enterprise edition capabilities (MCP gateway, scheduled reports, SLA escalation) ────────────────────────────

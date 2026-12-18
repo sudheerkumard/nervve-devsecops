@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nerve-myelin"
+name = "ratflea-devsec"
 version = "1.10.0"
 description = "RAT Flea DevSec scan engine and pipeline gate CLI"
 requires-python = ">=3.10"
@@ -13,6 +13,8 @@ classifiers = ["License :: OSI Approved :: GNU Affero General Public License v3"
 dependencies = ["pyyaml>=6.0", "packaging>=23.0", "bandit>=1.7.9", "tomli>=2.0; python_version < '3.11'"]
 
 [project.scripts]
+# ratflea is the new command name; myelin remains as an alias during the migration period.
+ratflea = "myelin_engine.cli:main"
 myelin = "myelin_engine.cli:main"
 
 [tool.setuptools.packages.find]

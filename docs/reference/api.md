@@ -2,7 +2,7 @@
 
 # REST API
 
-The platform exposes **192 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
+The platform exposes **211 operations**. The live, interactive OpenAPI document is served at `/docs` and `/openapi.json` on every installation.
 
 !!! info "Authentication"
     Send `X-API-Key: <key>` from pipelines and integrations (keys are created per tenant, hashed and expiring), or sign in through the console (OIDC with MFA; cookie session with CSRF token). Every call runs with the permissions of the key's or user's role, inside one tenant.
@@ -77,6 +77,8 @@ The platform exposes **192 operations**. The live, interactive OpenAPI document 
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/compliance` | Compliance |
+| `GET` | `/api/v1/compliance/evidence` | Evidence |
+| `GET` | `/api/v1/compliance/evidence/export` | Export |
 
 ## Cra · `cra`
 
@@ -85,6 +87,21 @@ The platform exposes **192 operations**. The live, interactive OpenAPI document 
 | `GET` | `/api/v1/cra` | EU Cyber Resilience Act readiness: Article 14 reporting clocks for actively exploited vulnerabilities, and the |
 | `POST` | `/api/v1/cra/{fid}` | Record a CRA reporting milestone (or the time the organisation became aware of exploitation) on a finding. |
 | `GET` | `/api/v1/cra/{fid}/draft` | Draft Article 14 submission text for one actively exploited finding. Nothing is sent anywhere. |
+
+## Developer Feedback · `developer-feedback`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/developer-feedback/{fid}` | Get Feedback |
+| `POST` | `/api/v1/developer-feedback/{fid}/notify` | Notify |
+
+## False Positives · `false-positives`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/false-positives/feedback` | List Feedback |
+| `POST` | `/api/v1/false-positives/feedback` | Submit |
+| `GET` | `/api/v1/false-positives/summary` | Summary |
 
 ## Findings · `findings`
 
@@ -228,6 +245,13 @@ The platform exposes **192 operations**. The live, interactive OpenAPI document 
 | `POST` | `/api/policies/versions/{version_id}/rollback` | Create a new immutable draft using a prior published version's content; never mutate history. |
 | `GET` | `/api/v1/policies/baseline-delta` | Compare two recorded scan snapshots and evaluate only introduced findings against the active policy. |
 
+## Policy · `policy`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/policy/evaluate` | Evaluate Current |
+| `POST` | `/api/v1/policy/evaluate` | Evaluate Submitted |
+
 ## Posture · `posture`
 
 | Method | Path | Purpose |
@@ -241,6 +265,13 @@ The platform exposes **192 operations**. The live, interactive OpenAPI document 
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/v1/pqc` | Post-quantum readiness: where quantum-vulnerable and broken cryptography is used, across repositories. |
+
+## Release · `release`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/release/sbom` | Sbom |
+| `GET` | `/api/v1/release/verify` | Verify |
 
 ## Releases · `releases`
 
@@ -280,8 +311,12 @@ The platform exposes **192 operations**. The live, interactive OpenAPI document 
 
 | Method | Path | Purpose |
 |---|---|---|
+| `GET` | `/api/v1/remediation/assignments` | List Assignments |
+| `PUT` | `/api/v1/remediation/assignments/{fid}` | Assign |
 | `GET` | `/api/v1/remediation/campaigns` | Remediation campaigns: open findings grouped by repository + component/engine + fix, with a persisted workflow |
 | `POST` | `/api/v1/remediation/campaigns/{cid}` | Campaign Action |
+| `POST` | `/api/v1/remediation/escalate/{fid}` | Escalate |
+| `GET` | `/api/v1/remediation/overdue` | Overdue |
 
 ## Reports · `reports`
 
@@ -354,6 +389,15 @@ The platform exposes **192 operations**. The live, interactive OpenAPI document 
 | `POST` | `/api/scans` | Ingest results from `myelin scan --server` (any CI). |
 | `POST` | `/api/scans/live` | Run the engine server-side against a path inside the deployment (used for the live demo). |
 | `POST` | `/api/v1/scans/import` | Bring your own scanner: SARIF, CycloneDX, Trivy, Grype, Semgrep, Gitleaks, Checkov, Bandit, ZAP, Sonar or Burp results become |
+
+## Siem · `siem`
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/siem` | Get Siem |
+| `PUT` | `/api/v1/siem` | Put Siem |
+| `POST` | `/api/v1/siem/push` | Push Siem |
+| `POST` | `/api/v1/siem/test` | Test Siem |
 
 ## Summary · `summary`
 

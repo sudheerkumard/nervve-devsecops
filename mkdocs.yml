@@ -135,7 +135,6 @@ nav:
       - Multi-environment deployment: MULTI-ENVIRONMENT-DEPLOYMENT.md
       - Identity: enterprise/IDENTITY.md
       - Multi-tenancy: enterprise/MULTI-TENANCY.md
-      - Connectors: enterprise/CONNECTORS.md
       - Operations: enterprise/OPERATIONS.md
       - Advisory feed operations: SPDX-ADVISORY-FEED-OPERATIONS.md
       - Offline and air-gapped scanning: OFFLINE-ADVISORY-PACK.md
@@ -143,6 +142,9 @@ nav:
       - Trust center: TRUST-CENTER.md
       - Usage statistics: USAGE-STATISTICS.md
       - Editions: EDITIONS.md
+      - Commercial and support: COMMERCIAL.md
+      - Comparison with open-source tools: COMPARISON.md
+      - Brand and compatibility: BRAND.md
       - Regulation packs, MCP and developer extras: REGULATION-AND-AGENTS.md
       - Verify a release: security/VERIFY-A-RELEASE.md
       - Security questionnaire: security/SECURITY-QUESTIONNAIRE.md

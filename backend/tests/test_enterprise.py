@@ -195,6 +195,161 @@ def test_console_login_session_csrf_logout(ent):
     assert c.get("/auth/me").status_code == 401
 
 
+def test_local_signup_login_mfa_and_logout(ent):
+    from app.auth import local as loc
+    c = ent["c"]
+    c.cookies.clear()
+    loc.rate_reset()
+    cfg = c.get("/auth/local/config").json()
+    assert cfg["enabled"] and cfg["registration"]
+    # weak password rejected; valid signup creates a tenant and an owner session
+    bad = c.post("/auth/local/register", json={"email": "owner@newco.test", "password": "short", "name": "Nina Owner", "tenant_name": "NewCo"})
+    assert bad.status_code == 422
+    r = c.post("/auth/local/register", json={"email": "owner@newco.test", "password": "Correct-Horse-42!", "name": "Nina Owner", "tenant_name": "NewCo"})
+    assert r.status_code == 201, r.text
+    assert r.json()["roles"] == ["tenant_admin"]
+    assert any(h.startswith("__Host-myelin_session=") and "HttpOnly" in h for h in r.headers.get_list("set-cookie"))
+    me = c.get("/auth/me")
+    assert me.status_code == 200 and me.json()["email"] == "owner@newco.test" and me.json()["method"] == "session"
+    csrf = c.cookies.get("__Host-myelin_csrf")
+    # wrong password rejected, correct password signs in again
+    c.cookies.clear()
+    assert c.post("/auth/local/login", json={"email": "owner@newco.test", "password": "Wrong-Password-99!"}).status_code == 401
+    li = c.post("/auth/local/login", json={"email": "owner@newco.test", "password": "Correct-Horse-42!"})
+    assert li.status_code == 200 and li.json()["roles"] == ["tenant_admin"]
+    csrf = c.cookies.get("__Host-myelin_csrf")
+    # MFA setup + enable: the next sign-in asks for the 6-digit code
+    setup = c.post("/auth/local/mfa/setup", headers={"X-CSRF-Token": csrf})
+    assert setup.status_code == 200, setup.text
+    secret = setup.json()["secret"]
+    assert c.post("/auth/local/mfa/enable", json={"code": loc.totp_code(secret)}, headers={"X-CSRF-Token": csrf}).status_code == 200
+    c.cookies.clear()
+    need = c.post("/auth/local/login", json={"email": "owner@newco.test", "password": "Correct-Horse-42!"})
+    assert need.status_code == 401 and need.headers.get("x-mfa-required") == "true"
+    assert c.post("/auth/local/login", json={"email": "owner@newco.test", "password": "Correct-Horse-42!",
+                                                "totp_code": loc.totp_code(secret)}).status_code == 200
+    # tenant isolation still applies to the new local tenant
+    assert c.get("/api/findings").json()["total"] == 0
+    assert c.get("/api/summary").json()["kpis"]["open_findings"] == 0
+
+
+def test_local_password_reset_and_email_verification(ent, monkeypatch):
+    import re
+    from app.auth import local as loc, mail
+    sent = []
+
+    def fake_send(settings, to, subject, body, password=""):
+        sent.append({"to": to, "subject": subject, "body": body})
+        return True
+
+    monkeypatch.setattr(mail, "send_text", fake_send)
+    c = ent["c"]
+    c.cookies.clear()
+    loc.rate_reset()
+    # new account starts unverified and gets a verification link
+    r = c.post("/auth/local/register", json={"email": "owner2@newco.test", "password": "Correct-Horse-42!",
+                                                "name": "Nina Owner", "tenant_name": "NewCo Two"})
+    assert r.status_code == 201, r.text
+    assert r.json()["email_verified"] is False and r.json()["verification_sent"] is True
+    assert "verify_token=" in sent[-1]["body"] and sent[-1]["to"] == "owner2@newco.test"
+    # unknown email gets the same generic answer and no mail
+    before = len(sent)
+    assert c.post("/auth/local/password-reset/request", json={"email": "nobody@nowhere.test"}).status_code == 202
+    assert len(sent) == before
+    # known email gets a reset link
+    assert c.post("/auth/local/password-reset/request", json={"email": "owner2@newco.test"}).status_code == 202
+    assert "reset_token=" in sent[-1]["body"]
+    rtok = re.search(r"reset_token=([A-Za-z0-9_\-]+)", sent[-1]["body"]).group(1)
+    # weak password and bad token are rejected
+    assert c.post("/auth/local/password-reset/confirm", json={"token": rtok, "new_password": "short"}).status_code == 422
+    assert c.post("/auth/local/password-reset/confirm", json={"token": "bad-token", "new_password": "New-Correct-42!"}).status_code == 400
+    # confirm: changes password, verifies email, revokes the old session, single use
+    assert c.post("/auth/local/password-reset/confirm", json={"token": rtok, "new_password": "New-Correct-42!"}).status_code == 200
+    assert c.get("/auth/me").status_code == 401
+    assert c.post("/auth/local/password-reset/confirm", json={"token": rtok, "new_password": "Other-Correct-42!"}).status_code == 400
+    c.cookies.clear()
+    assert c.post("/auth/local/login", json={"email": "owner2@newco.test", "password": "Correct-Horse-42!"}).status_code == 401
+    li = c.post("/auth/local/login", json={"email": "owner2@newco.test", "password": "New-Correct-42!"})
+    assert li.status_code == 200 and li.json()["email_verified"] is True
+    # verification link: single use, generic resend answer for unknown email
+    c.cookies.clear()
+    assert c.post("/auth/local/register", json={"email": "verify2@newco.test", "password": "Correct-Horse-42!",
+                                                "name": "Vik Verify", "tenant_name": "VerifyCo"}).status_code == 201
+    vtok = re.search(r"verify_token=([A-Za-z0-9_\-]+)", sent[-1]["body"]).group(1)
+    assert c.post("/auth/local/verify-email/confirm", json={"token": vtok}).status_code == 200
+    assert c.post("/auth/local/verify-email/confirm", json={"token": vtok}).status_code == 400
+    assert c.post("/auth/local/verify-email/request", json={"email": "nobody@nowhere.test"}).status_code == 202
+
+
+def test_local_user_admin_invite_and_mfa_policy(ent, monkeypatch):
+    import re
+    from app.auth import local as loc, mail
+    sent = []
+
+    def fake_send(settings, to, subject, body, password=""):
+        sent.append({"to": to, "subject": subject, "body": body})
+        return True
+
+    monkeypatch.setattr(mail, "send_text", fake_send)
+    c = ent["c"]
+    c.cookies.clear()
+    loc.rate_reset()
+    reg = c.post("/auth/local/register", json={"email": "admin@adminco.test", "password": "Correct-Horse-42!",
+                                                "name": "Ada Admin", "tenant_name": "AdminCo"})
+    assert reg.status_code == 201, reg.text
+    csrf = c.cookies.get("__Host-myelin_csrf")
+    hdr = {"X-CSRF-Token": csrf}
+    listing = c.get("/api/v1/users")
+    assert listing.status_code == 200 and listing.json()["policy"]["require_mfa"] is False
+    assert any(u["email"] == "admin@adminco.test" and u["local"] for u in listing.json()["users"])
+    # invite a developer; the link is emailed and single use
+    inv = c.post("/api/v1/users/invite", json={"email": "dev@adminco.test", "name": "Dev One", "role": "developer"}, headers=hdr)
+    assert inv.status_code == 201, inv.text
+    assert inv.json()["invite_sent"] is True
+    assert "invite_token=" in sent[-1]["body"]
+    tok = re.search(r"invite_token=([A-Za-z0-9_\-]+)", sent[-1]["body"]).group(1)
+    dev_id = inv.json()["user"]["id"]
+    assert c.post("/api/v1/users/invite", json={"email": "dev@adminco.test", "name": "Dev One", "role": "viewer"}, headers=hdr).status_code == 409
+    # accept the invitation without a session
+    c.cookies.clear()
+    assert c.post("/auth/local/invite/accept", json={"token": tok, "new_password": "short"}).status_code == 422
+    assert c.post("/auth/local/invite/accept", json={"token": tok, "new_password": "Invited-Pass-42!"}).status_code == 200
+    assert c.post("/auth/local/invite/accept", json={"token": tok, "new_password": "Other-Pass-42!"}).status_code == 400
+    li = c.post("/auth/local/login", json={"email": "dev@adminco.test", "password": "Invited-Pass-42!"})
+    assert li.status_code == 200 and li.json()["roles"] == ["developer"]
+    assert c.get("/api/v1/users").status_code == 403                     # no users:manage
+    # admin changes role and disables the account; both revoke the user's sessions
+    c.cookies.clear()
+    assert c.post("/auth/local/login", json={"email": "admin@adminco.test", "password": "Correct-Horse-42!"}).status_code == 200
+    csrf = c.cookies.get("__Host-myelin_csrf")
+    hdr = {"X-CSRF-Token": csrf}
+    assert c.patch(f"/api/v1/users/{dev_id}", json={"roles": ["viewer"]}, headers=hdr).status_code == 200
+    assert c.patch(f"/api/v1/users/{dev_id}", json={"disabled": True}, headers=hdr).status_code == 200
+    assert c.post(f"/api/v1/users/{dev_id}/reset", headers=hdr).status_code == 200 and "reset_token=" in sent[-1]["body"]
+    c.cookies.clear()
+    assert c.post("/auth/local/login", json={"email": "dev@adminco.test", "password": "Invited-Pass-42!"}).status_code == 403
+    c.cookies.clear()
+    assert c.post("/auth/local/login", json={"email": "admin@adminco.test", "password": "Correct-Horse-42!"}).status_code == 200
+    csrf = c.cookies.get("__Host-myelin_csrf")
+    hdr = {"X-CSRF-Token": csrf}
+    assert c.patch(f"/api/v1/users/{dev_id}", json={"disabled": False}, headers=hdr).status_code == 200
+    admin_id = next(u["id"] for u in c.get("/api/v1/users").json()["users"] if u["email"] == "admin@adminco.test")
+    assert c.patch(f"/api/v1/users/{admin_id}", json={"disabled": True}, headers=hdr).status_code == 400
+    # workspace MFA policy: the next sign-in must set up an authenticator first
+    assert c.put("/api/v1/security/policy", json={"require_mfa": True}, headers=hdr).status_code == 200
+    c.cookies.clear()
+    need = c.post("/auth/local/login", json={"email": "dev@adminco.test", "password": "Invited-Pass-42!"})
+    assert need.status_code == 403 and need.headers.get("x-mfa-setup-required") == "true"
+    setup = c.post("/auth/local/mfa/setup-required", json={"email": "dev@adminco.test", "password": "Invited-Pass-42!"})
+    assert setup.status_code == 200, setup.text
+    secret = setup.json()["secret"]
+    en = c.post("/auth/local/mfa/setup-required/enable", json={"email": "dev@adminco.test", "password": "Invited-Pass-42!",
+                                                               "code": loc.totp_code(secret)})
+    assert en.status_code == 200, en.text
+    ok = c.post("/auth/local/login", json={"email": "dev@adminco.test", "password": "Invited-Pass-42!", "totp_code": loc.totp_code(secret)})
+    assert ok.status_code == 200 and ok.json()["roles"] == ["viewer"] and ok.json()["mfa"] is True
+
+
 def test_replayed_login_state_is_rejected(ent):
     r = ent["c"].get("/auth/callback", params={"code": "code-1", "state": "forged"}, follow_redirects=False)
     assert r.status_code == 400
@@ -231,7 +386,7 @@ def test_connectors_least_privilege_and_isolation(ent):
 
 def test_readiness_and_metrics(ent):
     r = ent["c"].get("/readyz").json()
-    assert r["status"] == "ready" and r["checks"]["database"] == "ok" and r["checks"]["schema"] == "0020"
+    assert r["status"] == "ready" and r["checks"]["database"] == "ok" and r["checks"]["schema"] == "0023"
     assert "myelin_http_requests_total" in ent["c"].get("/metrics").text
     h = ent["c"].get("/api/health").headers
     assert h["x-frame-options"] == "DENY" and "max-age" in h["strict-transport-security"] and h["cache-control"] == "no-store"

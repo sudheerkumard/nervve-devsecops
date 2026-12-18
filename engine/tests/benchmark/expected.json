@@ -555,6 +555,51 @@
    "rule": "NM-SAST-018",
    "file": "web/app.js",
    "line": 9
+  },
+  {
+   "rule": "NM-SAST-056",
+   "file": "polyglot/numeric_check.py",
+   "line": 6
+  },
+  {
+   "rule": "NM-SAST-057",
+   "file": "polyglot/numeric_check.py",
+   "line": 11
+  },
+  {
+   "rule": "NM-SAST-058",
+   "file": "polyglot/numeric_check.py",
+   "line": 15
+  },
+  {
+   "rule": "NM-SAST-059",
+   "file": "polyglot/numeric_check.py",
+   "line": 19
+  },
+  {
+   "rule": "NM-SAST-060",
+   "file": "polyglot/numeric_check.c",
+   "line": 4
+  },
+  {
+   "rule": "NM-SAST-003",
+   "file": "ai/assistant.py",
+   "line": 20
+  },
+  {
+   "rule": "NM-SAST-007",
+   "file": "ai/chat.ts",
+   "line": 3
+  },
+  {
+   "rule": "NM-CICD-013",
+   "file": ".github/workflows/shai-hulud-workflow.yml",
+   "line": 8
+  },
+  {
+   "rule": "NM-AI-024",
+   "file": ".vscode/mcp.json",
+   "line": 6
   }
  ]
 }

@@ -14,6 +14,7 @@ Settings are read from the process environment, then the file named by `MYELIN_E
 | `MYELIN_AI_MODEL` |  | Model name for the AI assistant |
 | `MYELIN_AI_PROVIDER` |  | AI assistant model provider: anthropic, openai, azure_openai or openai_compatible (empty: built-in knowledge only) |
 | `MYELIN_AI_SEND_CODE` |  | Allow code snippets in AI requests (default off) |
+| `MYELIN_ALLOW_REGISTRATION` | `True` | self-service workspace creation with local sign-in |
 | `MYELIN_API_KEYS` | `nm_demo_9f2c41e7b8` | Demo mode only: accepted API keys |
 | `MYELIN_API_KEY_PEPPER_REF` | `env://MYELIN_API_KEY_PEPPER` | Secret reference of the API-key hashing pepper |
 | `MYELIN_API_KEY` |  | CLI: integration API key |
@@ -38,7 +39,9 @@ Settings are read from the process environment, then the file named by `MYELIN_E
 | `MYELIN_KSPM_EXCLUDE_NS` |  | Namespaces excluded from Kubernetes workload rules (default kube-system,kube-public,kube-node-lease) |
 | `MYELIN_LICENSE_REF` | `env://MYELIN_LICENSE` | Secret reference of the licence key |
 | `MYELIN_LIVE_SCAN_ROOT` | `(installation path)` | Live-scan paths must stay inside this folder |
+| `MYELIN_LOCAL_AUTH` | `True` |  |
 | `MYELIN_LOG_LEVEL` | `info` | Log level (JSON logs) |
+| `MYELIN_MAIL_LOG_LINKS` | `False` | local development only: write links to the log |
 | `MYELIN_MCP_ROOTS` |  | Folders the MCP server may read |
 | `MYELIN_METRICS_ENABLED` | `True` | Expose Prometheus metrics |
 | `MYELIN_MIGRATIONS_DATABASE_URL` |  | Database URL used by migrations (owner role) |
@@ -50,6 +53,7 @@ Settings are read from the process environment, then the file named by `MYELIN_E
 | `MYELIN_POLICY_FILE` |  | Default policy file (empty: built-in policy) |
 | `MYELIN_PUBLIC_URL` | `http://localhost:8080` | Public URL of the console (links in tickets and e-mails) |
 | `MYELIN_PYPI_URL` |  | PyPI registry for existence checks |
+| `MYELIN_REQUIRE_EMAIL_VERIFICATION` | `False` | optional: block local sign-in until verified |
 | `MYELIN_SAST_RULES` |  | Extra Opengrep/Semgrep rule file or folder you own or have licensed (added to the bundled RAT Flea rule pack) |
 | `MYELIN_SCAN_CONCURRENCY` |  | Repository scans run in parallel |
 | `MYELIN_SCM_ALLOW_HTTP` |  | Allow plain-HTTP Git servers |
@@ -59,6 +63,9 @@ Settings are read from the process environment, then the file named by `MYELIN_E
 | `MYELIN_SESSION_ABSOLUTE_HOURS` | `12` | Maximum session lifetime |
 | `MYELIN_SESSION_IDLE_MINUTES` | `30` | Session idle timeout |
 | `MYELIN_SESSION_SECRET_REF` | `env://MYELIN_SESSION_SECRET` | Secret reference of the session signing key |
+| `MYELIN_SMTP_PASSWORD_REF` | `env://MYELIN_SMTP_PASSWORD` |  |
+| `MYELIN_SMTP_PORT` | `587` |  |
+| `MYELIN_SMTP_STARTTLS` | `True` |  |
 | `MYELIN_TENANT_DEVS` | `640` | Demo tenant developer count |
 | `MYELIN_TENANT_NAME` | `Orion Financial Group` | Demo tenant name |
 | `MYELIN_TENANT_PLAN` | `enterprise` | Demo tenant plan |

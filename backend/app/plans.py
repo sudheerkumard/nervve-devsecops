@@ -33,7 +33,7 @@ FEATURES = {
     "compliance": "Compliance packs (SOC 2, ISO 27001, PCI DSS 4.0, NIST SSDF, EU CRA, DORA, RBI/SEBI)",
     "sso": "Single sign-on (OIDC; SAML identity providers through Keycloak) with MFA",
     "rbac_custom": "Role-based access (seven roles, separation of duties) & business-unit views",
-    "audit_export": "Hash-chained audit log & SIEM export API (Sentinel, Splunk, Wazuh, Elastic)",
+    "audit_export": "Hash-chained audit log, SIEM export API and native forwarding to Azure Monitor (Sentinel), Splunk HEC or a webhook",
     "self_hosted": "Self-hosted / air-gapped deployment",
     "sovereign": "Sovereign / in-country deployment with keys held in your own vault",
     "dedicated_csm": "Named customer success contact and priority support",
@@ -84,6 +84,8 @@ ADDONS = [
     {"id": "dast", "name": "DAST & API Security", "price": "On request", "for": ["team", "business"]},
     {"id": "aibom", "name": "AI application & coding-agent security", "price": "On request", "for": ["team", "business"]},
     {"id": "pro_services", "name": "Onboarding & policy design (2 weeks)", "price": "On request", "for": ["team", "business", "enterprise"]},
+    {"id": "pentest", "name": "Penetration testing service (manual + automated, with re-test)", "price": "On request", "for": ["team", "business", "enterprise"]},
+    {"id": "cortax", "name": "RAT Flea Cortax — OT / industrial SIEM and monitoring", "price": "On request", "for": ["business", "enterprise"]},
 ]
 
 

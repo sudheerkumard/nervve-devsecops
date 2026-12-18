@@ -173,6 +173,33 @@ def test_rbac_least_privilege():
         p.can("not:a:permission")
 
 
+def test_local_password_and_totp_helpers():
+    from app.auth import local
+    h = local.hash_password("Correct-Horse-42!")
+    assert h.startswith("pbkdf2_sha256$") and local.verify_password("Correct-Horse-42!", h)
+    assert not local.verify_password("wrong-password-1A!", h) and not local.verify_password("x", "broken")
+    assert local.password_problem("short") and local.password_problem("alllowercase123")
+    assert local.password_problem("Correct-Horse-42!") is None
+    secret = local.new_totp_secret()
+    code = local.totp_code(secret)
+    assert len(code) == 6 and local.verify_totp(secret, code) and not local.verify_totp(secret, "000000")
+    assert local.totp_uri(secret, "a@b.test").startswith("otpauth://totp/RAT%20Flea%20DevSec:a%40b.test?")
+    key = derive_key(b"master", "refresh")
+    enc = local.encrypt_mfa_secret(key, secret, "user-1")
+    assert local.decrypt_mfa_secret(key, enc, "user-1") == secret and local.decrypt_mfa_secret(key, enc, "user-2") is None
+    assert local.slugify_tenant("Acme Bank").startswith("acme-bank-")
+    local.rate_reset()
+    assert all(local.rate_allow("k", 2, 60) for _ in range(2)) and not local.rate_allow("k", 2, 60)
+    local.rate_reset()
+    reset = local.new_reset_token()
+    assert local.token_hash(reset) == local.token_hash(reset) and len(local.token_hash(reset)) == 64
+    assert local.token_hash(reset) != reset and local.new_reset_token() != reset
+    from app.auth import mail
+    from types import SimpleNamespace
+    assert not mail.configured(SimpleNamespace(smtp_host="")) and mail.configured(SimpleNamespace(smtp_host="smtp.test"))
+    assert not mail.send_text(SimpleNamespace(smtp_host=""), "a@b.test", "Subject", "Body")
+
+
 def test_shipped_identity_provider_files_load():
     """Every IdP file shipped in the product must load (Helm values, Compose stack, default config)."""
     import yaml
