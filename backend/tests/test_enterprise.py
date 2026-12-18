@@ -195,6 +195,44 @@ def test_console_login_session_csrf_logout(ent):
     assert c.get("/auth/me").status_code == 401
 
 
+def test_local_signup_login_mfa_and_logout(ent):
+    from app.auth import local as loc
+    c = ent["c"]
+    c.cookies.clear()
+    loc.rate_reset()
+    cfg = c.get("/auth/local/config").json()
+    assert cfg["enabled"] and cfg["registration"]
+    # weak password rejected; valid signup creates a tenant and an owner session
+    bad = c.post("/auth/local/register", json={"email": "owner@newco.test", "password": "short", "name": "Nina Owner", "tenant_name": "NewCo"})
+    assert bad.status_code == 422
+    r = c.post("/auth/local/register", json={"email": "owner@newco.test", "password": "Correct-Horse-42!", "name": "Nina Owner", "tenant_name": "NewCo"})
+    assert r.status_code == 201, r.text
+    assert r.json()["roles"] == ["tenant_admin"]
+    assert any(h.startswith("__Host-myelin_session=") and "HttpOnly" in h for h in r.headers.get_list("set-cookie"))
+    me = c.get("/auth/me")
+    assert me.status_code == 200 and me.json()["email"] == "owner@newco.test" and me.json()["method"] == "session"
+    csrf = c.cookies.get("__Host-myelin_csrf")
+    # wrong password rejected, correct password signs in again
+    c.cookies.clear()
+    assert c.post("/auth/local/login", json={"email": "owner@newco.test", "password": "Wrong-Password-99!"}).status_code == 401
+    li = c.post("/auth/local/login", json={"email": "owner@newco.test", "password": "Correct-Horse-42!"})
+    assert li.status_code == 200 and li.json()["roles"] == ["tenant_admin"]
+    csrf = c.cookies.get("__Host-myelin_csrf")
+    # MFA setup + enable: the next sign-in asks for the 6-digit code
+    setup = c.post("/auth/local/mfa/setup", headers={"X-CSRF-Token": csrf})
+    assert setup.status_code == 200, setup.text
+    secret = setup.json()["secret"]
+    assert c.post("/auth/local/mfa/enable", json={"code": loc.totp_code(secret)}, headers={"X-CSRF-Token": csrf}).status_code == 200
+    c.cookies.clear()
+    need = c.post("/auth/local/login", json={"email": "owner@newco.test", "password": "Correct-Horse-42!"})
+    assert need.status_code == 401 and need.headers.get("x-mfa-required") == "true"
+    assert c.post("/auth/local/login", json={"email": "owner@newco.test", "password": "Correct-Horse-42!",
+                                                "totp_code": loc.totp_code(secret)}).status_code == 200
+    # tenant isolation still applies to the new local tenant
+    assert c.get("/api/findings").json()["total"] == 0
+    assert c.get("/api/summary").json()["kpis"]["open_findings"] == 0
+
+
 def test_replayed_login_state_is_rejected(ent):
     r = ent["c"].get("/auth/callback", params={"code": "code-1", "state": "forged"}, follow_redirects=False)
     assert r.status_code == 400
@@ -231,7 +269,7 @@ def test_connectors_least_privilege_and_isolation(ent):
 
 def test_readiness_and_metrics(ent):
     r = ent["c"].get("/readyz").json()
-    assert r["status"] == "ready" and r["checks"]["database"] == "ok" and r["checks"]["schema"] == "0020"
+    assert r["status"] == "ready" and r["checks"]["database"] == "ok" and r["checks"]["schema"] == "0021"
     assert "myelin_http_requests_total" in ent["c"].get("/metrics").text
     h = ent["c"].get("/api/health").headers
     assert h["x-frame-options"] == "DENY" and "max-age" in h["strict-transport-security"] and h["cache-control"] == "no-store"

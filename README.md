@@ -121,7 +121,7 @@ Full diagrams, data flow and the data model: [Architecture](docs/getting-started
 | **Scan engine and CLI** | Python 3.10+, `myelin` command, Opengrep, Trivy, Gitleaks, Checkov, Bandit |
 | **Backend** | Python, FastAPI, PostgreSQL with row-level security, Alembic migrations |
 | **Console** | Single-page web console built from `console/console.template.html` |
-| **Identity** | OIDC (Keycloak, Entra ID, Okta, Auth0, Ping, Google), MFA with step-up, six-role RBAC |
+| **Identity** | Built-in email + password sign-in with optional TOTP MFA, or OIDC (Keycloak, Entra ID, Okta, Auth0, Ping, Google), MFA with step-up, six-role RBAC |
 | **Deployment** | Docker Compose, Helm chart, Kubernetes manifests, Keycloak |
 | **CI** | GitHub Actions: tests with real PostgreSQL, self-scan, supply-chain gates, hardened image build, SBOM, keyless signing and provenance |
 
@@ -176,7 +176,7 @@ helm upgrade --install myelin deploy/helm/myelin -f config/deploy/values-custome
 
 **First installation?** Read [First-time setup and common issues](docs/getting-started/first-time-setup.md): corporate networks that inspect HTTPS, creating organisations and linking users.
 
-OIDC sign-in (Keycloak, Entra ID, Okta, Auth0, Ping, Google), MFA with step-up, six-role RBAC, PostgreSQL row-level security for multi-tenancy, read-only cloud connectors and a hash-chained audit log are all included. No licence key is needed. See [identity](docs/enterprise/IDENTITY.md), [multi-tenancy](docs/enterprise/MULTI-TENANCY.md), [connectors](docs/enterprise/CONNECTORS.md) and [operations](docs/enterprise/OPERATIONS.md).
+Built-in email + password sign-in (create a workspace on the sign-in page, optional TOTP MFA) or OIDC sign-in (Keycloak, Entra ID, Okta, Auth0, Ping, Google), MFA with step-up, six-role RBAC, PostgreSQL row-level security for multi-tenancy, read-only cloud connectors and a hash-chained audit log are all included. No licence key is needed. See [identity](docs/enterprise/IDENTITY.md), [multi-tenancy](docs/enterprise/MULTI-TENANCY.md), [connectors](docs/enterprise/CONNECTORS.md) and [operations](docs/enterprise/OPERATIONS.md).
 
 ## Repository layout
 

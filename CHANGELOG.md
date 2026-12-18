@@ -6,6 +6,14 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 
 ## [Unreleased]
 
+### Added
+- **Built-in email and password sign-in, beside Keycloak/OIDC.** The sign-in page now offers a simple form like RAT Flea
+  Pentest: email, password and an optional tenant slug, plus **Create a workspace** for a new organisation and owner.
+  Optional TOTP MFA can be set up and enabled per local account; password change and MFA disable revoke sessions.
+  Uses the same server-side session cookies, CSRF protection, RBAC, tenant isolation and audit log as OIDC sign-in.
+  `MYELIN_LOCAL_AUTH=0` keeps an SSO-only installation; `MYELIN_ALLOW_REGISTRATION=0` stops self-service signup.
+  Database migration 0021 adds the columns and two `SECURITY DEFINER` helpers (sign-in lookup, workspace creation).
+
 ## [1.10.0] - 2026-11-29
 
 ### Highlights

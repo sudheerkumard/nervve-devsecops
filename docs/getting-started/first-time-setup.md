@@ -96,6 +96,17 @@ build again.
 - For deep live-application testing, start the stack with OWASP ZAP: `start-enterprise.ps1 -Dast` on Windows, or the
   `dast` Compose profile elsewhere. ZAP tests only targets whose owner verified them.
 
+## 3a. No Keycloak? Use the built-in email sign-in
+
+Built-in email + password sign-in is on by default, beside Keycloak. Open **https://myelin.localtest.me:8443**,
+choose **Create a workspace**, enter your name, organisation, email and a strong password (12+ characters). You
+become the owner of the new organisation and are signed in at once. No Keycloak user, tenant claim or role mapping
+is needed. Sign in again later with your email and password; the tenant slug is optional and only needed when
+your email is in more than one organisation. Optional TOTP MFA is available through `/auth/local/mfa/setup`.
+
+To turn built-in sign-in off (SSO only), set `MYELIN_LOCAL_AUTH=0` in `config/backend/enterprise.env` and restart
+the API. To stop only self-service registration, set `MYELIN_ALLOW_REGISTRATION=0`. Details: [Identity and access](../enterprise/IDENTITY.md).
+
 ## 4. Users and organisations
 
 Every console user must belong to exactly **one organisation (tenant)** that exists on the platform. Data is isolated

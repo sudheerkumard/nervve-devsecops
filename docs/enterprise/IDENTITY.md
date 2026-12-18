@@ -35,6 +35,31 @@ sequenceDiagram
   Note over B,M: state-changing calls send X-CSRF-Token · idle 30 min · absolute 12 h
 ```
 
+### 4.1a Built-in email sign-in (no identity provider needed)
+
+RAT Flea DevSec also offers a simple built-in sign-in, the same pattern as RAT Flea Pentest. It works beside
+OIDC/Keycloak, so you can use it for evaluation, small teams, or when Keycloak is not wanted.
+
+- **Create a workspace:** on the sign-in page choose **Create a workspace**. The first user becomes the owner
+  (`tenant_admin`) of a new organisation. The password needs 12+ characters and 3 of: lower case, upper case,
+  digits, symbols.
+- **Sign in:** email and password. A tenant slug is optional and is needed only when the same email exists in
+  more than one organisation.
+- **Sessions:** the same server-side session, HttpOnly cookie, CSRF token, idle/absolute timeout and audit log as
+  OIDC sign-in (`auth.login` is written to the audit chain).
+- **MFA (TOTP, optional):** `POST /auth/local/mfa/setup` returns a secret and `otpauth://` URI for an
+authenticator app, `POST /auth/local/mfa/enable` confirms with a 6-digit code, `POST /auth/local/mfa/disable`
+  turns it off. When enabled, sign-in answers 401 with `X-MFA-Required: true` until the code is supplied.
+- **Account:** `POST /auth/local/change-password` changes the password and revokes every session of that user.
+- **Controls:** `MYELIN_LOCAL_AUTH=0` disables built-in sign-in (SSO only). `MYELIN_ALLOW_REGISTRATION=0` stops
+  self-service workspace creation while keeping email sign-in for existing local accounts.
+- **Roles:** new owners can change roles of local users only through the database/IdP today; role administration
+  in the console is unchanged.
+
+Local accounts use issuer `local` in the `users` table. Passwords are stored as PBKDF2-SHA256 hashes (310,000
+iterations, per-user salt); TOTP secrets are AES-256-GCM encrypted with a key derived from the session secret.
+Migration `0021` adds the columns and two `SECURITY DEFINER` functions for sign-in lookup and workspace creation.
+
 ### 4.2 Token verification
 
 - Issuer allow-list: only issuers configured in identity-providers.yaml are accepted; keys are fetched from each issuer's discovery document over HTTPS and cached, with refresh on an unknown key id.

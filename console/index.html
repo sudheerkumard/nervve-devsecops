@@ -367,6 +367,10 @@ body.signed-out .app{display:none}
 .si-or{display:flex;align-items:center;gap:10px;color:#5d6d82;font-size:11.5px;margin:4px 0 14px}.si-or:before,.si-or:after{content:"";flex:1;height:1px;background:#1f2a3a}
 .si-trust{display:flex;gap:14px;flex-wrap:wrap;margin-top:22px;color:#7d8ea4;font-size:12px}.si-trust span:before{content:"✓ ";color:#59e3c2}
 .si-err{background:#3a1414;border:1px solid #7f1d1d;border-radius:8px;padding:10px 12px;font-size:13px}
+.si-form{display:grid;gap:10px;margin-bottom:12px}.si-form label{display:grid;gap:5px;font-size:12px;color:#9fb0c3}
+.si-form input{width:100%;box-sizing:border-box;background:#0f1826;border:1px solid #2a3a50;border-radius:9px;padding:11px 12px;color:#e6edf6;font:inherit;font-size:14px}
+.si-form input:focus{outline:none;border-color:#59e3c2}.si-opt{color:#5d6d82;font-weight:400}
+.si-alt{text-align:center;font-size:13px;color:#9fb0c3;margin:2px 0 14px}.si-alt a{color:#7fd8cc}
 .si-foot{color:#64748b;font-size:11.5px;margin:30px 0 0;line-height:1.6}
 .si-right{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:48px 40px;text-align:center;
   background:radial-gradient(700px 480px at 30% 20%,rgba(45,212,191,.28),transparent 70%),radial-gradient(640px 520px at 80% 85%,rgba(43,92,240,.34),transparent 70%),linear-gradient(160deg,#0b2a4a,#071322 70%)}
@@ -3173,8 +3177,9 @@ function snapshotHelpers() {
 }
 /* ───────── enterprise sign-in (OIDC via the API's backend-for-frontend; the browser never holds tokens) ───────── */
 async function showSignIn(msg) {
-  let provs = [];
+  let provs = [], localCfg = {enabled: false, registration: false};
   try { provs = await (await fetch(API_BASE + "/auth/providers", {credentials: "same-origin"})).json(); } catch (e) {}
+  try { localCfg = await (await fetch(API_BASE + "/auth/local/config", {credentials: "same-origin", cache: "no-store"})).json(); } catch (e) {}
   const back = location.pathname + (location.hash || "");
   const ov = document.getElementById("signin") || document.body.appendChild(Object.assign(document.createElement("div"), {id: "signin"}));
   const MARK = `<svg class="product-mark" viewBox="0 16 128 100" aria-hidden="true" width="44" height="36"><g>
@@ -3185,21 +3190,106 @@ async function showSignIn(msg) {
     M101 56a16 16 0 1 0-32 0 16 16 0 0 0 32 0Z"/>
   <circle cx="85" cy="56" r="8" fill="#59E3C2"/>
 </g></svg>`;
+  const sso = provs.length ? provs.map(p => `<a class="btn pri si-btn" href="${API_BASE}/auth/login?idp=${encodeURIComponent(p.name)}&return_to=${encodeURIComponent(back)}">🔒 ${esc(p.display_name || "Sign in with " + p.name)}</a>`).join("") : "";
+  const localForm = localCfg.enabled ? `<form id="siLocalForm" class="si-form" autocomplete="on">
+      <div id="siErr" class="si-err" style="display:none"></div>
+      <label>Work email<input id="siEmail" type="email" required autocomplete="username" placeholder="you@company.com"></label>
+      <label>Password<input id="siPass" type="password" required autocomplete="current-password" placeholder="Your password"></label>
+      <label>Tenant slug <span class="si-opt">optional — only when your email is in more than one workspace</span><input id="siTenant" autocomplete="organization" placeholder="e.g. acme"></label>
+      <label id="siMfaRow" style="display:none">Authenticator code<input id="siMfa" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></label>
+      <button class="btn pri si-btn" type="submit" id="siSubmit" style="margin-bottom:4px">Sign in</button>
+    </form>
+    <p class="si-alt">New here? <a href="#" id="siShowReg">Create a workspace</a></p>` : "";
+  const regForm = localCfg.registration ? `<form id="siRegForm" class="si-form" style="display:none">
+      <div id="siRegErr" class="si-err" style="display:none"></div>
+      <label>Full name<input id="siRegName" required minlength="2" autocomplete="name" placeholder="Alex Morgan"></label>
+      <label>Organisation<input id="siRegOrg" required minlength="2" autocomplete="organization" placeholder="Acme Security"></label>
+      <label>Work email<input id="siRegEmail" type="email" required autocomplete="email" placeholder="you@company.com"></label>
+      <label>Password <span class="si-opt">12+ characters, with 3 of: lower case, upper case, digits, symbols</span><input id="siRegPass" type="password" required minlength="12" autocomplete="new-password" placeholder="Strong passphrase"></label>
+      <label>Confirm password<input id="siRegPass2" type="password" required autocomplete="new-password" placeholder="Repeat password"></label>
+      <button class="btn pri si-btn" type="submit" id="siRegBtn" style="margin-bottom:4px">Create workspace</button>
+      <p class="si-alt" style="margin:0">Already have an account? <a href="#" id="siShowLogin">Sign in</a></p>
+    </form>` : "";
+  const fallback = (!provs.length && !localCfg.enabled) ? '<div class="si-err">No sign-in method is configured. Ask your administrator to check identity-providers.yaml or enable built-in sign-in.</div>' : "";
+  const emailOr = (provs.length && localCfg.enabled) ? '<div class="si-or">or sign in with email</div>' : "";
   ov.innerHTML = `<section class="si-left"><div class="si-card">
     <div class="si-logo">${MARK}<div><b>RAT Flea DevSec</b><span>RAT Flea Cyber</span></div></div>
     <h1>Welcome back</h1>
-    <p class="si-sub">${esc(msg || "Sign in with your organisation's single sign-on. Multi-factor authentication is required.")}</p>
-    ${provs.length ? provs.map(p => `<a class="btn pri si-btn" href="${API_BASE}/auth/login?idp=${encodeURIComponent(p.name)}&return_to=${encodeURIComponent(back)}">🔒 ${esc(p.display_name || "Sign in with " + p.name)}</a>`).join("")
-                   : '<div class="si-err">No identity provider is configured. Ask your administrator to check identity-providers.yaml.</div>'}
+    <p class="si-sub">${esc(msg || "Sign in with your work email, or use your organisation's single sign-on.")}</p>
+    ${sso}${emailOr}${fallback}${localForm}${regForm}
     <div class="si-or">or</div>
     <button class="btn si-btn" onclick="openProductDemo()">▶ Explore the product demo</button>
-    <div class="si-trust"><span>Single sign-on</span><span>MFA enforced</span><span>Tenant-isolated data</span></div>
+    <div class="si-trust"><span>MFA supported</span><span>Tenant-isolated data</span><span>Audited sign-in</span></div>
     <p class="si-foot">Protected system. Access is logged and monitored.<br>© 2026 Sudheer Kumar · RAT Flea DevSec</p></div></section>
     <section class="si-right" aria-hidden="true"><div class="si-hero"><div class="si-orb">${MARK}</div>
       <h2>RAT Flea DevSec</h2><div class="si-co">RAT FLEA CYBER</div>
       <p>One pipeline-native platform for code, dependencies, secrets, infrastructure, containers and running applications — online or fully offline.</p>
       <div class="si-pills"><span>SAST</span><span>SCA &amp; SBOM</span><span>Secrets</span><span>IaC &amp; cloud</span><span>Containers</span><span>DAST</span><span>Compliance</span></div></div></section>`;
   document.body.classList.add("signed-out");
+  const postJson = async (path, body) => {
+    const r = await fetch(API_BASE + path, {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    let d = {}; try { d = await r.json(); } catch (e) {}
+    return {r, d};
+  };
+  const showErr = (id, text) => { const el = document.getElementById(id); if (!el) return; el.textContent = text; el.style.display = text ? "" : "none"; };
+  const mfaRow = document.getElementById("siMfaRow");
+  if (mfaRow) {
+    document.getElementById("siLocalForm").onsubmit = async ev => {
+      ev.preventDefault(); showErr("siErr", "");
+      const btn = document.getElementById("siSubmit"); btn.disabled = true;
+      try {
+        const {r, d} = await postJson("/auth/local/login", {
+          email: document.getElementById("siEmail").value.trim(),
+          password: document.getElementById("siPass").value,
+          totp_code: mfaRow.style.display !== "none" ? document.getElementById("siMfa").value.trim() : null,
+          tenant_slug: document.getElementById("siTenant").value.trim() || null,
+        });
+        if (r.ok) { location.reload(); return; }
+        if (r.status === 401 && r.headers.get("x-mfa-required") === "true") {
+          mfaRow.style.display = ""; document.getElementById("siMfa").focus();
+          showErr("siErr", "Enter the 6-digit code from your authenticator app.");
+        } else {
+          showErr("siErr", errText(d.detail || ("Sign-in failed (HTTP " + r.status + ")")));
+        }
+      } catch (e) { showErr("siErr", "Could not reach the server. Try again."); }
+      btn.disabled = false;
+    };
+    const showReg = document.getElementById("siShowReg");
+    if (showReg) showReg.onclick = ev => {
+      ev.preventDefault();
+      document.getElementById("siLocalForm").style.display = "none";
+      if (showReg.closest("p")) showReg.closest("p").style.display = "none";
+      const reg = document.getElementById("siRegForm"); if (reg) reg.style.display = "";
+      const first = document.getElementById("siRegName"); if (first) first.focus();
+    };
+    const reg = document.getElementById("siRegForm");
+    if (reg) {
+      reg.onsubmit = async ev => {
+        ev.preventDefault(); showErr("siRegErr", "");
+        const pass = document.getElementById("siRegPass").value, confirm = document.getElementById("siRegPass2").value;
+        if (pass !== confirm) { showErr("siRegErr", "Passwords do not match."); return; }
+        const btn = document.getElementById("siRegBtn"); btn.disabled = true;
+        try {
+          const {r, d} = await postJson("/auth/local/register", {
+            name: document.getElementById("siRegName").value.trim(),
+            tenant_name: document.getElementById("siRegOrg").value.trim(),
+            email: document.getElementById("siRegEmail").value.trim(),
+            password: pass,
+          });
+          if (r.ok) { location.reload(); return; }
+          showErr("siRegErr", errText(d.detail || ("Registration failed (HTTP " + r.status + ")")));
+        } catch (e) { showErr("siRegErr", "Could not reach the server. Try again."); }
+        btn.disabled = false;
+      };
+      const loginBack = document.getElementById("siShowLogin");
+      if (loginBack) loginBack.onclick = ev => {
+        ev.preventDefault();
+        reg.style.display = "none";
+        document.getElementById("siLocalForm").style.display = "";
+        const alt = document.getElementById("siShowReg"); if (alt && alt.closest("p")) alt.closest("p").style.display = "";
+      };
+    }
+  }
 }
 async function signOut() {
   try {

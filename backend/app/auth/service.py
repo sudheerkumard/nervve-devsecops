@@ -17,21 +17,52 @@ from urllib.parse import urlencode
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
-from sqlalchemy import select
+from pydantic import BaseModel
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 
 from .. import secrets as sm
 from ..db.models import ApiKey, User, WebSession
-from ..db.session import lookup_api_key_tenant, lookup_session_tenant, resolve_tenant_binding, tenant_tx
-from . import apikeys
+from ..db.session import (lookup_api_key_tenant, lookup_session_tenant, resolve_tenant_binding, system_tx,
+                          tenant_tx)
+from . import apikeys, local
 from .crypto import b64u, consteq, decrypt, derive_key, encrypt, hmac_sha256, random_token, sign_state, verify_state
 from .oidc import AuthError, IdP, TokenVerifier, load_idps
-from .rbac import Principal
+from .rbac import ROLES, Principal
 
 import logging
 log = logging.getLogger("myelin.auth")
 
 SESSION_COOKIE, CSRF_COOKIE, STATE_COOKIE = "__Host-myelin_session", "__Host-myelin_csrf", "__Host-myelin_oidc"
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+class LocalLoginIn(BaseModel):
+    email: str
+    password: str
+    totp_code: str | None = None
+    tenant_slug: str | None = None
+
+
+class LocalRegisterIn(BaseModel):
+    email: str
+    password: str
+    name: str
+    tenant_name: str
+
+
+class MfaCodeIn(BaseModel):
+    code: str
+
+
+class MfaDisableIn(BaseModel):
+    password: str
+    code: str
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str
+    new_password: str
 
 
 class AuthService:
@@ -198,6 +229,42 @@ class AuthService:
                 r.revoked_at = datetime.now(timezone.utc)
             return _token_view(r)
 
+    # ------------------------------------------------------------------ console sessions (BFF)
+    def _issue_session(self, principal: Principal, response, refresh_token: str | None = None) -> None:
+        """Create a server-side web session and set the session + CSRF cookies (BFF)."""
+        from ..evidence.audit import append as audit_append
+        sid, csrf = random_token(), random_token()
+        now = datetime.now(timezone.utc)
+        with tenant_tx(self.db, principal.tenant_id) as s:
+            u = s.scalars(select(User).where(User.issuer == principal.issuer, User.subject == principal.subject)).first()
+            if not u:
+                u = User(tenant_id=principal.tenant_id, issuer=principal.issuer, subject=principal.subject)
+                s.add(u)
+            u.email, u.display_name, u.roles, u.last_login_at = principal.email, principal.name, sorted(principal.roles), now
+            s.flush()
+            s.add(WebSession(id_hash=hmac_sha256(self.k_session, sid), tenant_id=principal.tenant_id, user_id=u.id,
+                             claims={"sub": principal.subject, "iss": principal.issuer, "email": principal.email,
+                                     "name": principal.name, "roles": sorted(principal.roles), "mfa": principal.mfa},
+                             csrf_hash=hmac_sha256(self.k_session, "csrf:" + csrf),
+                             refresh_token_enc=encrypt(self.k_refresh, refresh_token, str(principal.tenant_id)) if refresh_token else None,
+                             absolute_expiry=now + timedelta(hours=self.s.session_absolute_hours)))
+            try:
+                audit_append(s, principal.tenant_id, principal.actor, "auth.login",
+                             {"method": principal.method, "issuer": principal.issuer, "mfa": principal.mfa})
+            except Exception:                                # audit must never block a valid sign-in
+                pass
+        secure = self.s.cookie_secure
+        response.set_cookie(SESSION_COOKIE, sid, httponly=True, secure=secure, samesite="lax", path="/",
+                            max_age=self.s.session_absolute_hours * 3600)
+        response.set_cookie(CSRF_COOKIE, csrf, httponly=False, secure=secure, samesite="strict", path="/",
+                            max_age=self.s.session_absolute_hours * 3600)
+
+    def _revoke_local_sessions(self, s, principal: Principal) -> None:
+        for ws in s.scalars(select(WebSession).where(WebSession.revoked.is_(False))).all():
+            c = ws.claims or {}
+            if c.get("sub") == principal.subject and c.get("iss") == "local":
+                ws.revoked = True
+
     # ------------------------------------------------------------------ console login (BFF)
     def router(self) -> APIRouter:
         r = APIRouter(prefix="/auth", tags=["auth"])
@@ -292,27 +359,9 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
                 principal, claims = self.verifier.verify(tj["id_token"], nonce=st["n"])
             except AuthError as e:
                 raise HTTPException(e.status, str(e)) from None
-            sid, csrf = random_token(), random_token()
-            now = datetime.now(timezone.utc)
-            with tenant_tx(self.db, principal.tenant_id) as s:
-                u = s.scalars(select(User).where(User.issuer == principal.issuer, User.subject == principal.subject)).first()
-                if not u:
-                    u = User(tenant_id=principal.tenant_id, issuer=principal.issuer, subject=principal.subject)
-                    s.add(u)
-                u.email, u.display_name, u.roles, u.last_login_at = principal.email, principal.name, sorted(principal.roles), now
-                s.flush()
-                s.add(WebSession(id_hash=hmac_sha256(self.k_session, sid), tenant_id=principal.tenant_id, user_id=u.id,
-                                 claims={"sub": principal.subject, "iss": principal.issuer, "email": principal.email,
-                                         "name": principal.name, "roles": sorted(principal.roles), "mfa": principal.mfa},
-                                 csrf_hash=hmac_sha256(self.k_session, "csrf:" + csrf),
-                                 refresh_token_enc=encrypt(self.k_refresh, tj["refresh_token"], str(principal.tenant_id)) if tj.get("refresh_token") else None,
-                                 absolute_expiry=now + timedelta(hours=self.s.session_absolute_hours)))
             resp = RedirectResponse(st["r"], 302)
             resp.delete_cookie(STATE_COOKIE, path="/", secure=secure, httponly=True, samesite="lax")
-            resp.set_cookie(SESSION_COOKIE, sid, httponly=True, secure=secure, samesite="lax", path="/",
-                            max_age=self.s.session_absolute_hours * 3600)
-            resp.set_cookie(CSRF_COOKIE, csrf, httponly=False, secure=secure, samesite="strict", path="/",
-                            max_age=self.s.session_absolute_hours * 3600)
+            self._issue_session(principal, resp, tj.get("refresh_token"))
             return resp
 
         @r.post("/logout")
@@ -346,6 +395,155 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
             p = self.authenticate(request)
             return {"tenant_id": str(p.tenant_id), "subject": p.subject, "email": p.email, "name": p.name,
                     "roles": sorted(p.roles), "permissions": sorted(p.permissions), "method": p.method, "mfa": p.mfa}
+
+        # ------------------------------------------------------------ built-in local accounts (email + password)
+        @r.get("/local/config")
+        def local_config():
+            return {"enabled": bool(self.s.local_auth_enabled),
+                    "registration": bool(self.s.local_auth_enabled and self.s.allow_registration)}
+
+        @r.post("/local/login")
+        def local_login(body: LocalLoginIn, request: Request):
+            if not self.s.local_auth_enabled:
+                raise HTTPException(404, "local sign-in is not enabled")
+            ip = request.client.host if request.client else "unknown"
+            if not local.rate_allow(f"login-ip:{ip}", 30, 300) or not local.rate_allow(
+                    f"login-account:{body.email.strip().lower()}:{ip}", 10, 300):
+                raise HTTPException(429, "Too many sign-in attempts. Try again later.")
+            email = body.email.strip().lower()
+            with system_tx(self.db) as s:
+                rows = [dict(r._mapping) for r in s.execute(text(
+                    "SELECT user_id, tenant_id, tenant_slug, display_name, roles, password_hash, mfa_enabled, mfa_secret_enc "
+                    "FROM myelin_local_accounts(:e)"), {"e": email}).all()]
+            slug = (body.tenant_slug or "").strip().lower()
+            if slug:
+                rows = [row for row in rows if (row["tenant_slug"] or "").lower() == slug]
+            matched = next((row for row in rows if local.verify_password(body.password, row["password_hash"] or "")), None)
+            if matched is None:
+                local.hash_password(body.password)               # equalise work for unknown accounts
+                raise HTTPException(401, "Invalid email, password, tenant, or MFA code")
+            if matched["mfa_enabled"]:
+                if not body.totp_code:
+                    raise HTTPException(401, "MFA code required", headers={"X-MFA-Required": "true"})
+                secret = local.decrypt_mfa_secret(self.k_refresh, matched["mfa_secret_enc"], str(matched["user_id"]))
+                if not local.verify_totp(secret or "", body.totp_code):
+                    raise HTTPException(401, "Invalid email, password, tenant, or MFA code")
+            roles = frozenset(r for r in (matched["roles"] or []) if r in ROLES)
+            if not roles:
+                raise HTTPException(403, "This account has no RAT Flea DevSec role. Ask an administrator to assign one.")
+            principal = Principal(tenant_id=matched["tenant_id"], subject=email, issuer="local", roles=roles,
+                                  email=email, name=matched["display_name"] or email, method="local",
+                                  mfa=bool(matched["mfa_enabled"]))
+            resp = JSONResponse({"ok": True, "tenant_id": str(principal.tenant_id), "subject": principal.subject,
+                                 "email": principal.email, "name": principal.name, "roles": sorted(roles),
+                                 "permissions": sorted(principal.permissions), "method": "local", "mfa": principal.mfa})
+            self._issue_session(principal, resp)
+            return resp
+
+        @r.post("/local/register", status_code=201)
+        def local_register(body: LocalRegisterIn, request: Request):
+            if not self.s.local_auth_enabled or not self.s.allow_registration:
+                raise HTTPException(403, "Self-registration is disabled on this installation")
+            ip = request.client.host if request.client else "unknown"
+            if not local.rate_allow(f"register:{ip}", 5, 3600):
+                raise HTTPException(429, "Too many registration attempts. Try again later.")
+            email = body.email.strip().lower()
+            name = body.name.strip()
+            tenant_name = body.tenant_name.strip()
+            if "@" not in email or len(email) > 320:
+                raise HTTPException(422, "Enter a valid work email")
+            if len(name) < 2 or len(tenant_name) < 2:
+                raise HTTPException(422, "Full name and organisation must be at least 2 characters")
+            problem = local.password_problem(body.password)
+            if problem:
+                raise HTTPException(422, problem)
+            slug = local.slugify_tenant(tenant_name)
+            pwd_hash = local.hash_password(body.password)
+            try:
+                with system_tx(self.db) as s:
+                    ids = s.execute(text("SELECT myelin_local_register(:e, :n, :h, :sl, :tn) AS r"),
+                                    {"e": email, "n": name, "h": pwd_hash, "sl": slug, "tn": tenant_name}).scalar_one()
+            except IntegrityError:
+                raise HTTPException(409, "That organisation name is already registered. Choose another name or sign in.") from None
+            tenant_id, user_id = uuid.UUID(str(ids["tenant_id"])), uuid.UUID(str(ids["user_id"]))
+            from ..evidence.audit import append as audit_append
+            with tenant_tx(self.db, tenant_id) as s:
+                audit_append(s, tenant_id, email, "tenant.created", {"slug": slug, "name": tenant_name})
+                audit_append(s, tenant_id, email, "user.registered", {"role": "tenant_admin", "user_id": str(user_id)})
+            principal = Principal(tenant_id=tenant_id, subject=email, issuer="local", roles=frozenset({"tenant_admin"}),
+                                  email=email, name=name, method="local", mfa=False)
+            resp = JSONResponse({"ok": True, "tenant_id": str(tenant_id), "subject": email, "email": email,
+                                 "name": name, "roles": ["tenant_admin"], "permissions": sorted(principal.permissions),
+                                 "method": "local", "mfa": False}, status_code=201)
+            self._issue_session(principal, resp)
+            return resp
+
+        def _local_account(request: Request) -> Principal:
+            p = self.authenticate(request)
+            if p.issuer != "local":
+                raise HTTPException(403, "This action is only available for built-in local accounts")
+            return p
+
+        def _local_user(s, p: Principal) -> User:
+            u = s.scalars(select(User).where(User.issuer == "local", User.subject == p.subject)).first()
+            if u is None:
+                raise HTTPException(404, "Local account not found")
+            return u
+
+        @r.post("/local/mfa/setup")
+        def local_mfa_setup(request: Request):
+            if not self.s.local_auth_enabled:
+                raise HTTPException(404, "local sign-in is not enabled")
+            p = _local_account(request)
+            with tenant_tx(self.db, p.tenant_id) as s:
+                u = _local_user(s, p)
+                if u.mfa_enabled:
+                    raise HTTPException(409, "MFA is already enabled")
+                secret = local.new_totp_secret()
+                u.mfa_secret_enc = local.encrypt_mfa_secret(self.k_refresh, secret, str(u.id))
+            return {"secret": secret, "otpauth_uri": local.totp_uri(secret, p.email),
+                    "notice": "Add the secret to an authenticator app, then confirm with a code."}
+
+        @r.post("/local/mfa/enable")
+        def local_mfa_enable(body: MfaCodeIn, request: Request):
+            p = _local_account(request)
+            with tenant_tx(self.db, p.tenant_id) as s:
+                u = _local_user(s, p)
+                if u.mfa_enabled:
+                    raise HTTPException(409, "MFA is already enabled")
+                secret = local.decrypt_mfa_secret(self.k_refresh, u.mfa_secret_enc, str(u.id))
+                if not secret or not local.verify_totp(secret, body.code):
+                    raise HTTPException(400, "Invalid MFA code")
+                u.mfa_enabled = True
+            return {"mfa_enabled": True}
+
+        @r.post("/local/mfa/disable")
+        def local_mfa_disable(body: MfaDisableIn, request: Request):
+            p = _local_account(request)
+            with tenant_tx(self.db, p.tenant_id) as s:
+                u = _local_user(s, p)
+                if not u.mfa_enabled:
+                    raise HTTPException(400, "MFA is not enabled")
+                secret = local.decrypt_mfa_secret(self.k_refresh, u.mfa_secret_enc, str(u.id))
+                if not local.verify_password(body.password, u.password_hash or "") or not local.verify_totp(secret or "", body.code):
+                    raise HTTPException(400, "Password or MFA code is invalid")
+                u.mfa_enabled, u.mfa_secret_enc = False, None
+                self._revoke_local_sessions(s, p)
+            return {"mfa_enabled": False, "notice": "All sessions were revoked. Sign in again."}
+
+        @r.post("/local/change-password")
+        def local_change_password(body: PasswordChangeIn, request: Request):
+            p = _local_account(request)
+            problem = local.password_problem(body.new_password)
+            if problem:
+                raise HTTPException(422, problem)
+            with tenant_tx(self.db, p.tenant_id) as s:
+                u = _local_user(s, p)
+                if not local.verify_password(body.current_password, u.password_hash or ""):
+                    raise HTTPException(400, "Current password is invalid")
+                u.password_hash = local.hash_password(body.new_password)
+                self._revoke_local_sessions(s, p)
+            return {"changed": True, "notice": "All sessions were revoked. Sign in again."}
 
         return r
 

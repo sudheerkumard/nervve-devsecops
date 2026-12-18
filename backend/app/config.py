@@ -50,6 +50,9 @@ class Settings:
     cookie_secure = _bool("MYELIN_COOKIE_SECURE", True)
     session_idle_minutes = int(_get("MYELIN_SESSION_IDLE_MINUTES", "30"))
     session_absolute_hours = int(_get("MYELIN_SESSION_ABSOLUTE_HOURS", "12"))
+    # Built-in email + password sign-in (with optional TOTP MFA), beside OIDC/Keycloak.
+    local_auth_enabled = _bool("MYELIN_LOCAL_AUTH", True)
+    allow_registration = _bool("MYELIN_ALLOW_REGISTRATION", True)      # self-service workspace creation with local sign-in
     metrics_enabled = _bool("MYELIN_METRICS_ENABLED", True)
     license_ref = _get("MYELIN_LICENSE_REF", "env://MYELIN_LICENSE")      # NMLIC1.… key issued for RAT Flea DevSec
     deployment_id = _get("MYELIN_DEPLOYMENT_ID", "")                  # optional: binds a licence to one installation
