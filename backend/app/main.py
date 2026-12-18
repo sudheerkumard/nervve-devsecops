@@ -4636,6 +4636,21 @@ import sys as _sys  # noqa: E402
 _siem.register(app, _sys.modules[__name__])
 
 
+# ─── Customer readiness capabilities (remediation ownership, developer feedback, supply-chain verification, policy gate, false-positive feedback, compliance evidence) ──
+from . import remediation as _remediation  # noqa: E402
+from . import developer_feedback as _developer_feedback  # noqa: E402
+from . import supply_chain_verify as _supply_chain_verify  # noqa: E402
+from . import policy_gate as _policy_gate  # noqa: E402
+from . import false_positives as _false_positives  # noqa: E402
+from . import compliance_evidence as _compliance_evidence  # noqa: E402
+_remediation.register(app, _sys.modules[__name__])
+_developer_feedback.register(app, _sys.modules[__name__])
+_supply_chain_verify.register(app, _sys.modules[__name__])
+_policy_gate.register(app, _sys.modules[__name__])
+_false_positives.register(app, _sys.modules[__name__])
+_compliance_evidence.register(app, _sys.modules[__name__])
+
+
 # ─── Enterprise edition capabilities (MCP gateway, scheduled reports, SLA escalation) ────────────────────────────
 try:   # the package is not part of the Community edition
     from .enterprise import register as _register_enterprise

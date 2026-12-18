@@ -7,6 +7,11 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 ## [Unreleased]
 
 ### Added
+- **Customer readiness capabilities.** Shared endpoints for remediation ownership, SLA and escalation
+  (`/api/v1/remediation/*`), developer-facing fix snippets and notifications (`/api/v1/developer-feedback/*`),
+  release supply-chain verification (`/api/v1/release/*`), policy-as-code evaluation (`/api/v1/policy/evaluate`),
+  false-positive feedback and tuning (`/api/v1/false-positives/*`) and compliance evidence collection/export
+  (`/api/v1/compliance/evidence`). A release workflow signs images and SBOMs and records provenance.
 - **myRequest preset, live Wiz connector and native SIEM forwarding.** Ticketing now has a `myrequest` kind with
   default paths and field names, plus a `myrequest` change-control provider in Enterprise. A read-only Wiz connector
   reads open issues and vulnerability findings through the Wiz GraphQL API. Audit events can be forwarded to Azure

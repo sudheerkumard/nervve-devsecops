@@ -139,6 +139,7 @@ nav:
       - SIEM forwarding: enterprise/SIEM.md
       - Change control: enterprise/CHANGE-CONTROL.md
       - Two-way ticket sync: enterprise/TICKET-SYNC.md
+      - Customer readiness: enterprise/CUSTOMER-READINESS.md
       - Operations: enterprise/OPERATIONS.md
       - Advisory feed operations: SPDX-ADVISORY-FEED-OPERATIONS.md
       - Offline and air-gapped scanning: OFFLINE-ADVISORY-PACK.md
