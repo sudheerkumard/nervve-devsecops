@@ -12,10 +12,10 @@ az security assessment list -o json > recommendations.json
 myelin import --repo "azure:<subscription name>" alerts.json recommendations.json
 ```
 
-**Wiz** works the same way. Export open issues and vulnerability findings from the Wiz API (or a saved report) and import the JSON: issues become cloud-posture findings (toxic combinations, misconfigurations) or runtime findings (threat detections), vulnerabilities become findings with the CVE, package, fixed version and known-exploited flag. Resolved and rejected issues are skipped. The imported findings are tied to the cloud resource, so they sit in the same owner queues, SLAs and release gate as everything else.
+**Wiz** has two paths. For a live read-only sync, add a **Wiz connector** under Integrations → Connectors: it uses a Wiz service account, mints a short-lived OAuth token and reads open issues and vulnerability findings through the Wiz GraphQL API. It does not change Wiz data. For an export or saved report, import the JSON: issues become cloud-posture findings (toxic combinations, misconfigurations) or runtime findings (threat detections), vulnerabilities become findings with the CVE, package, fixed version and known-exploited flag. Resolved and rejected issues are skipped. The imported findings are tied to the cloud resource, so they sit in the same owner queues, SLAs and release gate as everything else.
 
-Run it on a schedule (for example every hour from a pipeline with a reader identity on the subscription) to keep the
-runtime view current. The same files can be uploaded in the console under Governance, or to `POST /api/v1/scans/import`.
+Run the connector or the import on a schedule (for example every hour from a pipeline with a reader identity) to keep the
+view current. The same files can be uploaded in the console under Governance, or to `POST /api/v1/scans/import`.
 
 Results from the other tools are handled the same way. They are then handled the same way as findings from RAT Flea DevSec's own engines:
 
@@ -94,5 +94,5 @@ myelin gate --repo payments-api --commit "$GIT_SHA" --scope new --require sast,s
 | Findings (CSV, opens in Excel) | Findings → **⇩ Export CSV**, or `GET /api/v1/findings/export?status=open&repo=…`. Includes CVE links and triage decisions; cells are protected against spreadsheet formula injection. |
 | SBOM | Repositories → **SBOM** (CycloneDX 1.5) |
 | VEX | Repositories → **VEX** |
-| Audit trail for a SIEM | Audit log → JSON lines / CSV, or `GET /api/v1/audit/export?format=jsonl\|csv` |
+| Audit trail for a SIEM | Audit log → JSON lines / CSV, or `GET /api/v1/audit/export?format=jsonl\|csv`. Native push to Azure Monitor (DCR), Splunk HEC or a webhook: see [SIEM forwarding](enterprise/SIEM.md). |
 | Corporate report | Repositories / Live app testing → **Full report** (HTML → PDF) |

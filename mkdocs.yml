@@ -136,6 +136,9 @@ nav:
       - Identity: enterprise/IDENTITY.md
       - Multi-tenancy: enterprise/MULTI-TENANCY.md
       - Connectors: enterprise/CONNECTORS.md
+      - SIEM forwarding: enterprise/SIEM.md
+      - Change control: enterprise/CHANGE-CONTROL.md
+      - Two-way ticket sync: enterprise/TICKET-SYNC.md
       - Operations: enterprise/OPERATIONS.md
       - Advisory feed operations: SPDX-ADVISORY-FEED-OPERATIONS.md
       - Offline and air-gapped scanning: OFFLINE-ADVISORY-PACK.md

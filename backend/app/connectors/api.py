@@ -18,7 +18,7 @@ try:   # optional module; not part of every edition
 except ImportError:
     evidence = None
 from ..store import PgStore
-from . import aws, azure, github  # noqa: F401  (register connector types)
+from . import aws, azure, github, wiz  # noqa: F401  (register connector types)
 from .base import REGISTRY, ConnectorError, validate_credential_ref
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "engine"))

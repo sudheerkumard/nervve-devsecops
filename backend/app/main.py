@@ -3253,7 +3253,7 @@ ITSM_TRANSPORT = None          # test hook: an httpx transport for the ticketing
 
 
 class IntegrationIn(BaseModel):
-    kind: str = Field(pattern="^(jira|servicenow|azure_boards|rest|webhook)$")
+    kind: str = Field(pattern="^(jira|servicenow|azure_boards|rest|myrequest|webhook)$")
     name: str | None = Field(default=None, max_length=200)
     config: dict = {}
     routing: list[dict] = Field(default=[], max_length=100)
@@ -4628,6 +4628,12 @@ def seed_cloud_demo():
 
 
 seed_cloud_demo()
+
+
+# ─── Native SIEM forwarding (audit trail to Azure Monitor, Splunk HEC or a webhook) ─────────────────────────────
+from . import siem as _siem  # noqa: E402
+import sys as _sys  # noqa: E402
+_siem.register(app, _sys.modules[__name__])
 
 
 # ─── Enterprise edition capabilities (MCP gateway, scheduled reports, SLA escalation) ────────────────────────────

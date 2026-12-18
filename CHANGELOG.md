@@ -7,6 +7,11 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 ## [Unreleased]
 
 ### Added
+- **myRequest preset, live Wiz connector and native SIEM forwarding.** Ticketing now has a `myrequest` kind with
+  default paths and field names, plus a `myrequest` change-control provider in Enterprise. A read-only Wiz connector
+  reads open issues and vulnerability findings through the Wiz GraphQL API. Audit events can be forwarded to Azure
+  Monitor Logs (DCR), Splunk HEC or a generic HTTPS webhook (`/api/v1/siem`). See `docs/TICKETING.md`,
+  `docs/enterprise/CONNECTORS.md` and `docs/enterprise/SIEM.md`. Live provider APIs were not tested in this change.
 - **Local user management, invitations and enforced MFA policy.** New console page **Users & access** and API
   (`/api/v1/users`, `/api/v1/security/policy`) list users, invite a local user with a role, change roles, disable or
   enable an account, resend invitations and send reset links. Disabling or changing a role revokes sessions and
