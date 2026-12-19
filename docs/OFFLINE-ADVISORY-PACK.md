@@ -30,7 +30,7 @@ every checksum before it uses the pack and loads only the ecosystems present in 
 To use a pack somewhere else (a newer copy, a shared volume), set `MYELIN_OSV_EXPORT_DIR` to its directory. To refuse
 a pack older than a number of days, set `MYELIN_OSV_MAX_AGE_DAYS`.
 
-Image builds include the pack by default (about 190 MB). Build without it with `--build-arg ADVISORY_PACK=0`, or with
+Image builds include the pack by default (about 190 MB); it takes the longest part of a first build (up to an hour on a slow link). The Windows evaluation script leaves it out of a source build unless you pass `-FullPack`, and `myelin advisories download` adds the application-ecosystem data afterwards. Build without it with `--build-arg ADVISORY_PACK=0`, or with
 only the application-ecosystem part (about 110 MB) with `--build-arg PLATFORM_PACK=0`.
 
 ## Offline licence database

@@ -9,7 +9,8 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\start-enterprise.ps1 -Stop
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\start-enterprise.ps1 -Reset   # delete all data
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\start-enterprise.ps1 -Dast    # also run OWASP ZAP for deep DAST
-param([switch]$Stop, [switch]$Reset, [switch]$NoBrowser, [switch]$Dast, [switch]$Build)
+#   powershell -ExecutionPolicy Bypass -File scripts\windows\start-enterprise.ps1 -FullPack # source build only: include the offline advisory pack (about an hour)
+param([switch]$Stop, [switch]$Reset, [switch]$NoBrowser, [switch]$Dast, [switch]$Build, [switch]$FullPack)
 $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $Root
@@ -161,13 +162,16 @@ Save-NetworkCA $Root
 # Use the published, signed platform image when it can be downloaded (a few minutes); build from source only when it
 # cannot (no access to the registry, or -Build to run the code in this folder). A source build takes 30-60 minutes
 # the first time because it assembles the offline vulnerability database; later builds reuse it.
+# A source build leaves that database out by default (a few minutes); -FullPack puts it in for air-gapped use.
+if ($FullPack) { $env:MYELIN_ADVISORY_PACK = "1" } else { $env:MYELIN_ADVISORY_PACK = "0" }
 $mode = "--build"
 if (-not $Build) {
   Step "Downloading the platform images"
   if ((Dc pull --quiet myelin-api) -eq 0) { $mode = "--no-build"; Ok "published image downloaded" }
   else { Warn "the published image could not be downloaded (private registry: run 'docker login ghcr.io'); building from source instead" }
 }
-Step ($(if ($mode -eq "--build") { "Building from source and starting (first build: 30-60 minutes)" } else { "Starting" }))
+Step ($(if ($mode -eq "--build") { if ($FullPack) { "Building from source with the offline advisory pack and starting (first build: about an hour)" } else { "Building from source and starting (first build: several minutes)" } } else { "Starting" }))
+if ($mode -eq "--build" -and -not $FullPack) { Warn "built without the offline advisory pack: advisories come from the online service; run with -FullPack, or 'myelin advisories download', for air-gapped use" }
 if ((Dc up -d $mode) -ne 0) {
   Write-Host "`n--- logs of the services that did not start (paste these when asking for help) ---" -ForegroundColor Yellow
   Dc logs --no-color --tail 60 migrate myelin-api keycloak | Out-Null

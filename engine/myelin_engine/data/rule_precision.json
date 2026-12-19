@@ -1,0 +1,107 @@
+{
+ "_note": "Counts of true and false findings per rule on labelled benchmark code. See calibration.py. Rebuild with scripts/benchmark/fit_rule_precision.py.",
+ "fitted_on": [
+  "BenchmarkPython"
+ ],
+ "cases_used": "even",
+ "built": "2026-12-19",
+ "labels": "true = real-vulnerability case and same or equivalent CWE; false = any other finding in a labelled case",
+ "rules": {
+  "BANDIT-B102": [
+   0,
+   15
+  ],
+  "BANDIT-B307": [
+   0,
+   13
+  ],
+  "BANDIT-B314": [
+   0,
+   27
+  ],
+  "BANDIT-B317": [
+   0,
+   14
+  ],
+  "BANDIT-B318": [
+   0,
+   14
+  ],
+  "BANDIT-B324": [
+   17,
+   0
+  ],
+  "BANDIT-B506": [
+   0,
+   4
+  ],
+  "NM-SAST-003": [
+   1,
+   5
+  ],
+  "NM-SAST-005": [
+   17,
+   0
+  ],
+  "NM-SAST-006": [
+   7,
+   4
+  ],
+  "NM-SAST-067": [
+   0,
+   20
+  ],
+  "nervve.python.code-injection": [
+   0,
+   15
+  ],
+  "nervve.python.command-injection": [
+   3,
+   0
+  ],
+  "nervve.python.insecure-deserialisation": [
+   2,
+   3
+  ],
+  "nervve.python.insecure-session-cookie": [
+   14,
+   0
+  ],
+  "nervve.python.ldap-injection": [
+   4,
+   1
+  ],
+  "nervve.python.open-redirect": [
+   5,
+   4
+  ],
+  "nervve.python.path-traversal": [
+   7,
+   20
+  ],
+  "nervve.python.sql-injection": [
+   1,
+   0
+  ],
+  "nervve.python.trust-boundary": [
+   3,
+   1
+  ],
+  "nervve.python.weak-random": [
+   48,
+   0
+  ],
+  "nervve.python.xpath-injection": [
+   7,
+   14
+  ],
+  "nervve.python.xss": [
+   5,
+   190
+  ],
+  "nervve.python.xxe": [
+   5,
+   70
+  ]
+ }
+}

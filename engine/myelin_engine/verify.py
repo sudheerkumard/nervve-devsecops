@@ -17,6 +17,8 @@ neither changes a finding's status without a person.
 """
 import re
 
+from . import calibration
+
 PRIOR = {"dast": 0.75, "kspm": 0.75, "ciem": 0.7, "runtime": 0.75, "provenance": 0.8, "secrets": 0.6, "sast": 0.55, "sca": 0.7, "container": 0.7, "iac": 0.7, "cicd": 0.7,
          "cd": 0.7, "aibom": 0.55, "config": 0.65, "license": 0.9, "eol": 0.95, "supply": 0.6, "cspm": 0.8,
          "paths": 0.6, "mobile": 0.6, "privacy": 0.55}
@@ -43,8 +45,15 @@ def assess(f: dict) -> dict:
     eng = f.get("engine") or ""
     path = str(f.get("file") or "")
     ev = str(f.get("evidence") or "")
-    c = RULE_PRIOR.get(f.get("rule_id"), PRIOR.get(eng, 0.6))
+    c = RULE_PRIOR.get(f.get("rule_id"))
+    measured = None
+    if c is None:
+        c, measured = calibration.prior(f.get("rule_id"), PRIOR.get(eng, 0.6))
     checks: list[dict] = []
+    if measured:
+        checks.append({"check": f"this rule was right in {measured['true']:g} of {measured['true'] + measured['false']:g} labelled cases "
+                                f"(starting confidence {measured['rule_reliability']})", "effect": "sets", "weight": None,
+                       "passed": measured["rule_reliability"] >= measured["engine_prior"]})
     proven = None
 
     def chk(name, delta, ok=True):

@@ -106,7 +106,13 @@ services:
     networks: [data, edge]
 
   myelin-api:
-    build: .
+    build:
+      context: .
+      args:
+        # 0 leaves the offline advisory pack out of a source build (minutes instead of an hour; advisories then come from
+        # the online service, or from `myelin advisories download`). start-enterprise.ps1 sets this; -FullPack turns it on.
+        ADVISORY_PACK: ${MYELIN_ADVISORY_PACK:-1}
+        PLATFORM_PACK: ${MYELIN_PLATFORM_PACK:-1}
     image: ghcr.io/sudheerkumard/nerve-myelin:1.10.0
     command: ["api"]
     environment:

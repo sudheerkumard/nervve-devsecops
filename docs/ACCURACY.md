@@ -69,3 +69,43 @@ What this tells you:
   rely on any figure, ours included.
 
 Raw numbers: `docs/benchmark/results.json`.
+
+## How far the confidence can be trusted (measured)
+
+Every finding carries a confidence between 0 and 1 and a verdict (confirmed, likely, needs review, likely false positive).
+A confidence is only useful if it behaves like a probability: of the findings scored 0.7, about 70 percent should be
+real. We measure that against the OWASP Benchmark for Python, using cases the rules were never fitted on:
+
+```bash
+python3 scripts/benchmark/fit_rule_precision.py /tmp/BenchmarkPython --split even   # count right and wrong findings per rule
+python3 scripts/benchmark/calibration_report.py /tmp/BenchmarkPython --split odd    # test on the other half
+```
+
+**How it works.** Each rule starts from its engine's prior and is updated with how often it was right in labelled code:
+`confidence = (6 x engine prior + true) / (6 + true + false)`, the mean of a Beta posterior. A rule seen a few times stays
+near its prior; a rule seen hundreds of times moves to what the data say. The value is bounded between 0.08 and 0.95,
+so no rule can hide a finding on its own, and proof (a live credential, a called vulnerable function, a known malicious
+release) still sets the verdict to confirmed. The organisation's own decisions can be added with `MYELIN_RULE_FEEDBACK`
+and count three times as much as a benchmark case. `MYELIN_CALIBRATION=0` switches the rule data off.
+
+**Result on the held-out half (555 findings, 154 true):**
+
+| | Before | After |
+|---|---|---|
+| Brier score (0.25 means no information) | 0.305 | 0.074 |
+| Expected calibration error | 0.323 | 0.109 |
+
+| Verdict after | Findings | Share that were true |
+|---|---|---|
+| likely | 105 | 98% |
+| needs review | 57 | 44% |
+| likely false positive | 393 | 7% |
+
+Showing only findings with confidence of 0.70 or more gives 98% precision and keeps 67% of the real findings; 0.55 or
+more gives 85% and keeps 72%. Findings below the line are still listed, with the reason, and nothing is closed without a person.
+
+**What this does not show.** Before the change, every code finding had the same confidence (0.60), which carried no
+information. The data come from one lab benchmark (Python only; the Java set is too slow to fit in our build
+environment), the labels count a finding as false when its weakness number differs from the benchmark's, and the fit
+covers 24 rules. Treat the figures as a way to compare versions, and let your own triage decisions tune the rules
+(`MYELIN_RULE_FEEDBACK`) before you rely on a threshold for gating. Real repositories are not this benchmark.
