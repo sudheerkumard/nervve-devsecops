@@ -69,3 +69,17 @@ def test_import_many_binds_each_repo_name():
     from app import main
     src = inspect.getsource(main)
     assert "decide=lambda fs, repo_name=src[" in src
+
+
+def test_short_session_secret_refused(monkeypatch):
+    import pytest as _pt
+    from types import SimpleNamespace
+    from app.auth.service import AuthService
+    from app import secrets as sm
+    monkeypatch.setenv("MYELIN_SESSION_SECRET", "short")
+    monkeypatch.setenv("MYELIN_API_KEY_PEPPER", "p" * 48)
+    sm.clear_cache()
+    s = SimpleNamespace(database_url="postgresql://x", session_secret_ref="env://MYELIN_SESSION_SECRET",
+                        api_key_pepper_ref="env://MYELIN_API_KEY_PEPPER", idp_config="")
+    with _pt.raises(RuntimeError, match="at least 32"):
+        AuthService(s)

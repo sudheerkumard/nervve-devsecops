@@ -76,7 +76,7 @@ class Settings:
     dast_max_requests = int(_get("MYELIN_DAST_MAX_REQUESTS", "1500"))
     # Security
     api_keys = [k.strip() for k in _get("MYELIN_API_KEYS", "nm_demo_9f2c41e7b8").split(",") if k.strip()]
-    demo_open = _bool("MYELIN_DEMO_OPEN", True)          # read-only GETs without a key; must be false outside demos
+    demo_open = _bool("MYELIN_DEMO_OPEN", True)          # demo mode: open access (including changes) without a key; must be false outside demos
     cors_origins = [o.strip() for o in _get("MYELIN_CORS", "*").split(",") if o.strip()]
     # Tenant / branding shown in the API
     tenant_name = _get("MYELIN_TENANT_NAME", "Orion Financial Group")

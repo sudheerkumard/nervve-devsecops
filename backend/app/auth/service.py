@@ -108,6 +108,9 @@ class AuthService:
         master = sm.resolve(settings.session_secret_ref).encode()
         self.k_session, self.k_state, self.k_refresh = (derive_key(master, p) for p in ("session", "state", "refresh"))
         self.pepper = sm.resolve(settings.api_key_pepper_ref).encode()
+        for what, v in (("session secret", master), ("API key pepper", self.pepper)):
+            if len(v) < 32:                                  # a short secret makes session and key hashes guessable offline
+                raise RuntimeError(f"the {what} must be at least 32 characters (generate one with: openssl rand -base64 48)")
         self.idps: dict[str, IdP] = load_idps(settings.idp_config)
         self.by_name = {i.name: i for i in self.idps.values()}
         self.verifier = TokenVerifier(self.idps, lambda iss, v: resolve_tenant_binding(self.db, iss, v), jwks)

@@ -27,7 +27,7 @@ from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -43,6 +43,7 @@ from .config import settings  # noqa: E402
 from .ops import observability  # noqa: E402
 from .store import DemoStore, PgStore  # noqa: E402
 
+from sqlalchemy.exc import DataError  # noqa: E402
 ENTERPRISE = settings.mode == "enterprise"
 app = FastAPI(title="RAT Flea DevSec Platform API", version=__version__,
               description="Unified CI/CD security: SCA, SAST, secrets, IaC, container, pipeline posture, provenance, DAST, AI-BOM.",
@@ -56,6 +57,12 @@ API_KEYS = set(settings.api_keys)
 POLICY = pol.load(os.path.join(ROOT, settings.policy_file)) if settings.policy_file else {**pol.DEFAULT_POLICY, "exceptions": [
     {"id": "EXC-1042", "match": {"rule_id": "CVE-2022-42003", "repo": "trade-capture"}, "expires": "2026-12-31",
      "approved_by": "r.iyer (CISO)", "reason": "Not reachable — jackson used only for internal batch export; upgrade in Q1 release train"}]}
+
+@app.exception_handler(DataError)
+async def _bad_value(_request: Request, _exc: DataError):
+    """A value the database cannot store (for example a NUL byte) is a client error, not a server error."""
+    return JSONResponse({"detail": "invalid value in request"}, status_code=400)
+
 
 if ENTERPRISE:
     from . import secrets as sm
@@ -2400,6 +2407,22 @@ class ScanUpload(BaseModel):
     reconcile_engines: list[str] | None = Field(default=None, max_length=20)  # includes areas with confirmed removed inputs
     stats: dict | None = None                                         # {"raw", "after_dedup", "reported"} from the CLI
 
+    @field_validator("findings")
+    @classmethod
+    def _finding_fields(cls, items):
+        """Findings are free-form, but the fields the platform computes on must be plain text or numbers."""
+        text_keys = ("severity", "engine", "rule_id", "title", "file", "package", "version", "cve", "fixed_version", "fingerprint",
+                     "status", "cwe", "ecosystem")
+        num_keys = ("cvss", "epss", "line", "mrs", "priority")
+        for f in items:
+            for k in text_keys:
+                if k in f and not isinstance(f[k], (str, int, float, bool, type(None))):
+                    raise ValueError(f"finding field '{k}' must be text")
+            for k in num_keys:
+                if k in f and f[k] is not None and (isinstance(f[k], bool) or not isinstance(f[k], (int, float))):
+                    raise ValueError(f"finding field '{k}' must be a number")
+        return items
+
 
 @app.post("/api/scans")
 def upload_scan(body: ScanUpload, c: Ctx = Depends(ctx("scans:write"))):
@@ -2510,8 +2533,11 @@ class LiveScan(BaseModel):
 def live_scan(body: LiveScan, c: Ctx = Depends(ctx("scans:run"))):
     """Run the engine server-side against a path inside the deployment (used for the live demo)."""
     base = os.path.abspath(settings.live_scan_root)
-    p = os.path.abspath(os.path.join(ROOT, body.path))
-    if os.path.commonpath([p, base]) != base or not os.path.isdir(p):
+    if "\x00" in body.path:
+        raise HTTPException(400, "path must be a directory inside the RAT Flea DevSec workspace")
+    p = os.path.realpath(os.path.join(ROOT, body.path))                 # resolve symlinks before checking the boundary
+    base = os.path.realpath(base)
+    if "\x00" in body.path or os.path.commonpath([p, base]) != base or not os.path.isdir(p):
         raise HTTPException(400, "path must be a directory inside the RAT Flea DevSec workspace")
     res = orchestrator.scan(p, repo=body.repo, criticality=1.4, advisory_lookup=c.store.advisories_for)
     decision = pol.evaluate(res["findings"], _effective_policy(c.store, repo=body.repo))
