@@ -46,12 +46,21 @@ def _shipped() -> dict:
     return _CACHE["shipped"]
 
 
+_LOCAL = {"path": None, "mtime": None, "data": {}}
+
+
 def _local() -> dict:
     p = os.environ.get("MYELIN_RULE_FEEDBACK")
     if not p:
         return {}
     try:
-        return json.load(open(p, encoding="utf-8"))
+        m = os.stat(p).st_mtime_ns
+        if _LOCAL["path"] == p and _LOCAL["mtime"] == m:
+            return _LOCAL["data"]
+        with open(p, encoding="utf-8") as fh:
+            data = json.load(fh)
+        _LOCAL.update(path=p, mtime=m, data=data if isinstance(data, dict) else {})
+        return _LOCAL["data"]
     except (OSError, ValueError):
         return {}
 

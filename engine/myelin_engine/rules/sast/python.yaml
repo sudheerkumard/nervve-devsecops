@@ -73,6 +73,12 @@ rules:
           - pattern: escape(...)
           - pattern: urllib.parse.quote(...)
           - pattern: len(...)
+          # the project's own encoder, named for what it does: escape_for_html, sanitize_url, encode_xml_attr ...
+          - patterns:
+              - pattern: $F(...)
+              - metavariable-regex:
+                  metavariable: $F
+                  regex: (?i)^(?:[a-z_.]*\.)?(?:(?:escape|sanitiz[ez]|encode|clean)_?(?:for_?)?(?:html|xml|attr|attribute|js|javascript|url|output)|html_?(?:escape|encode|sanitiz[ez]|clean))[a-z_]*$
     pattern-sinks:
       - patterns:
           - pattern-either:

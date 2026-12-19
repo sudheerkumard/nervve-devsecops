@@ -78,3 +78,15 @@ def test_shipped_file_is_valid():
     calibration._CACHE["shipped"] = None
     rules = calibration._shipped()
     assert all(isinstance(v, list) and len(v) == 2 and all(isinstance(n, int) and n >= 0 for n in v) for v in rules.values())
+
+
+def test_log_odds_combination_and_expected_false():
+    from myelin_engine import verify
+    mid, high = verify._shift(0.5, 0.25), verify._shift(0.95, 0.25)
+    assert mid > 0.5 and high > 0.95 and (mid - 0.5) > (high - 0.95)          # same evidence moves a sure finding less
+    assert verify._shift(0.99, 5) < 1 and verify._shift(0.01, -5) > 0          # never leaves (0, 1)
+    assert abs(verify._shift(0.6, 0.2) - 0.78) < 0.02                           # near the centre it matches the old weights
+    rows = verify.expected_false_positives([{"confidence": 0.9}, {"confidence": 0.8}, {"confidence": 0.2}, {"engine": "meta", "confidence": 0.1}])
+    got = {r["band"]: r for r in rows}
+    assert got["0.85-1.00"]["findings"] == 1 and got["below 0.40"]["expected_false"] == 0.8
+    assert sum(r["findings"] for r in rows) == 3                                # meta findings are not counted

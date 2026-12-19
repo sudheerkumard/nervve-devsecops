@@ -619,6 +619,16 @@ def findings_export(status: str = "open", repo: str | None = None, format: str =
                     headers={"Content-Disposition": f'attachment; filename="myelin-findings-{status}.csv"'})
 
 
+def _enable_rule_feedback():
+    """Use this installation's own triage counts when scoring (the file appears after the first decision)."""
+    from . import triage_memory as _tm
+    if os.path.exists(_tm.feedback_path()):
+        os.environ.setdefault("MYELIN_RULE_FEEDBACK", _tm.feedback_path())
+
+
+_enable_rule_feedback()
+
+
 @app.post("/api/findings/{fid}/status")
 def set_status(fid: str, body: StatusIn, c: Ctx = Depends(ctx("findings:triage"))):
     if body.status not in ("open", "fixed", "suppressed", "risk_accepted"):
@@ -635,9 +645,15 @@ def set_status(fid: str, body: StatusIn, c: Ctx = Depends(ctx("findings:triage")
         if not today < exp <= today + timedelta(days=366):
             raise HTTPException(400, "the expiry date must be in the future and at most one year away")
         expires = exp.isoformat()
+    before = c.store.get_finding(fid)
     f = c.store.set_status(fid, body.status, c.p.actor, body.reason, expires)
     if not f:
         raise HTTPException(404, "finding not found")
+    try:
+        from . import triage_memory as _tm
+        _tm.learn_reliability(before, f, body.status)      # the decision also teaches the rule's confidence
+    except Exception:  # noqa: BLE001 - learning never blocks a triage decision
+        logging.getLogger("myelin.triage").exception("rule feedback failed")
     if body.status == "suppressed":
         from . import triage_memory
         try:

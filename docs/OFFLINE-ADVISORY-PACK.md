@@ -78,3 +78,7 @@ each product they find (`MYELIN_EOL_URL` points to a mirror).
 Each source keeps its own terms (GitHub Advisory Database CC BY 4.0, OpenSSF and LOLDrivers Apache-2.0, CISA KEV
 CC0, NVD public domain, Ubuntu notices and ecosyste.ms package metadata CC BY-SA 4.0, endoflife.date MIT, and the distributions' own advisory
 data). See THIRD-PARTY-NOTICES.md.
+
+## Faster build from the OSV dumps
+
+`scripts/build_offline_pack.sh` downloads one zip per application ecosystem from the OSV project's public dumps (`FAST=1`, the default) instead of cloning the advisory repositories, which takes minutes rather than most of an hour for that part. The dumps also carry the Go, Python and Rust advisory databases and the OpenSSF malicious-package reports. `FAST=0` uses the repository clones as before. `python3 scripts/fetch_osv_dumps.py DIR --from-dir ZIPS` unpacks zips you downloaded yourself, for a machine without direct internet access. The operating-system and NVD parts are unchanged; build only the application part with `PLATFORM=0`.

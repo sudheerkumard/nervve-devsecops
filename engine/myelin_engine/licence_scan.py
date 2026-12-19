@@ -17,13 +17,17 @@ Findings:
 * NM-LIC-102  source files that declare a copyleft licence in an SPDX header, different from the project's;
 * NM-LIC-103  a dependency whose licence conflicts with the project's licence (for example a GPL dependency in an
   MIT-licensed or proprietary project, or Apache-2.0 code in a GPL-2.0-only project);
-* NM-LIC-104  a licence that restricts use and is not an open-source licence.
+* NM-LIC-104  a licence that restricts use and is not an open-source licence;
+* NM-LIC-106  two dependencies whose licences cannot both be met by one combined work (a conflict graph over licences);
+* NM-LIC-105  a licence file whose wording differs from the standard text of the licence it names (changed terms or
+  an added restriction, found by text similarity, see ``licence_match``).
 """
 from __future__ import annotations
 
 import os
 import re
 
+from . import licence_match
 from .license_policy import _classify
 
 SKIP = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", "target", "obj", "bin", ".tox"}
@@ -86,6 +90,9 @@ PERMISSIVE_PROJECT = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC"
                       "CC0-1.0", "PostgreSQL"}
 
 
+_GNU_FAMILY = {"GPL-2.0", "GPL-3.0", "LGPL-2.1", "LGPL-3.0"}   # -only / -or-later is read from the notice, not the text
+
+
 def identify(text: str) -> str | None:
     """SPDX identifier for a licence text, or None."""
     t = re.sub(r"\s+", " ", text.lower())[:60_000]
@@ -134,7 +141,15 @@ def inventory(root: str, max_files: int = 40_000) -> dict:
                 if LICENCE_FILE.match(fn) and not _CODE_EXT.search(fn) and os.path.getsize(p) < 300_000:
                     text = open(p, encoding="utf-8", errors="replace").read()
                     lic = identify(text)
-                    licence_files.append({"file": rel, "dir": rel_dir, "licence": lic or "unrecognised"})
+                    mt = licence_match.best(text)
+                    if lic is None and mt and mt["spdx"] not in _GNU_FAMILY:
+                        lic = mt["spdx"]                      # recognised by overall similarity, not by key phrases
+                    entry = {"file": rel, "dir": rel_dir, "licence": lic or "unrecognised"}
+                    if mt:
+                        entry["match"] = {k: mt[k] for k in ("spdx", "dice", "status", "restricting_words") if k in mt}
+                        if mt["status"] != "exact":
+                            entry["added_wording"] = licence_match.added_wording(text, mt["spdx"])
+                    licence_files.append(entry)
                     for m in _COPY.finditer(text[:20_000]):
                         c = m.group(1).strip()
                         if "copyright holders" not in c.lower() and c not in copyrights and len(copyrights) < 300:
@@ -175,6 +190,24 @@ def _conflict(project: str | None, dep: str) -> str | None:
     return None
 
 
+# Licences whose terms cannot all be met by one combined work (FSF and OSI compatibility guidance). Read as an undirected
+# graph over licence ids: a set of dependencies is consistent when none of its licences are joined by an edge.
+_GPL2_ONLY = {"GPL-2.0", "GPL-2.0-only"}
+_GPL3 = {"GPL-3.0", "GPL-3.0-only", "GPL-3.0-or-later", "AGPL-3.0", "AGPL-3.0-only", "AGPL-3.0-or-later", "LGPL-3.0",
+         "LGPL-3.0-only", "LGPL-3.0-or-later"}
+_GPL_ANY = _GPL2_ONLY | _GPL3 | {"GPL-2.0-or-later", "LGPL-2.1", "LGPL-2.1-only", "LGPL-2.1-or-later", "GPL-1.0"}
+_NO_GPL = {"EPL-1.0", "EPL-2.0", "CDDL-1.0", "CDDL-1.1", "MPL-1.1", "BSD-4-Clause", "SSPL-1.0", "OSL-3.0", "CPAL-1.0"}
+CONFLICTS = ({frozenset((a, b)) for a in _GPL2_ONLY for b in _GPL3 | {"Apache-2.0"}}
+             | {frozenset((a, b)) for a in _GPL_ANY - {"LGPL-2.1", "LGPL-2.1-only", "LGPL-2.1-or-later"} for b in _NO_GPL}
+             | {frozenset((a, b)) for a in ("LGPL-2.1", "LGPL-2.1-only", "LGPL-2.1-or-later") for b in ("SSPL-1.0", "BSD-4-Clause")})
+
+
+def incompatible_pairs(by_licence: dict[str, list[str]]) -> list[tuple[str, str]]:
+    """Edges of the conflict graph present among these licences."""
+    ids = sorted(by_licence)
+    return [(a, b) for i, a in enumerate(ids) for b in ids[i + 1:] if frozenset((a, b)) in CONFLICTS]
+
+
 def findings(root: str, repo: str, components: list[dict] | None = None, inv: dict | None = None) -> list[dict]:
     inv = inv or inventory(root)
     proj = inv["project_licence"]
@@ -203,6 +236,23 @@ def findings(root: str, repo: str, components: list[dict] | None = None, inv: di
                         "package": f["dir"].split("/")[-1], "category": "embedded-licence",
                         "remediation": f"Changes to the files in {f['dir']}/ must be published under {lic}; keep its licence "
                                        "notice and list it in your third-party notices."})
+    for f in inv["licence_files"]:                        # a licence file that is not quite the licence it names
+        mt = f.get("match")
+        if not mt or mt["status"] == "exact":
+            continue
+        changed = mt["status"] == "modified"
+        risky = bool(mt.get("restricting_words"))
+        added = "; ".join(f.get("added_wording") or [])
+        out.append({"engine": "license", "rule_id": "NM-LIC-105", "severity": "medium" if risky else "low", "file": f["file"],
+                    "line": 1, "repo": repo, "license": mt["spdx"], "package": (f["dir"] or "").split("/")[-1] or None,
+                    "category": "licence-text", "evidence": added[:300] or None,
+                    "title": (f"{f['file']} is {mt['spdx']} with {'added restrictions' if risky else 'changed wording'} ({round(mt['dice'] * 100)}% identical)" if changed
+                              else f"{f['file']} contains {mt['spdx']} plus additional text"),
+                    "remediation": ("A licence text that differs from the standard one is a different licence, and tools and "
+                                    "lawyers cannot assume the usual terms. Read the changed wording"
+                                    + (f" ({added[:200]})" if added else "") + " and ask legal to confirm what applies; if the "
+                                    "change was not intended, restore the standard text. A file that lists several licences, "
+                                    "one per component, is expected to look like this.")})
     for tag, files in inv["spdx_tags"].items():
         kind = _kind(tag)
         if tag == proj or kind not in ("strong_copyleft", "network_copyleft", "restrictive"):
@@ -231,4 +281,17 @@ def findings(root: str, repo: str, components: list[dict] | None = None, inv: di
                     "category": "licence-conflict", "dependency_type": "transitive" if c.get("scope") == "transitive" else "direct",
                     "remediation": why + " Replace the component, obtain a commercial licence, or change the project's licence "
                                          "with legal approval. Development-only tools that are not shipped are usually not affected."})
+    by_lic: dict[str, list[str]] = {}
+    for c in [x for x in components or [] if x.get("scope") not in ("os", "dev", "test") and x.get("ecosystem") != "binary"]:
+        lic = str(c.get("license") or "").strip()
+        if lic and not re.search(r"(?i)\s(?:AND|OR|WITH)\s", lic):               # expressions need a person; single ids only
+            by_lic.setdefault(lic, []).append(c.get("name") or "?")
+    for a, b in incompatible_pairs(by_lic)[:25]:
+        out.append({"engine": "license", "rule_id": "NM-LIC-106", "severity": "medium", "file": None, "line": None, "repo": repo,
+                    "license": f"{a} + {b}", "package": by_lic[a][0], "category": "licence-compatibility",
+                    "title": f"Dependencies under {a} and {b} cannot be combined in one distributed work",
+                    "evidence": f"{a}: {', '.join(sorted(set(by_lic[a]))[:4])}; {b}: {', '.join(sorted(set(by_lic[b]))[:4])}",
+                    "remediation": f"The terms of {a} and {b} cannot both be met by a single combined work, whatever the project's own "
+                                   "licence. If the two components run as separate programs (not linked or loaded together) this may "
+                                   "not apply; otherwise replace one of them, obtain a different licence for it, or ask legal."})
     return out

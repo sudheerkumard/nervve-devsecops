@@ -664,8 +664,20 @@ def render(result, *, issuer="", prepared_for="", source_url="", classification=
                        f'{head}<th class="num">Total</th></tr></thead><tbody>{body_rows}</tbody></table>')
     else:
         domain_html = ""
+    from . import verify as _verify
+    _bands = [r for r in _verify.expected_false_positives(fs) if r["findings"]]
+    conf_html = ""
+    if _bands:
+        conf_html = ('<h3 style="margin-top:18px">How much to trust each finding</h3><p class="muted">Every finding carries a '
+                     'confidence. The expected number of false findings in each band is the sum of one minus the confidence; it is '
+                     'an estimate, as good as the measured calibration of the rules behind it. Nothing is closed automatically: '
+                     'low-confidence findings stay in this report with the reason.</p><table><thead><tr><th>Confidence</th>'
+                     '<th class="num">Findings</th><th class="num">Expected to be false</th><th class="num">Expected precision</th></tr>'
+                     '</thead><tbody>' + "".join(
+                         f'<tr><td>{_e(r["band"])}</td><td class="num">{r["findings"]}</td><td class="num">{r["expected_false"]:g}</td>'
+                         f'<td class="num">{int(round(r["expected_precision"] * 100))}%</td></tr>' for r in _bands) + '</tbody></table>')
     method_section = (f'<section id="method"><h2><span class="no">{no_method}</span>Methodology</h2><table class="kv">'
-                      + "".join(f"<tr><th>{_e(a)}</th><td>{_e(b)}</td></tr>" for a, b in method_rows) + "</table></section>")
+                      + "".join(f"<tr><th>{_e(a)}</th><td>{_e(b)}</td></tr>" for a, b in method_rows) + "</table>" + conf_html + "</section>")
     toc = [t for t in toc if (t[2] != "cve" or has_cve) and (t[2] != "sbom" or has_sbom)]
     toc = [((no_cve if t[2] == "cve" else no_sbom if t[2] == "sbom" else no_method), t[1], t[2])
            if t[2] in ("cve", "sbom", "method") else t for t in toc]

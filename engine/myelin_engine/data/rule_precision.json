@@ -48,12 +48,12 @@
    4
   ],
   "NM-SAST-067": [
-   0,
-   20
+   7,
+   13
   ],
   "nervve.python.code-injection": [
-   0,
-   15
+   5,
+   10
   ],
   "nervve.python.command-injection": [
    3,
@@ -97,7 +97,7 @@
   ],
   "nervve.python.xss": [
    5,
-   190
+   41
   ],
   "nervve.python.xxe": [
    5,

@@ -88,21 +88,29 @@ so no rule can hide a finding on its own, and proof (a live credential, a called
 release) still sets the verdict to confirmed. The organisation's own decisions can be added with `MYELIN_RULE_FEEDBACK`
 and count three times as much as a benchmark case. `MYELIN_CALIBRATION=0` switches the rule data off.
 
-**Result on the held-out half (555 findings, 154 true):**
+**Result on the held-out half (411 findings, 166 true):**
 
-| | Before | After |
+| | Fixed confidence | Measured per rule |
 |---|---|---|
-| Brier score (0.25 means no information) | 0.305 | 0.074 |
-| Expected calibration error | 0.323 | 0.109 |
+| Brier score (0.25 means no information) | 0.279 | 0.107 |
+| Expected calibration error | 0.196 | 0.081 |
 
-| Verdict after | Findings | Share that were true |
+| Verdict | Findings | Share that were true |
 |---|---|---|
 | likely | 105 | 98% |
-| needs review | 57 | 44% |
-| likely false positive | 393 | 7% |
+| needs review | 86 | 43% |
+| likely false positive | 220 | 12% |
 
-Showing only findings with confidence of 0.70 or more gives 98% precision and keeps 67% of the real findings; 0.55 or
-more gives 85% and keeps 72%. Findings below the line are still listed, with the reason, and nothing is closed without a person.
+Showing only findings with confidence of 0.70 or more gives 98% precision and keeps 62% of the real findings; 0.55 or
+more gives 85% and keeps 67%. Findings below the line are still listed, with the reason, and nothing is closed without a person.
+Evidence from individual checks (data flow, sanitiser, test code, reachability) is combined in log-odds, so the same
+check moves an uncertain finding more than a nearly certain one. Reports list the expected number of false findings in
+each confidence band.
+
+Separately, the Python rules now recognise a project's own HTML, XML and URL encoders by name; on the held-out half the
+raw false findings fell from 401 to 245 and raw precision rose from 28% to 40% before any confidence is applied. The
+rule edits were chosen from even-half cases only. The benchmark's weakness-number matching now treats CWE-95 as a
+form of CWE-94 (code injection), which it had counted as a mismatch.
 
 **What this does not show.** Before the change, every code finding had the same confidence (0.60), which carried no
 information. The data come from one lab benchmark (Python only; the Java set is too slow to fit in our build

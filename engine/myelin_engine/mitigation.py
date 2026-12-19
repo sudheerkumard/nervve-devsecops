@@ -297,6 +297,15 @@ RULE = [
          "after legal review.",
          "If the project licence is wrong, fix the LICENSE file and the manifest licence field."],
         "Re-run the scan; the conflict is gone.", "https://www.gnu.org/licenses/license-compatibility.html")),
+    (re.compile(r"^NM-LIC-105"), (
+        ["The licence file is close to a standard licence but its wording differs (changed terms, or extra text such as an "
+         "exception or a restriction).",
+         "Read the changed wording and ask legal what applies; restore the standard text if the change was not intended."],
+        "Re-run the scan; the file matches the standard text or the change is recorded.", "https://spdx.org/licenses/")),
+    (re.compile(r"^NM-LIC-106"), (
+        ["Two dependencies are under licences that cannot both be satisfied by one combined work.",
+         "Replace one of them, run them as separate programs, or get a different licence for one; confirm with legal."],
+        "Re-run the scan; the pair is gone.", "https://www.gnu.org/licenses/license-compatibility.html")),
     (re.compile(r"^NM-LIC-104"), (
         ["The component is under a licence with use restrictions (source-available, non-commercial or field-of-use "
          "terms); it is not open source.",

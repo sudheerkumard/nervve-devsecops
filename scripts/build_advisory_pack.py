@@ -76,8 +76,9 @@ def main(src, dest, malicious=None, kev=None):
             if doc.get("withdrawn") or not doc.get("id"):
                 continue
             ecos = {(a.get("package") or {}).get("ecosystem") for a in doc.get("affected") or []} & ECOS
+            use = slim_mal if str(doc["id"]).startswith("MAL-") else fn_slim      # OSV dumps carry both kinds
             for eco in ecos:
-                by_eco.setdefault(eco, []).append(fn_slim(doc))
+                by_eco.setdefault(eco, []).append(use(doc))
     entries = []
     for eco, docs in sorted(by_eco.items()):
         name = eco.replace("/", "_").replace(".", "_") + ".zip"
@@ -101,7 +102,7 @@ def main(src, dest, malicious=None, kev=None):
             fh.write(data)
         kev_entry = {"file": "kev.json.gz", "sha256": hashlib.sha256(open(kp, "rb").read()).hexdigest(), "records": len(rows)}
     manifest = {"schema_version": 1, "generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "source": "GitHub Advisory Database, reviewed advisories (CC-BY-4.0), https://github.com/github/advisory-database"
+                "source": "OSV advisories: GitHub Advisory Database, reviewed (CC-BY-4.0), OSV.dev ecosystem dumps, OpenSSF malicious packages"
                           + ("; OpenSSF Malicious Packages (Apache-2.0), https://github.com/ossf/malicious-packages" if malicious else ""),
                 "archives": entries, **({"kev": kev_entry} if kev_entry else {})}
     if kev_entry:

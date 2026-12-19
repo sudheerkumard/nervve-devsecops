@@ -203,3 +203,26 @@ def test_licence_scanner_precision_regressions(tmp_path):
     assert [f["file"] for f in inv["licence_files"]] == ["COPYING"]      # source files named like licences are code
     assert set(inv["spdx_tags"]) == {"GPL-3.0-only"}                     # no trailing prose in the identifier
     assert inv["project_licence"] == "GPL-3.0-only"
+
+
+def test_fast_osv_dump_path(tmp_path):
+    """Per-ecosystem OSV zips unpack safely and feed the pack builder; malicious reports use their own format."""
+    import importlib.util
+    import json
+    import zipfile
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "scripts")
+    def load(name):
+        spec = importlib.util.spec_from_file_location(name, os.path.join(root, name + ".py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+    fetch, build = load("fetch_osv_dumps"), load("build_advisory_pack")
+    zdir = tmp_path / "zips"; zdir.mkdir()
+    with zipfile.ZipFile(zdir / "npm.zip", "w") as z:
+        z.writestr("GHSA-1.json", json.dumps({"id": "GHSA-1", "affected": [{"package": {"ecosystem": "npm", "name": "a"}, "versions": ["1"]}]}))
+        z.writestr("MAL-1.json", json.dumps({"id": "MAL-1", "affected": [{"package": {"ecosystem": "npm", "name": "evil"}, "versions": ["1"]}]}))
+        z.writestr("../escape.json", "{}")
+    assert fetch.main([str(tmp_path / "osv"), "--from-dir", str(zdir)]) == 0
+    assert not (tmp_path / "escape.json").exists() and not (tmp_path / "osv" / "advisories" / "github-reviewed" / "npm" / "escape.json").exists()
+    build.main(str(tmp_path / "osv"), str(tmp_path / "pack"))
+    with zipfile.ZipFile(tmp_path / "pack" / "npm.zip") as z:
+        assert json.loads(z.read("MAL-1.json"))["database_specific"] == {"malicious": True}
+        assert sorted(z.namelist()) == ["GHSA-1.json", "MAL-1.json"]

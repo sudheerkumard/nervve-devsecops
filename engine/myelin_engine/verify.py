@@ -15,6 +15,7 @@ This runs offline on every scan. The console can add a second, model-based revie
 uncertain (see backend ``ai.verify``); a model's verdict is recorded beside this one, never instead of it, and
 neither changes a finding's status without a person.
 """
+import math
 import re
 
 from . import calibration
@@ -35,6 +36,17 @@ RULE_PRIOR = {  # deterministic configuration facts: the artefact either is ther
     "NM-SUP-010": 0.85, "NM-SUP-013": 0.7, "NM-SUP-002": 0.5,
 }
 LEVELS = (("confirmed", 0.9), ("likely", 0.7), ("needs_review", 0.4), ("likely_false_positive", 0.0))
+
+
+LOGIT_SCALE = 4.4      # a check's weight is a shift on the probability scale near 0.5; here it becomes a log-odds shift
+
+
+def _shift(p: float, delta: float) -> float:
+    """Combine one piece of evidence with the running confidence in log-odds, as independent evidence does in Bayes'
+    rule: the same check moves a 0.5 finding a lot and a 0.95 finding a little, and the result never leaves (0, 1)."""
+    p = min(0.995, max(0.005, p))
+    z = math.log(p / (1 - p)) + LOGIT_SCALE * delta
+    return 1 / (1 + math.exp(-z))
 
 
 def _verdict(c: float) -> str:
@@ -58,7 +70,7 @@ def assess(f: dict) -> dict:
 
     def chk(name, delta, ok=True):
         nonlocal c
-        c += delta
+        c = _shift(c, delta)
         checks.append({"check": name, "effect": "raises" if delta > 0 else "lowers", "weight": round(delta, 2), "passed": ok})
 
     # ---- proof
@@ -142,6 +154,22 @@ def annotate(findings: list[dict]) -> None:
             v = assess(f)
             f["verification"] = v
             f["confidence"] = v["confidence"]
+
+
+BANDS = ((0.85, 1.01, "0.85-1.00"), (0.70, 0.85, "0.70-0.85"), (0.40, 0.70, "0.40-0.70"), (0.0, 0.40, "below 0.40"))
+
+
+def expected_false_positives(findings: list[dict]) -> list[dict]:
+    """For each confidence band: how many findings, and how many of them are expected to be false (the sum of one
+    minus the confidence). It is an estimate that is only as good as the calibration behind the confidences; the
+    measured calibration for the rules is in docs/ACCURACY.md."""
+    rows = []
+    for lo, hi, label in BANDS:
+        cs = [float(f["confidence"]) for f in findings if f.get("engine") != "meta" and isinstance(f.get("confidence"), (int, float))
+              and lo <= f["confidence"] < hi]
+        rows.append({"band": label, "findings": len(cs), "expected_false": round(sum(1 - x for x in cs), 1),
+                     "expected_precision": round(sum(cs) / len(cs), 2) if cs else None})
+    return rows
 
 
 def summary(findings: list[dict]) -> dict:

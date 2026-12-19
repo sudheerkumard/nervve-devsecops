@@ -200,3 +200,27 @@ def prepare(store, findings: list[dict]) -> int:
                 m["last_applied"] = _now()
                 store.save_triage_memory(m, ACTOR, "triage.memory.applied")
     return n
+
+
+def feedback_path() -> str:
+    """Where this installation keeps its own per-rule counts (``MYELIN_RULE_FEEDBACK`` overrides the default)."""
+    return os.environ.get("MYELIN_RULE_FEEDBACK") or os.path.join(
+        os.environ.get("MYELIN_DATA_DIR") or os.path.expanduser("~/.myelin"), "rule_feedback.json")
+
+
+def learn_reliability(before: dict | None, f: dict | None, new_status: str) -> bool:
+    """A person's first decision on an open finding is evidence about its rule: fixed or accepted risk means the rule
+    was right, suppressed means it was wrong. Proven findings are skipped (a suppression there is about context, not
+    about the rule), and so are repeat decisions. Returns True when a decision was counted."""
+    if not f or not f.get("rule_id") or (before or {}).get("status") not in (None, "open", "under_investigation"):
+        return False
+    if new_status not in ("fixed", "risk_accepted", "suppressed") or protected(f):
+        return False
+    from myelin_engine import calibration
+    try:
+        os.makedirs(os.path.dirname(feedback_path()), exist_ok=True)
+        calibration.record(f["rule_id"], new_status != "suppressed", feedback_path())
+        os.environ.setdefault("MYELIN_RULE_FEEDBACK", feedback_path())
+    except OSError:
+        return False
+    return True

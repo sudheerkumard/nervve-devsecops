@@ -97,3 +97,17 @@ def test_lockfiles_cover_declared_dependencies():
             m = re.match(r"\s*([A-Za-z0-9_.-]+)", line)
             if m and not line.lstrip().startswith("#"):
                 assert m.group(1).lower().replace("_", "-") in locked, f"{m.group(1)} missing from {lock}; regenerate it"
+
+
+def test_triage_decision_teaches_rule_reliability(tmp_path, monkeypatch):
+    from app import triage_memory as tm
+    from myelin_engine import calibration
+    fb = tmp_path / "fb.json"
+    monkeypatch.setenv("MYELIN_RULE_FEEDBACK", str(fb))
+    f = {"id": "F1", "rule_id": "NM-X-1", "severity": "medium"}
+    assert tm.learn_reliability({"status": "open"}, f, "suppressed")
+    assert tm.learn_reliability({"status": "open"}, {**f, "id": "F2"}, "fixed")
+    assert not tm.learn_reliability({"status": "suppressed"}, f, "fixed")           # not the first decision
+    assert not tm.learn_reliability({"status": "open"}, {**f, "severity": "critical"}, "suppressed")  # protected
+    assert not tm.learn_reliability({"status": "open"}, f, "open")
+    assert calibration.counts("NM-X-1") == (3.0, 3.0)                               # local counts weigh 3x

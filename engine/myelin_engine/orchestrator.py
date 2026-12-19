@@ -393,7 +393,8 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
             "components": len(comps), "inventory_extras": extras, "ignored_by_path": ignored,
             "stats": {"raw": raw_count, "after_dedup": merged_count, "reported": sum(1 for f in uniq if f.get("engine") != "meta")},
             "sbom": attach_extensions(bom, posture, crypto), "findings": uniq, "posture": posture, "crypto": crypto, "licensing": licensing,
-            "intelligence": intel, "reachability": reach_counts, "verification": verify.summary(uniq)}
+            "intelligence": intel, "reachability": reach_counts, "verification": verify.summary(uniq),
+            "expected_false_positives": verify.expected_false_positives(uniq)}
 
 
 def attach_extensions(bom: dict, posture: dict | None, crypto: list | None) -> dict:
