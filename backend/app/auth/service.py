@@ -522,7 +522,8 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
                 rows = [row for row in rows if (row["tenant_slug"] or "").lower() == slug]
             matched = next((row for row in rows if local.verify_password(body.password, row["password_hash"] or "")), None)
             if matched is None:
-                local.hash_password(body.password)               # equalise work for unknown accounts
+                if not rows:                                     # unknown account: do the same one hash a real account costs
+                    local.verify_password(body.password, local.DUMMY_HASH)
                 raise HTTPException(401, "Invalid email, password, tenant, or MFA code")
             if matched.get("disabled"):
                 raise HTTPException(403, "This account is disabled. Contact an administrator.")
@@ -672,7 +673,8 @@ background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoratio
                 rows = [row for row in rows if (row["tenant_slug"] or "").lower() == slug]
             matched = next((row for row in rows if local.verify_password(body.password, row["password_hash"] or "")), None)
             if matched is None:
-                local.hash_password(body.password)
+                if not rows:
+                    local.verify_password(body.password, local.DUMMY_HASH)
                 raise HTTPException(401, "Invalid email or password")
             if matched.get("disabled"):
                 raise HTTPException(403, "This account is disabled. Contact an administrator.")

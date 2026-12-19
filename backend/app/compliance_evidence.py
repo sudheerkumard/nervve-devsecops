@@ -5,7 +5,6 @@
 Builds one evidence bundle from data already stored in RAT Flea DevSec: tenant, licence, findings, frameworks,
 audit events, SBOM projects, policy versions and release records. It does not invent evidence.
 """
-import json
 from datetime import datetime, timezone
 
 from fastapi import Depends
@@ -50,11 +49,10 @@ def register(app, M):
             policy_versions = [v.get("version") for v in (store.policy_versions() or [])]
         except Exception:  # noqa: BLE001
             policy_versions = []
-        release_records = {}
         try:
-            release_records = {"kinds": [r for r in ("release", "deployment")]}
+            {"kinds": [r for r in ("release", "deployment")]}
         except Exception:  # noqa: BLE001
-            release_records = {}
+            pass
         siem = {}
         try:
             from . import siem as S

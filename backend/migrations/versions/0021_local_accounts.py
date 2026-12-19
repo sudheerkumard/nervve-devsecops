@@ -54,11 +54,13 @@ def upgrade() -> None:
     END $$;
     """)
 
+    op.execute("GRANT CREATE ON SCHEMA public TO myelin_admin")      # needed momentarily to take ownership (PostgreSQL 15+)
     for fn in ("myelin_local_accounts(text)",
                "myelin_local_register(text,text,text,text,text)"):
         op.execute(f"ALTER FUNCTION {fn} OWNER TO myelin_admin")
         op.execute(f"REVOKE ALL ON FUNCTION {fn} FROM PUBLIC")
         op.execute(f"GRANT EXECUTE ON FUNCTION {fn} TO myelin_app")
+    op.execute("REVOKE CREATE ON SCHEMA public FROM myelin_admin")
 
 
 def downgrade() -> None:

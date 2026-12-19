@@ -5,7 +5,6 @@
 RAT Flea DevSec already opens pull requests. This module prepares the same finding as text a developer can paste
 or receive where they work: pull-request comments, merge-request notes, IDE quick fixes and chat messages.
 """
-import json
 from datetime import datetime, timezone
 
 import httpx
@@ -50,6 +49,12 @@ def _snippet(f):
 def _send_webhook(url, payload):
     if not url or not url.startswith("https://"):
         return {"channel": "webhook", "sent": False, "reason": "webhook_url must be https"}
+    if TRANSPORT is None:
+        from . import netguard
+        try:
+            netguard.check(url)
+        except netguard.InternalAddress as e:
+            return {"channel": "webhook", "sent": False, "reason": str(e)}
     client = httpx.Client(timeout=15, transport=TRANSPORT) if TRANSPORT else httpx.Client(timeout=15)
     try:
         r = client.post(url, json=payload)

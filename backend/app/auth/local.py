@@ -55,6 +55,9 @@ def verify_password(password: str, encoded: str) -> bool:
         return False
 
 
+DUMMY_HASH = hash_password(secrets.token_hex(16))   # used only to spend the same time for unknown accounts
+
+
 def password_problem(password: str) -> str | None:
     """Same rule as RAT Flea Pentest: 12+ characters and 3 of the 4 character classes."""
     if len(password) < PASSWORD_MIN:
@@ -85,12 +88,31 @@ def totp_code(secret: str, at: float | None = None, step: int = 30, digits: int 
     return str(value).zfill(digits)
 
 
+_USED_TOTP: dict[str, float] = {}          # (secret hash, time step) -> expiry; a code works once per process
+_USED_LOCK = threading.Lock()
+
+
 def verify_totp(secret: str, code: str, at: float | None = None) -> bool:
+    """Check a 6-digit code (one step either side). A code that was accepted once is refused afterwards."""
     code = re.sub(r"\D", "", code or "")
     if len(code) != 6 or not secret:
         return False
     now = time.time() if at is None else at
-    return any(hmac.compare_digest(totp_code(secret, now + drift), code) for drift in (-30, 0, 30))
+    hit = None
+    for drift in (-30, 0, 30):
+        if hmac.compare_digest(totp_code(secret, now + drift), code):
+            hit = int((now + drift) // 30)
+    if hit is None:
+        return False
+    key = f"{hashlib.sha256(secret.encode()).hexdigest()[:16]}:{hit}"
+    with _USED_LOCK:
+        wall = time.time()
+        for k in [k for k, exp in _USED_TOTP.items() if exp < wall]:
+            _USED_TOTP.pop(k, None)
+        if key in _USED_TOTP:
+            return False
+        _USED_TOTP[key] = wall + 150
+    return True
 
 
 def totp_uri(secret: str, email: str) -> str:
@@ -125,9 +147,9 @@ def rate_allow(key: str, limit: int, window: int) -> bool:
             return False
         recent.append(now)
         _ATTEMPTS[key] = recent
-        if len(_ATTEMPTS) > 5000:
-            for old in list(_ATTEMPTS)[:1000]:
-                _ATTEMPTS.pop(old, None)
+        if len(_ATTEMPTS) > 5000:           # drop only keys whose whole window has passed, never an active lockout
+            for k in [k for k, v in _ATTEMPTS.items() if not v or v[-1] <= now - window]:
+                _ATTEMPTS.pop(k, None)
         return True
 
 

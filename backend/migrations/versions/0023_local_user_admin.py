@@ -33,9 +33,11 @@ def upgrade() -> None:
        WHERE u.issuer = 'local' AND lower(u.email) = lower(p_email) AND u.password_hash IS NOT NULL
     $$;
     """)
+    op.execute("GRANT CREATE ON SCHEMA public TO myelin_admin")      # needed momentarily to take ownership (PostgreSQL 15+)
     op.execute("ALTER FUNCTION myelin_local_accounts(text) OWNER TO myelin_admin")
     op.execute("REVOKE ALL ON FUNCTION myelin_local_accounts(text) FROM PUBLIC")
     op.execute("GRANT EXECUTE ON FUNCTION myelin_local_accounts(text) TO myelin_app")
+    op.execute("REVOKE CREATE ON SCHEMA public FROM myelin_admin")
 
 
 def downgrade() -> None:
@@ -51,9 +53,11 @@ def downgrade() -> None:
        WHERE u.issuer = 'local' AND lower(u.email) = lower(p_email) AND u.password_hash IS NOT NULL
     $$;
     """)
+    op.execute("GRANT CREATE ON SCHEMA public TO myelin_admin")      # needed momentarily to take ownership (PostgreSQL 15+)
     op.execute("ALTER FUNCTION myelin_local_accounts(text) OWNER TO myelin_admin")
     op.execute("REVOKE ALL ON FUNCTION myelin_local_accounts(text) FROM PUBLIC")
     op.execute("GRANT EXECUTE ON FUNCTION myelin_local_accounts(text) TO myelin_app")
+    op.execute("REVOKE CREATE ON SCHEMA public FROM myelin_admin")
     op.execute("ALTER TABLE local_account_tokens DROP CONSTRAINT ck_local_token_purpose")
     op.execute("ALTER TABLE local_account_tokens ADD CONSTRAINT ck_local_token_purpose CHECK (purpose IN ('reset','verify'))")
     op.drop_column("users", "disabled")

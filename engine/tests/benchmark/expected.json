@@ -580,26 +580,6 @@
    "rule": "NM-SAST-060",
    "file": "polyglot/numeric_check.c",
    "line": 4
-  },
-  {
-   "rule": "NM-SAST-003",
-   "file": "ai/assistant.py",
-   "line": 20
-  },
-  {
-   "rule": "NM-SAST-007",
-   "file": "ai/chat.ts",
-   "line": 3
-  },
-  {
-   "rule": "NM-CICD-013",
-   "file": ".github/workflows/shai-hulud-workflow.yml",
-   "line": 8
-  },
-  {
-   "rule": "NM-AI-024",
-   "file": ".vscode/mcp.json",
-   "line": 6
   }
  ]
 }

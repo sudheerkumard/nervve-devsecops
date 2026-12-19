@@ -32,6 +32,8 @@ class GitHubConnector(Connector):
         url = (self.config.get("api_url") or "https://api.github.com").rstrip("/")
         if not url.startswith("https://"):
             raise ConnectorError("api_url must use HTTPS")
+        if self.config.get("api_url"):
+            self._no_internal(url)
         return url
 
     def _app_jwt(self, cred) -> str:

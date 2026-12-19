@@ -50,8 +50,20 @@ class Connector:
         if missing:
             raise ConnectorError(f"missing config: {', '.join(missing)}")
         self.config, self.credential_ref = config, credential_ref
+        self._test_http = http is not None
         self.http = http or httpx.Client(timeout=20, follow_redirects=False)
         self._resolve = resolve or sm.resolve
+
+    def _no_internal(self, url: str) -> str:
+        """Refuse a configured endpoint that resolves to an internal address (self-hosted servers: MYELIN_CONNECTOR_ALLOW_PRIVATE=1)."""
+        if self._test_http:
+            return url
+        from .. import netguard
+        try:
+            netguard.check(url, "MYELIN_CONNECTOR_ALLOW_PRIVATE")
+        except netguard.InternalAddress as e:
+            raise ConnectorError(str(e)) from None
+        return url
 
     def secret(self) -> str:
         return self._resolve(self.credential_ref)

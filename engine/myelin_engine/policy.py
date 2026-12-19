@@ -10,7 +10,6 @@ from datetime import date
 
 import yaml
 
-from .scoring import SEV_ORDER
 
 ACTION_RANK = {"pass": 0, "warn": 1, "block": 2}
 

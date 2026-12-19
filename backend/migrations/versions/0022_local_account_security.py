@@ -70,17 +70,19 @@ def upgrade() -> None:
         RETURN;
       END IF;
       RETURN QUERY
-        SELECT u.id, u.tenant_id, u.email, t.slug
+        SELECT u.id, u.tenant_id, u.email::text, t.slug::text
           FROM users u JOIN tenants t ON t.id = u.tenant_id
          WHERE u.id = v_user AND u.issuer = 'local';
     END $$;
     """)
 
+    op.execute("GRANT CREATE ON SCHEMA public TO myelin_admin")      # needed momentarily to take ownership (PostgreSQL 15+)
     for fn in ("myelin_local_accounts(text)",
                "myelin_local_token_consume(text,text)"):
         op.execute(f"ALTER FUNCTION {fn} OWNER TO myelin_admin")
         op.execute(f"REVOKE ALL ON FUNCTION {fn} FROM PUBLIC")
         op.execute(f"GRANT EXECUTE ON FUNCTION {fn} TO myelin_app")
+    op.execute("REVOKE CREATE ON SCHEMA public FROM myelin_admin")
 
 
 def downgrade() -> None:
@@ -96,9 +98,11 @@ def downgrade() -> None:
        WHERE u.issuer = 'local' AND lower(u.email) = lower(p_email) AND u.password_hash IS NOT NULL
     $$;
     """)
+    op.execute("GRANT CREATE ON SCHEMA public TO myelin_admin")      # needed momentarily to take ownership (PostgreSQL 15+)
     op.execute("ALTER FUNCTION myelin_local_accounts(text) OWNER TO myelin_admin")
     op.execute("REVOKE ALL ON FUNCTION myelin_local_accounts(text) FROM PUBLIC")
     op.execute("GRANT EXECUTE ON FUNCTION myelin_local_accounts(text) TO myelin_app")
+    op.execute("REVOKE CREATE ON SCHEMA public FROM myelin_admin")
     op.drop_table("local_account_tokens")
     op.drop_column("users", "email_verified_at")
     op.drop_column("users", "email_verified")

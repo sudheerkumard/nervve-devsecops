@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
 """End-to-end enterprise mode: real PostgreSQL (RLS), mocked OIDC provider, full API surface."""
 from datetime import datetime, timedelta, timezone
+import time
 import base64
 import importlib
 import importlib.util
@@ -227,7 +228,7 @@ def test_local_signup_login_mfa_and_logout(ent):
     need = c.post("/auth/local/login", json={"email": "owner@newco.test", "password": "Correct-Horse-42!"})
     assert need.status_code == 401 and need.headers.get("x-mfa-required") == "true"
     assert c.post("/auth/local/login", json={"email": "owner@newco.test", "password": "Correct-Horse-42!",
-                                                "totp_code": loc.totp_code(secret)}).status_code == 200
+                                                "totp_code": loc.totp_code(secret, time.time() + 30)}).status_code == 200
     # tenant isolation still applies to the new local tenant
     assert c.get("/api/findings").json()["total"] == 0
     assert c.get("/api/summary").json()["kpis"]["open_findings"] == 0
@@ -346,7 +347,7 @@ def test_local_user_admin_invite_and_mfa_policy(ent, monkeypatch):
     en = c.post("/auth/local/mfa/setup-required/enable", json={"email": "dev@adminco.test", "password": "Invited-Pass-42!",
                                                                "code": loc.totp_code(secret)})
     assert en.status_code == 200, en.text
-    ok = c.post("/auth/local/login", json={"email": "dev@adminco.test", "password": "Invited-Pass-42!", "totp_code": loc.totp_code(secret)})
+    ok = c.post("/auth/local/login", json={"email": "dev@adminco.test", "password": "Invited-Pass-42!", "totp_code": loc.totp_code(secret, time.time() + 30)})
     assert ok.status_code == 200 and ok.json()["roles"] == ["viewer"] and ok.json()["mfa"] is True
 
 

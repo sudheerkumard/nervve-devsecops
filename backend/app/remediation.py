@@ -5,10 +5,9 @@
 The finding keeps its technical state in the store. Ownership, due dates and escalation history live in tenant
 settings so they survive re-scans and work in both editions without a schema change.
 """
-import json
 from datetime import datetime, timedelta, timezone
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 DEFAULT_SLA_DAYS = {"P0": 2, "P1": 7, "P2": 30, "P3": 90}

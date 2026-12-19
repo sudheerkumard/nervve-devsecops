@@ -12,7 +12,6 @@ The audit trail stays in RAT Flea DevSec. Forwarding is a copy. A failed deliver
 release decision or audit record. Secrets are stored in the vault in enterprise mode and in memory in demo mode.
 """
 import json
-import os
 import uuid
 from datetime import datetime, timezone
 
@@ -34,10 +33,22 @@ def now():
     return datetime.now(timezone.utc)
 
 
+def _guard(url):
+    """No internal destinations (loopback, link-local, metadata, private). Skipped when a test transport is installed."""
+    if TRANSPORT is not None:
+        return
+    from . import netguard
+    try:
+        netguard.check(url)
+    except netguard.InternalAddress as e:
+        raise SiemError(str(e)) from None
+
+
 def _https(url, field):
     u = (url or "").strip().rstrip("/")
     if not u.startswith("https://") or len(u) > 2000:
         raise SiemError(f"{field} must be an https address")
+    _guard(u)
     return u
 
 
@@ -144,6 +155,9 @@ def send(target: dict, events: list[dict], enterprise: bool) -> int:
     """Send audit events to one target. Returns the number of events sent."""
     if not events:
         return 0
+    for u in (target.get("url"), target.get("dcr_endpoint")):
+        if u:
+            _guard(u)                                     # checked again at send time (DNS can change)
     secret = _secret(target, enterprise)
     client = httpx.Client(timeout=20, transport=TRANSPORT) if TRANSPORT else httpx.Client(timeout=20)
     rows = [_event(e) for e in events]

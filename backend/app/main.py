@@ -2954,7 +2954,7 @@ def import_many(body: ImportIn, c: Ctx = Depends(ctx("scans:run"))):
         have.add(src["url"].lower()); names.add(src["name"].lower())
         if body.scan:
             RS.start_scan(SOURCES, factory, tenant, SOURCES.get(tenant, src["id"]), c.p.actor, token_resolver=_source_token,
-                          decide=lambda fs: pol.evaluate(fs, _effective_policy(factory(), repo=src["name"])), on_scanned=lambda store, delta: after_scan(store, delta, tenant))
+                          decide=lambda fs, repo_name=src["name"]: pol.evaluate(fs, _effective_policy(factory(), repo=repo_name)), on_scanned=lambda store, delta: after_scan(store, delta, tenant))
         added.append({"id": str(src["id"]), "name": src["name"], "url": src["url"], "provider": src["provider"]})
     c.store.audit_event("repo.import", c.p.actor, {"text": f"Imported {len(added)} repositories ({len(skipped)} skipped)"
                                                            + (", scans queued" if body.scan and added else "")})
