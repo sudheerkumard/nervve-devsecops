@@ -297,6 +297,11 @@ RULE = [
          "after legal review.",
          "If the project licence is wrong, fix the LICENSE file and the manifest licence field."],
         "Re-run the scan; the conflict is gone.", "https://www.gnu.org/licenses/license-compatibility.html")),
+    (re.compile(r"^NM-SNP-001"), (
+        ["Code in these files resembles a published open-source release (identifiers and layout are ignored when comparing).",
+         "Compare the files with the named release. If it was copied, keep its licence notice and meet its terms; otherwise depend on "
+         "the package or rewrite the part."],
+        "Re-run the scan; the files no longer match or the copy is declared.", "https://spdx.org/licenses/")),
     (re.compile(r"^NM-LIC-105"), (
         ["The licence file is close to a standard licence but its wording differs (changed terms, or extra text such as an "
          "exception or a restriction).",

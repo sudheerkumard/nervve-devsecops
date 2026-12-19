@@ -82,3 +82,20 @@ data). See THIRD-PARTY-NOTICES.md.
 ## Faster build from the OSV dumps
 
 `scripts/build_offline_pack.sh` downloads one zip per application ecosystem from the OSV project's public dumps (`FAST=1`, the default) instead of cloning the advisory repositories, which takes minutes rather than most of an hour for that part. The dumps also carry the Go, Python and Rust advisory databases and the OpenSSF malicious-package reports. `FAST=0` uses the repository clones as before. `python3 scripts/fetch_osv_dumps.py DIR --from-dir ZIPS` unpacks zips you downloaded yourself, for a machine without direct internet access. The operating-system and NVD parts are unchanged; build only the application part with `PLATFORM=0`.
+
+## Reference corpus for copied code and bundled components
+
+Copied-code matching (NM-SNP-001) and the identification of vendored folders need a reference corpus of open-source
+releases. It is a separate file from the advisory pack: build it where the registries are reachable and copy it to the
+scanner.
+
+```bash
+python3 scripts/build_corpus.py --out component_corpus.sqlite --installed            # packages in this environment
+python3 scripts/build_corpus.py --out component_corpus.sqlite --registry pypi --names top-packages.txt --versions 3
+python3 scripts/build_corpus.py --out component_corpus.sqlite --dir ./unpacked       # folders named ecosystem__name__version
+export MYELIN_CORPUS=/path/to/component_corpus.sqlite
+```
+
+The registry options download release archives into memory, skip unsafe archive member names, and can be re-run: a
+release that is already in the file is skipped. The file grows with the number of releases (a few hundred releases of
+common Python packages take on the order of 100 MB). Without a corpus both checks return nothing.

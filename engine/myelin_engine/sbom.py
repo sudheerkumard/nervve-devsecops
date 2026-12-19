@@ -172,6 +172,8 @@ def inventory(root: str, external: bool = True) -> list[dict]:
     direct = kept
     from . import discovery
     embedded = discovery.embedded_components(root)   # copied libraries, archives and committed vendor folders
+    from . import signatures
+    embedded = embedded + signatures.components(root, {(c["ecosystem"], c["name"]) for c in direct + locked + extra + embedded})
     comps, seen = [], {}
     for c in direct + locked + trans + extra + embedded:
         k = (c["ecosystem"], c["name"].lower() if c["ecosystem"] in ("nuget", "maven") else c["name"], c["version"])

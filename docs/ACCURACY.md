@@ -117,3 +117,21 @@ information. The data come from one lab benchmark (Python only; the Java set is 
 environment), the labels count a finding as false when its weakness number differs from the benchmark's, and the fit
 covers 24 rules. Treat the figures as a way to compare versions, and let your own triage decisions tune the rules
 (`MYELIN_RULE_FEEDBACK`) before you rely on a threshold for gating. Real repositories are not this benchmark.
+
+
+## Cross-function taint analysis (measured)
+
+`scripts/benchmark/taint_eval.py` runs the built-in taint engine alone on the OWASP Benchmark projects and scores each
+category as true-positive rate minus false-positive rate. Rules were adjusted using the even-numbered test cases only;
+the odd-numbered cases were then scored without further changes.
+
+| Language | Categories | Even half (tuned) | Odd half |
+|---|---|---|---|
+| Python | command, code, SQL, path, XSS, XPath, deserialisation, trust, XML | 100% | 94% |
+| Java | command, SQL, path, XSS, XPath, LDAP, trust boundary | 100% | 100% |
+
+Read these figures with care. Both benchmarks are generated from a small number of templates, so the odd half shares its
+patterns with the even half and a held-out score on it is higher than real code will give; one Python fix was prompted by
+even-half misses. Real projects use frameworks, reflection and idioms the templates do not, so expect lower recall there.
+The engine reports flows it can show a path for; it does not claim that code without a finding is safe. Methods are
+matched by name and argument count (no type inference), preferring a method defined in the same file.

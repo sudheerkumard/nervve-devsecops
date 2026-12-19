@@ -12,7 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from . import learned, sbom_coverage, config_checks, coverage, domains, eol, iac_automation, iac_cloud, mobile, privacy, vendored, licence_scan, platform_scan, precision, reachability, verify, vulndb, remediation
+from . import learned, sbom_coverage, config_checks, coverage, domains, eol, iac_automation, iac_cloud, mobile, privacy, vendored, licence_scan, snippet, taint_java, taint_py, platform_scan, precision, reachability, verify, vulndb, remediation
 from . import (ai_security, builtin_rules, cd_posture, cicd_posture, crypto_inventory, db_migrations, iac_checks, normalize, repo_posture, sbom,
                secrets, suppress, supply_chain)
 from .scoring import enrich
@@ -293,6 +293,10 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
             jobs.append(ex.submit(cd_posture.scan_path, path, repo))
         if {"sast", "iac", "aibom"} & set(engines):
             jobs.append(_Job(ex, builtin_rules.scan_path, (path, repo)))
+        if "sast" in engines and "Python" in (inv.get("languages") or {}):
+            jobs.append(_Job(ex, taint_py.scan_path, (path, repo)))      # cross-function taint analysis (built in)
+        if "sast" in engines and "Java" in (inv.get("languages") or {}) and taint_java.available():
+            jobs.append(_Job(ex, taint_java.scan_path, (path, repo)))
         if "iac" in engines:
             jobs.append(ex.submit(iac_checks.scan_path, path, repo))
             jobs.append(ex.submit(iac_cloud.scan, path, repo))        # Terraform / CloudFormation / ARM / Bicep / Kubernetes
@@ -350,6 +354,8 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
     if "license" in engines:
         licensing = licence_scan.inventory(path)                     # licence texts, SPDX headers, project licence
         lic_found = licence_scan.findings(path, repo, comps, licensing)
+        sig_dirs = {c.get("file") for c in comps if c.get("detection") == "signature"}
+        lic_found += snippet.findings(path, repo, {c.get("name") for c in comps}, sig_dirs)   # copied code (needs the corpus)
         conflicted = {f.get("package") for f in lic_found if f["rule_id"] == "NM-LIC-103"}
         findings = [f for f in findings if not (f.get("rule_id") == "NM-LIC-001" and f.get("package") in conflicted)]
         findings += lic_found
