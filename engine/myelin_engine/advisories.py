@@ -4,7 +4,7 @@
 import re
 from urllib.parse import unquote
 
-from . import vulndb
+from . import versions, vulndb
 
 GITHUB_ECOSYSTEM = {"pip": "pypi", "npm": "npm", "maven": "maven", "go": "go", "rust": "cargo",
                     "nuget": "nuget", "rubygems": "gem", "composer": "composer", "erlang": "hex",
@@ -15,8 +15,7 @@ OSV_ECOSYSTEM = {v: k for k, v in vulndb.OSV_ECO.items()}
 def package_key(eco, name):
     if not eco or not name:
         return None
-    name = vulndb.norm_name(eco, name)
-    return f"{eco}:{name.lower() if eco == 'nuget' else name}"
+    return f"{eco}:{vulndb.match_name(eco, name)}"
 
 
 def component_keys(components):
@@ -156,33 +155,8 @@ SEMVER = re.compile(r"[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
 
 
 def _comparison(eco, left, right, *, semver=False):
-    if eco == "pypi" and not semver:
-        from packaging.version import InvalidVersion, Version
-        try:
-            left, right = Version(left), Version(right)
-        except InvalidVersion:
-            return None
-    elif semver or eco in {"npm", "go", "cargo"}:
-        def key(value):
-            match = SEMVER.fullmatch(value)
-            if not match:
-                return None
-            major, minor, patch, pre = match.groups()
-            parts = tuple((0, int(x)) if x.isdigit() else (1, x) for x in pre.split(".")) if pre else ()
-            return (int(major), int(minor), int(patch), pre is None, parts)
-        left, right = key(left), key(right)
-        if left is None or right is None:
-            return None
-    elif left != right:
-        # For unsupported schemes compare plain numeric releases only. Qualifier
-        # precedence varies and must not be guessed across ecosystems.
-        if not all(re.fullmatch(r"\d+(?:\.\d+)*", v) for v in (left, right)):
-            return None
-        left, right = (tuple(int(x) for x in v.split(".")) for v in (left, right))
-        width = max(len(left), len(right))
-        left += (0,) * (width - len(left))
-        right += (0,) * (width - len(right))
-    return (left > right) - (left < right)
+    """-1 / 0 / 1, or None when either version cannot be read for the ecosystem (no match is claimed in that case)."""
+    return versions.compare("npm" if semver and eco not in ("pypi",) and eco not in versions._KEYS else eco, left, right)
 
 
 def _constraints(eco, version, expression):

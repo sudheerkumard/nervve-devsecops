@@ -1,0 +1,245 @@
+{
+ "sources": [
+  "^(req|request)\\.(url\\.queryParameters|uri\\.queryParameters|headers|requestedUri\\.queryParameters|uri\\.query|context|params|queryParameters)\\b",
+  "^(Platform\\.environment|Platform\\.executableArguments)\\b",
+  "^(args|arguments)\\b$",
+  "^(request|req)\\.(uri|requestedUri)\\.(queryParameters|query|path|pathSegments)\\b",
+  "^(Uri\\.base\\.queryParameters)\\b",
+  "^(uri|url)\\.queryParameters\\b",
+  "^(window\\.location\\.(href|search|hash))\\b",
+  "^(html\\.window\\.location\\.(href|search|hash))\\b"
+ ],
+ "source_calls": [
+  "^(req|request)\\.(readAsString|read|body|params|bodyJson)$",
+  "^(request|req)\\.headers\\.\\w+$",
+  "^(stdin\\.readLineSync|stdin\\.readLine|stdin\\.readByteSync)$",
+  "^(utf8\\.decoder\\.bind|request\\.transform)$",
+  "^(http\\.(get|post|read)|client\\.(get|post|read))$"
+ ],
+ "param_sources": "\\b(Request|HttpRequest|RequestContext|Uri|String\\s+(url|path|input|query|name|cmd|command|file|filename|page|redirect|data|body|payload|text))\\b",
+ "sinks": [
+  {
+   "kind": "cmd",
+   "re": "^(Process\\.(run|runSync|start|runSync|startDetached))$",
+   "args": "any"
+  },
+  {
+   "kind": "cmd",
+   "re": "^(Shell|shell|run|runExecutableArguments)\\.(run|runSync)$",
+   "args": "any"
+  },
+  {
+   "kind": "cmd",
+   "re": "^(runInShell)$",
+   "args": "any"
+  },
+  {
+   "kind": "sql",
+   "re": "\\.(rawQuery|rawInsert|rawUpdate|rawDelete|execute|executeBatch|query|select|runSql|customSelect|customStatement|customUpdate|customInsert|transaction)$",
+   "args": [
+    0
+   ],
+   "when": "\\$|\\+"
+  },
+  {
+   "kind": "sql",
+   "re": "\\.(rawQuery|rawInsert|rawUpdate|rawDelete|execute)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "\\.(query|delete|update)$",
+   "args": [
+    0
+   ],
+   "when": "where|Where|\\$"
+  },
+  {
+   "kind": "path",
+   "re": "^(File|Directory|Link|RandomAccessFile)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(File|Directory)\\.(fromUri|fromRawPath)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(path\\.join|p\\.join|join|path\\.absolute|p\\.absolute)$",
+   "args": "any"
+  },
+  {
+   "kind": "path",
+   "re": "^(createStaticHandler|createFileHandler|serveFile|sendFile)$",
+   "args": "any"
+  },
+  {
+   "kind": "path",
+   "re": "\\.(readAsString|readAsStringSync|readAsBytes|readAsBytesSync|readAsLines|readAsLinesSync|openRead|openWrite|writeAsString|writeAsStringSync|writeAsBytes|writeAsBytesSync|deleteSync|delete|copy|copySync|rename|renameSync|create|createSync|listSync|list|open|openSync|resolveSymbolicLinks|resolveSymbolicLinksSync)$",
+   "args": "recv"
+  },
+  {
+   "kind": "html",
+   "re": "\\.(setInnerHtml|innerHtml|setHtml|insertAdjacentHtml|writeln|write|loadHtmlString|loadData|runJavaScript|evaluateJavascript|runJavascript|runJavaScriptReturningResult|executeScript|callJsMethod|eval|loadFlutterAsset|loadRequest|addJavaScriptChannel)$",
+   "args": [
+    0
+   ],
+   "when": "\\$|\\+|html|Html|JavaScript|Javascript|script"
+  },
+  {
+   "kind": "html",
+   "re": "^(Response\\.(ok|internalServerError|notFound|forbidden|badRequest)|Response|HtmlWidget|Html|HtmlElementView|WebView\\.loadHtmlString|Element\\.html|DocumentFragment\\.html|document\\.createElement|html\\.Element\\.html)$",
+   "args": [
+    0
+   ],
+   "when": "\\$|\\+|html|<"
+  },
+  {
+   "kind": "html",
+   "re": "^(request\\.response|response|res)\\.(write|writeln|add|writeAll)$",
+   "args": "any"
+  },
+  {
+   "kind": "redirect",
+   "re": "^(Response\\.(found|movedPermanently|seeOther|temporaryRedirect|permanentRedirect)|redirect|launchUrl|launch|launchUrlString|canLaunchUrl|canLaunch|window\\.open|html\\.window\\.open|window\\.location\\.assign|window\\.location\\.replace)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "\\.(redirect|assign|replace)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(http|client|dio|Dio|dio\\.get|dio\\.post|IOClient|BrowserClient|HttpClient|http\\.Client)\\.(get|post|put|delete|patch|head|read|readBytes|send|getUrl|postUrl|openUrl|putUrl|deleteUrl|patchUrl|headUrl|download|fetch|request)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(HttpClient\\(\\)\\.(getUrl|postUrl|get|post|openUrl)|WebSocket\\.connect|IOWebSocketChannel\\.connect|WebSocketChannel\\.connect|HtmlWebSocketChannel\\.connect|Socket\\.connect|SecureSocket\\.connect|RawSocket\\.connect)$",
+   "args": [
+    0
+   ],
+   "when": "\\$|\\+|\\w"
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(Dio\\(\\)|dio)\\.(get|post|put|delete|patch|head|download|fetch|request)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "^(Isolate\\.spawnUri|Isolate\\.spawn|loadLibrary|DynamicLibrary\\.open|DynamicLibrary\\.process|DynamicLibrary\\.executable)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "\\.(readObject|decodeMessage|deserialize|fromJson)$",
+   "args": [
+    0
+   ],
+   "when": "Json|json|decode"
+  },
+  {
+   "kind": "code",
+   "re": "^(eval|ScriptRunner|dart_eval|Eval|compile|evalInterpreter|Interpreter\\.eval)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "xml",
+   "re": "^(XmlDocument\\.parse|XmlDocument|xml\\.XmlDocument\\.parse|XmlParser\\.parse)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "trust",
+   "re": "\\.(setString|setInt|setBool|setDouble|setStringList|put|add|set)$",
+   "args": [
+    0
+   ],
+   "when": "session|Session|prefs|cookie|Cookie"
+  },
+  {
+   "kind": "header",
+   "re": "\\.(headers\\.add|headers\\.set|headers\\.contentType|add|set|setHeader|addHeader)$",
+   "args": "any",
+   "when": "Location|location|header|Header|Set-Cookie|cookie"
+  }
+ ],
+ "sanitisers": [
+  {
+   "re": "^(HtmlEscape\\(\\)\\.convert|htmlEscape\\.convert|const\\s*HtmlEscape\\(\\)\\.convert|htmlEscape|escapeHtml|sanitizeHtml|HtmlUnescape|HtmlSanitizer\\.\\w+|sanitize|HtmlEscape|escape|const\\s*HtmlEscape)$",
+   "kinds": [
+    "html",
+    "redirect",
+    "header"
+   ]
+  },
+  {
+   "re": "^(Uri\\.encodeComponent|Uri\\.encodeFull|Uri\\.encodeQueryComponent|encodeComponent|urlEncode)$",
+   "kinds": [
+    "html",
+    "header",
+    "redirect"
+   ]
+  },
+  {
+   "re": "^(int\\.parse|int\\.tryParse|double\\.parse|double\\.tryParse|num\\.parse|num\\.tryParse|bool\\.parse|bool\\.tryParse|BigInt\\.parse|BigInt\\.tryParse|DateTime\\.parse|DateTime\\.tryParse)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "\\.(length|isEmpty|isNotEmpty|hashCode|toInt|toDouble|toStringAsFixed|toStringAsPrecision|toRadixString|ceil|floor|round|truncate)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "^(p\\.basename|path\\.basename|basename|path\\.canonicalize|p\\.canonicalize|path\\.normalize|p\\.normalize|path\\.isWithin|p\\.isWithin|path\\.relative|p\\.relative)$",
+   "kinds": [
+    "path"
+   ]
+  }
+ ],
+ "propagate": [],
+ "callback_sources": [
+  {
+   "re": "^(router|app|Router|shelf_router\\.Router)\\.(get|post|put|delete|patch|all|mount|head|options)$",
+   "event": ".*",
+   "params": [
+    0
+   ]
+  }
+ ],
+ "assign_sinks": [
+  {
+   "kind": "html",
+   "re": "\\.(innerHtml|innerHTML|outerHtml|outerHTML|text|srcdoc|src|href)$"
+  },
+  {
+   "kind": "redirect",
+   "re": "(location|Location)(\\.href)?$"
+  }
+ ]
+}

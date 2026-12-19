@@ -120,6 +120,16 @@ def norm_name(eco, name):
     return re.sub(r"[-_.]+", "-", name).lower() if eco == "pypi" else name
 
 
+def match_name(eco, name):
+    """The form used to compare names between a component and an advisory (registries ignore case or - versus _)."""
+    name = norm_name(eco, name)
+    if eco == "cargo":
+        return name.lower().replace("_", "-")
+    if eco in ("npm", "composer", "hex", "pub", "nuget"):
+        return name.lower()
+    return name
+
+
 # ------------------------------------------------------------------ lockfiles
 def parse_lockfiles(root: str) -> list[dict]:
     """Extract exact package versions from supported lockfiles.
@@ -914,6 +924,10 @@ def _vkey(eco, v):
 
 
 def _cmp(eco, a, b):
+    from . import versions
+    ordered = versions.compare(eco, a, b)
+    if ordered is not None:
+        return ordered
     ka, kb = _vkey(eco, a), _vkey(eco, b)
     if ka[0] != kb[0]:                                           # mixed schemes: compare generically
         ka, kb = _vkey("generic", a), _vkey("generic", b)

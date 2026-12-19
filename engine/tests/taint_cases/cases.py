@@ -80,4 +80,27 @@ CASES = [
  # ---- Rust
  ("rust", "a.rs", "fn f(){ let a: Vec<String> = std::env::args().collect(); let x = a[1].clone(); Command::new(x).spawn(); }", {"cmd"}),
  ("rust", "b.rs", "fn f(){ let n = std::env::args().nth(1).unwrap().parse::<u32>().unwrap(); Command::new(\"ls\").arg(n.to_string()); }", set()),
+
+ # ---- Scala
+ ("scala", "a.scala", "object A { def run(req: Request) = { val q = req.getParameter(\"q\"); stmt.executeQuery(\"select * from t where n = \" + q) } }", {"sql"}),
+ ("scala", "b.scala", "object A { def run(req: Request) = { val c = req.getParameter(\"c\"); Runtime.getRuntime.exec(\"ls \" + c) } }", {"cmd"}),
+ ("scala", "c.scala", "class C extends Controller { def go(q: String) = Action { request => Redirect(request.getQueryString(\"next\").get) } }", {"redirect"}),
+ ("scala", "d.scala", "object A { def run(req: Request) = { val n = req.getParameter(\"n\").toInt; stmt.executeQuery(\"select * from t where id = \" + n) } }", set()),
+ ("scala", "e.scala", "object A { def run(req: Request) = { val q = req.getParameter(\"q\"); val p = conn.prepareStatement(\"select * from t where n = ?\"); p.setString(1, q) } }", set()),
+ ("scala", "f.scala", "object A { def helper(c: String) = { Runtime.getRuntime.exec(c) }\n def run(req: Request) = { helper(req.getParameter(\"c\")) } }", {"cmd"}),
+ ("scala", "g.scala", "object A { def run(req: Request) = { val q = req.getParameter(\"q\"); if (q == \"a\") { Runtime.getRuntime.exec(q) } } }", set()),
+ # ---- Swift
+ ("swift", "a.swift", "func run(req: Request) { let q = req.query[\"q\"]!; let p = Process(); p.launchPath = q; p.launch() }", {"cmd"}),
+ ("swift", "b.swift", "func run(req: Request) { let q = req.query[\"q\"]!; db.execute(\"select * from t where n = \\(q)\") }", {"sql"}),
+ ("swift", "c.swift", "func run(req: Request) { let u = req.query[\"u\"]!; let r = URLRequest(url: URL(string: u)!); URLSession.shared.dataTask(with: r) }", {"ssrf"}),
+ ("swift", "d.swift", "func run(req: Request) { let q = req.query[\"q\"]!; let n = Int(q)!; db.execute(\"select * from t where id = \\(n)\") }", set()),
+ ("swift", "e.swift", "func run(req: Request) { let q = req.query[\"q\"]!; db.execute(\"select 1\"); print(q) }", set()),
+ ("swift", "f.swift", "func helper(_ c: String) { system(c) }\nfunc run(req: Request) { helper(req.query[\"c\"]!) }", {"cmd"}),
+ # ---- Dart
+ ("dart", "a.dart", "void run(Request req) { var q = req.url.queryParameters['q']; Process.run(q, []); }", {"cmd"}),
+ ("dart", "b.dart", "void run(Request req) { var q = req.url.queryParameters['q']; db.rawQuery('select * from t where n = $q'); }", {"sql"}),
+ ("dart", "c.dart", "Response run(Request req) { var f = req.url.queryParameters['f']; return File('/data/' + f).readAsStringSync(); }", {"path"}),
+ ("dart", "d.dart", "void run(Request req) { var q = int.parse(req.url.queryParameters['q']); db.rawQuery('select * from t where id = $q'); }", set()),
+ ("dart", "e.dart", "void run(Request req) { var q = req.url.queryParameters['q']; db.rawQuery('select * from t where n = ?', [q]); }", set()),
+ ("dart", "f.dart", "void helper(String c) { Process.run(c, []); }\nvoid run(Request req) { helper(req.url.queryParameters['c']); }", {"cmd"}),
 ]

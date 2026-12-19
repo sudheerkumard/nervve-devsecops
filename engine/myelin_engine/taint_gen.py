@@ -25,6 +25,7 @@ try:
 except Exception:  # noqa: BLE001 - optional dependency
     Language = Parser = None
 
+from .taint_views import wrap_dart
 from .taint_java import sanitiser_kinds
 
 FIX_ROUNDS = 4
@@ -68,12 +69,15 @@ LANGS = {
     "c": ("tree_sitter_c", "language", (".c", ".h"), "c"),
     "cpp": ("tree_sitter_cpp", "language", (".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx"), "c"),
     "rust": ("tree_sitter_rust", "language", (".rs",), "rust"),
+    "scala": ("tree_sitter_scala", "language", (".scala", ".sc"), "scala"),
+    "swift": ("tree_sitter_swift", "language", (".swift",), "swift"),
+    "dart": ("tree_sitter_dart", "language", (".dart",), "dart"),
 }
-IDENT = {"identifier", "variable_name", "shorthand_property_identifier", "simple_identifier", "constant", "instance_variable", "global_variable", "class_variable"}
+IDENT = {"identifier", "identifier_dollar_escaped", "variable_name", "shorthand_property_identifier", "simple_identifier", "constant", "instance_variable", "global_variable", "class_variable"}
 FUNC = {"function_declaration", "function_expression", "arrow_function", "method_definition", "function", "generator_function", "generator_function_declaration",
         "method_declaration", "constructor_declaration", "local_function_statement", "lambda_expression", "anonymous_function", "anonymous_function_creation_expression",
         "function_definition", "method", "singleton_method", "lambda", "do_block", "block", "function_item", "closure_expression", "func_literal",
-        "arrow_function_expression", "accessor_declaration"}
+        "arrow_function_expression", "accessor_declaration", "lambda_literal"}
 FUNC_REAL = FUNC - {"block", "do_block", "lambda"}                   # a ruby block or lambda is analysed with its enclosing method
 COND = {"for_statement", "for_in_statement", "while_statement", "do_statement",
         "for_each_statement", "foreach_statement", "switch_statement", "switch_expression", "case", "when", "try_statement", "catch_clause", "conditional_expression",
@@ -84,9 +88,9 @@ RETURN = {"return_statement", "return", "return_expression", "yield", "return_ex
 STRING_ONLY = {"string_fragment", "string_content", "string_literal_content", "comment", "number_literal", "integer_literal", "decimal_integer_literal",
                "interpreted_string_literal_content", "raw_string_literal_content", "escape_sequence", "number", "true", "false", "null", "nil"}
 ASSIGN_TYPES = {"assignment_expression", "augmented_assignment_expression", "assignment", "operator_assignment", "assignment_statement", "compound_assignment_expr"}
-DECL_TYPES = {"variable_declarator", "short_var_declaration", "var_spec", "init_declarator", "property_declaration", "let_declaration", "const_spec"}
+DECL_TYPES = {"val_definition", "var_definition", "initialized_variable_definition", "variable_declarator", "short_var_declaration", "var_spec", "init_declarator", "property_declaration", "let_declaration", "const_spec"}
 CALL_TYPES = {"call_expression", "invocation_expression", "function_call_expression", "member_call_expression", "scoped_call_expression", "nullsafe_member_call_expression",
-              "call", "new_expression", "object_creation_expression", "method_invocation", "macro_invocation"}
+              "call", "new_expression", "object_creation_expression", "method_invocation", "macro_invocation", "instance_expression"}
 GUARD = re.compile(r"(?i)(^|[.:>\-])(is_?(numeric|int|integer|digit|digits|alnum|alpha|valid\w*|uuid|email|url|ip|float|number|finite|safe\w*|allowed\w*)|ctype_\w+|filter_var|preg_match|preg_match_all|match|matches|matchstring|fullmatch|test|in_array|array_key_exists|includes|contains|containskey|startswith|starts_with|endswith|ends_with|isdigit|isalnum|isnumeric|isalpha|tryparse|validate\w*|checkvalid\w*|allowlist|whitelist|has_key|member\?|include\?|numeric\?|start_with\?|end_with\?|regexp|rlike)$")
 IFS = {"if_statement", "if_expression", "if", "unless", "if_modifier", "unless_modifier", "elsif", "elif_clause", "else_if_clause", "conditional_expression", "ternary_expression"}
 EXITS = {"return_statement", "throw_statement", "break_statement", "continue_statement", "return", "break", "next", "raise", "throw_expression", "return_expression",
@@ -186,6 +190,11 @@ def _first_ident(n):
     return None
 
 
+class _Group:
+    def __init__(self, kids):
+        self.named_children = kids
+
+
 class Fn:
     def __init__(self, node, file, lang, cat):
         self.node, self.file, self.lang = node, file, lang
@@ -204,10 +213,19 @@ class Fn:
                     if c.type in ("function_value_parameters", "formal_parameters", "parameter_list", "method_parameters", "lambda_parameters", "parameters"):
                         self.pnode = c
                         break
+        if lang == "scala" and node.type == "lambda_expression":
+            ps = node.child_by_field_name("parameters")
+            if ps is not None:
+                self.pnode = _Group([ps] if ps.type == "identifier" else list(ps.named_children))
+        if self.pnode is None and lang == "swift":
+            ps = [c for c in node.named_children if c.type == "parameter"]
+            self.pnode = _Group(ps) if ps else None
+        if lang == "scala" and node.type == "lambda_expression" and node.child_by_field_name("body") is None and node.named_children:
+            self._lam_body = node.named_children[-1]
         if not self.name and lang == "kotlin":
             self.name = next((_txt(k) for k in node.named_children if k.type == "identifier"), "")
         self.params = self._params()
-        self.body = node.child_by_field_name("body")
+        self.body = node.child_by_field_name("body") or getattr(self, "_lam_body", None)
         if self.body is None:
             for c in node.named_children:
                 if c.type in ("function_body", "block", "compound_statement", "statement_block", "body_statement"):
@@ -222,6 +240,7 @@ class Fn:
             p = p.parent
         self.ret: dict = {}
         self.sinks: list = []
+        self.is_top, self.exports = False, {}
         self.src_params: set = set()
         self.ctrl = bool(cat["controller_params"] and self.cls.endswith("Controller") and node.type == "method_declaration")
 
@@ -259,6 +278,7 @@ class Engine:
         self.all: list[Fn] = []
         self.findings: dict[tuple, dict] = {}
         self.langs_seen: set[str] = set()
+        self.tops: dict[str, list] = {}
 
     def load(self, root: str, langs=None, max_files: int = 8000):
         n = 0
@@ -280,11 +300,15 @@ class Engine:
                     if os.path.getsize(p) > 1_500_000:
                         continue
                     with open(p, "rb") as fh:
-                        tree = parser.parse(fh.read())
-                except OSError:
+                        data = fh.read()
+                        tree = parser.parse(data)
+                    root_node = tree.root_node
+                    if lang == "dart":
+                        root_node = wrap_dart(root_node, data)
+                except (OSError, RecursionError):
                     continue
                 self.langs_seen.add(lang)
-                self._index(tree.root_node, os.path.relpath(p, root).replace("\\", "/"), lang)
+                self._index(root_node, os.path.relpath(p, root).replace("\\", "/"), lang)
 
     def _index(self, root, rel, lang):
         cat = catalogue(LANGS[lang][3])
@@ -303,7 +327,9 @@ class Engine:
             m = Fn.__new__(Fn)                       # top-level statements run as a function of their own
             m.node, m.file, m.lang, m.name, m.pnode, m.params, m.param_texts = root, rel, lang, "", None, [], []
             m.body, m.cls, m.ret, m.sinks, m.src_params, m.ctrl = root, "", {}, [], set(), False
+            m.is_top, m.exports = True, {}
             self.all.append(m)
+            self.tops.setdefault(lang, []).append(m)
         for n in fns:
             f = Fn(n, rel, lang, cat)
             if f.body is None and n.type != "arrow_function":
@@ -328,10 +354,12 @@ class Engine:
 
     def run(self) -> list[dict]:
         for _ in range(FIX_ROUNDS):
-            before = [(len(f.ret), len(f.sinks), tuple(sorted(map(str, f.ret)))) for f in self.all]
+            def snap():
+                return [(len(f.ret), len(f.sinks), tuple(sorted(map(str, f.ret))), tuple(sorted(f.exports))) for f in self.all]
+            before = snap()
             for f in self.all:
                 _An(self, f).run()
-            if before == [(len(f.ret), len(f.sinks), tuple(sorted(map(str, f.ret)))) for f in self.all]:
+            if before == snap():
                 break
         return list(self.findings.values())
 
@@ -358,7 +386,7 @@ def _call_parts(n, lang):
     f = n.child_by_field_name("function") or n.child_by_field_name("constructor")
     recv = None
     args_n = n.child_by_field_name("arguments")
-    if t in ("function_call_expression", "call_expression", "invocation_expression", "new_expression", "call", "macro_invocation") and lang != "kotlin" and lang != "ruby":
+    if t in ("function_call_expression", "call_expression", "invocation_expression", "new_expression", "call", "macro_invocation") and lang not in ("kotlin", "ruby", "swift"):
         if t == "macro_invocation":
             f = n.child_by_field_name("macro")
         if f is None:
@@ -368,6 +396,29 @@ def _call_parts(n, lang):
             if f.child_by_field_name(k) is not None and f.type != "identifier":
                 recv = f.child_by_field_name(k)
                 break
+    elif t == "instance_expression":
+        ty = next((c for c in n.named_children if c.type in ("type_identifier", "stable_type_identifier", "generic_type")), None)
+        callee = "new " + _txt(ty)
+        args_n = n.child_by_field_name("arguments")
+    elif t == "call_expression" and lang == "swift":
+        f = n.named_children[0] if n.named_children else None
+        if f is None:
+            return None
+        callee = _txt(f)
+        if f.type == "navigation_expression":
+            recv = f.child_by_field_name("target")
+        cs = next((c for c in n.named_children if c.type == "call_suffix"), None)
+        vas = next((c for c in cs.named_children if c.type == "value_arguments"), None) if cs is not None else None
+        args = []
+        for a in (vas.named_children if vas is not None else []):
+            if a.type == "value_argument":
+                v = a.child_by_field_name("value") or (a.named_children[-1] if a.named_children else None)
+                if v is not None:
+                    args.append(v)
+            else:
+                args.append(a)
+        callee = _norm(callee)
+        return callee, re.split(r"[.:>\->]+", callee.replace("()", ""))[-1] if callee else "", recv, args
     elif t in ("member_call_expression", "nullsafe_member_call_expression"):
         recv = n.child_by_field_name("object")
         callee = _txt(recv) + "->" + _txt(n.child_by_field_name("name"))
@@ -422,8 +473,18 @@ def _targets(n, lang):
     if t in ("short_var_declaration", "assignment_statement"):
         left, right = n.child_by_field_name("left"), n.child_by_field_name("right")
         return _pair(left, right) if left is not None and right is not None else None
+    if t in ("val_definition", "var_definition"):
+        p, v = n.child_by_field_name("pattern"), n.child_by_field_name("value")
+        return [(p, v)] if p is not None and v is not None else None
+    if t == "initialized_variable_definition":
+        nm, v = n.child_by_field_name("name"), n.child_by_field_name("value")
+        return [(nm, v)] if nm is not None and v is not None else None
+    if t == "property_declaration" and lang == "swift":
+        nm, v = n.child_by_field_name("name"), n.child_by_field_name("value")
+        return [(nm, v)] if nm is not None and v is not None else None
     if t in ASSIGN_TYPES:
-        left, right = n.child_by_field_name("left"), n.child_by_field_name("right")
+        left = n.child_by_field_name("left") or n.child_by_field_name("target")
+        right = n.child_by_field_name("right") or n.child_by_field_name("result")
         return _pair(left, right) if left is not None and right is not None else None
     if t == "init_declarator":
         d, v = n.child_by_field_name("declarator"), n.child_by_field_name("value")
@@ -478,6 +539,8 @@ class _An:
                 if last and last[-1].type not in ASSIGN_TYPES and last[-1].type not in RETURN:
                     self.ret = merge(self.ret, self.ex(last[-1]))
         f.ret = self.ret
+        if f.is_top:
+            f.exports = {k: v for k, v in self.env.items() if any(l[0] == "S" for l in v)}
 
     # -- statements
     def visit(self, n, cond):
@@ -491,6 +554,7 @@ class _An:
         if t in INCLUDE:
             for c in n.named_children:
                 self.sink("path", self.ex(c), n, "an include/require")
+                self.import_globals(c)
             return
         if t in SUBSHELL:
             self.sink("cmd", self.ex(n), n, "a shell command")
@@ -520,6 +584,31 @@ class _An:
         for c in n.named_children:
             self.visit(c, c2)
 
+    def import_globals(self, arg):
+        """PHP include/require shares the global scope: variables that an included script leaves tainted are tainted here.
+        The target is resolved from the literal parts of the path; a directory fragment matches every script under it."""
+        if self.lang != "php" or not self.f.is_top:
+            return
+        frags = []
+        stack = [arg]
+        while stack:
+            x = stack.pop()
+            if x.type in ("string_content", "string_value", "string_fragment"):
+                frags.append(_txt(x))
+            else:
+                stack.extend(reversed(x.named_children))
+        frag = max(frags, key=len, default="").strip().replace("\\", "/")
+        if len(frag) < 4 or "/" not in frag and not frag.endswith(".php"):
+            return
+        frag = frag.lstrip("./")
+        for m in self.e.tops.get("php", []):
+            if m.file == self.f.file or not m.exports:
+                continue
+            ok = m.file.endswith(frag) if frag.endswith(".php") else ("/" + frag.rstrip("/") + "/") in ("/" + os.path.dirname(m.file) + "/") or (os.path.dirname(m.file) + "/").endswith(frag.rstrip("/") + "/")
+            if ok:
+                for var, t in m.exports.items():
+                    self.env[var] = merge(self.env[var], t) if var in self.env else t
+
     def guard_names(self, cond_n):
         """(names validated when the condition is true, whether the guard is negated)"""
         names: set = set()
@@ -535,9 +624,9 @@ class _An:
                             names.add(i)
                     neg = neg or negated
                     return
-            if x.type in ("binary_expression", "comparison_operator", "binary", "relational_expression", "equality_expression"):
+            if x.type in ("binary_expression", "comparison_operator", "binary", "relational_expression", "equality_expression", "infix_expression"):
                 op = _txt(x.child_by_field_name("operator")) if x.child_by_field_name("operator") is not None else ""
-                l, r = x.child_by_field_name("left"), x.child_by_field_name("right")
+                l, r = x.child_by_field_name("left") or x.child_by_field_name("lhs"), x.child_by_field_name("right") or x.child_by_field_name("rhs")
                 if op in ("==", "===", "equals", "==="):
                     for a, b in ((l, r), (r, l)):
                         if a is not None and b is not None and a.type in IDENT | {"subscript_expression", "member_expression", "element_access_expression"} and ("string" in b.type or "literal" in b.type or b.type in ("number", "true", "false")):
@@ -661,6 +750,12 @@ class _An:
             return {}
         if t in FUNC_REAL:
             return {}
+        if t == "field_expression" and self.lang == "scala":              # `x.toInt` is a call without parentheses in Scala
+            txt = _norm(_txt(n))
+            for rx, kinds in self.cat["sanitisers"]:
+                if rx.search(txt):
+                    inner = self.ex(n.child_by_field_name("value"))
+                    return {} if ALL in kinds else cleaned(inner, kinds)
         if t in CALL_TYPES:
             r = self.call(n)
             if r is not None:

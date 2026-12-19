@@ -70,3 +70,17 @@ def test_ot_rule_pack_loads():
     assert len(rules) >= 8 and all(r["id"].startswith("nervve.ot.") for r in rules)
     head = open(path).read(400)
     assert "Copyright (c) 2026 Sudheer Kumar." in head and "not derived" in open(path).read(800)
+
+
+def test_php_include_shares_globals(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "index.php").write_text("<?php\nrequire_once ROOT . \"src/{$f}\";\necho $html;\n")
+    (tmp_path / "src" / "low.php").write_text("<?php\n$html .= $_GET['name'];\n")
+    got = taint_gen.analyse(str(tmp_path))
+    assert any(f["file"] == "index.php" and f["rule_id"].endswith(".html") for f in got)
+    assert not any(f["file"] == "index.php" for f in taint_gen.analyse(_safe(tmp_path)))
+
+
+def _safe(tmp_path):
+    (tmp_path / "src" / "low.php").write_text("<?php\n$html .= htmlspecialchars($_GET['name']);\n")
+    return str(tmp_path)

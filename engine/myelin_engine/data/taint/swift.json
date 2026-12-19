@@ -1,0 +1,322 @@
+{
+ "sources": [
+  "^(req|request)\\.(query|content|parameters|headers|body|url\\.query)\\b",
+  "^(req|request)\\.(query|content)\\[",
+  "^CommandLine\\.arguments",
+  "^ProcessInfo\\.processInfo\\.(environment|arguments)",
+  "^(UIPasteboard\\.general\\.(string|strings|url|items))\\b"
+ ],
+ "source_calls": [
+  "^(req|request)\\.(query|content|parameters|headers|body)\\.(get|decode|first|string)$",
+  "^(req|request)\\.(query|content)\\.decode$",
+  "^(req|request)\\.parameters\\.(get|require)$",
+  "^readLine$",
+  "^FileHandle\\.standardInput\\.\\w+$",
+  "^(getenv|ProcessInfo\\.processInfo\\.environment)$",
+  "^(UIPasteboard\\.general\\.string)$"
+ ],
+ "param_sources": "\\b(Request|Req|HTTPRequest|URLRequest|URL|URLComponents|Data)\\b|\\bparam\\b|\\burl\\b|\\binput\\b",
+ "sinks": [
+  {
+   "kind": "cmd",
+   "re": "^(Process|NSTask)$",
+   "args": "any"
+  },
+  {
+   "kind": "cmd",
+   "re": "\\.(launchPath|executableURL|arguments|launch|run|runShell|shell)$",
+   "args": "any"
+  },
+  {
+   "kind": "cmd",
+   "re": "^(system|popen|execv|execl|execvp|execlp|posix_spawn|posix_spawnp)$",
+   "args": "any"
+  },
+  {
+   "kind": "cmd",
+   "re": "^(Shell|shell|bash|sh|zsh)\\.(run|execute|exec)$",
+   "args": "any"
+  },
+  {
+   "kind": "sql",
+   "re": "\\.(execute|executeQuery|executeUpdate|run|prepare|scalar|exec|query|rawQuery|fetchAll|fetchOne|fetchCursor|fetchSet|makeStatement|sqlite3_exec|raw|unsafeSQL)$",
+   "args": [
+    0
+   ],
+   "when": "\\\\\\(|\\+"
+  },
+  {
+   "kind": "sql",
+   "re": "^(sqlite3_exec|sqlite3_prepare_v2|sqlite3_prepare|sqlite3_prepare_v3|PQexec|mysql_query|mysql_real_query)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "^(SQLRequest|SQL|SQLLiteral|SQLQueryString|SQLRawStatement)$",
+   "args": [
+    0
+   ],
+   "when": "\\\\\\(|\\+"
+  },
+  {
+   "kind": "sql",
+   "re": "\\.(raw|unsafeRaw)$",
+   "args": [
+    0
+   ],
+   "when": "\\\\\\(|\\+"
+  },
+  {
+   "kind": "sql",
+   "re": "^(NSPredicate|NSExpression)$",
+   "args": [
+    0
+   ],
+   "when": "\\\\\\(|\\+"
+  },
+  {
+   "kind": "path",
+   "re": "^(FileManager\\.default\\.\\w+|FileManager\\.default)\\.(contents|createFile|removeItem|copyItem|moveItem|createDirectory|contentsOfDirectory|enumerator|fileExists|isReadableFile|isWritableFile|isDeletableFile|attributesOfItem|setAttributes|replaceItem|subpathsOfDirectory|destinationOfSymbolicLink|createSymbolicLink)$",
+   "args": "any"
+  },
+  {
+   "kind": "path",
+   "re": "^(FileHandle|OutputStream|InputStream|NSData|Data|String|NSString|NSDictionary|NSArray|NSMutableData)$",
+   "args": "any",
+   "when": "contentsOf(File|URL)|forReadingAtPath|forWritingAtPath|forUpdatingAtPath|toFile|atPath"
+  },
+  {
+   "kind": "path",
+   "re": "\\.(write|appendingPathComponent|appendingPathExtension|contentsOfFile|contentsOf|fileURLWithPath)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(URL|NSURL)$",
+   "args": "any",
+   "when": "fileURLWithPath|fileURLWithPathComponents"
+  },
+  {
+   "kind": "path",
+   "re": "^(fopen|open|unlink|remove|rename|mkdir|rmdir|chmod|chown|stat|lstat|access|realpath|readlink|symlink|link|truncate)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "\\.(loadHTMLString|evaluateJavaScript|loadHTML|stringByEvaluatingJavaScript|evaluateJavaScriptAsync|callAsyncJavaScript|addUserScript|WKUserScript)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^(WKUserScript|HTML|Raw|Response|HTTPResponse|View)$",
+   "args": [
+    0
+   ],
+   "when": "\\\\\\(|\\+"
+  },
+  {
+   "kind": "html",
+   "re": "^(req|request)?\\.?(view\\.render|leaf\\.render|render)$",
+   "args": "any",
+   "when": "\\\\\\(|\\+"
+  },
+  {
+   "kind": "redirect",
+   "re": "^(req\\.)?redirect$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "^(UIApplication\\.shared\\.open|NSWorkspace\\.shared\\.open|open|openURL|Redirect)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(URL|NSURL)$",
+   "args": [
+    0
+   ],
+   "when": "string|\\\\\\(|\\+"
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(URLRequest|NSURLRequest|NSMutableURLRequest)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(URLSession\\.shared\\.|session\\.)?(dataTask|data|downloadTask|download|upload|uploadTask|bytes|webSocketTask|streamTask)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(AF|Alamofire)\\.(request|download|upload|streamRequest)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(req\\.client|client)\\.(get|post|put|delete|patch|send|execute)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "^(NSKeyedUnarchiver\\.unarchive\\w+|NSKeyedUnarchiver|unarchiveObject\\w*)$",
+   "args": "any"
+  },
+  {
+   "kind": "deser",
+   "re": "\\.(unarchiveObject|unarchiveTopLevelObjectWithData|decodeObject|decodeObjectOf|decodePropertyList|propertyList|propertyListFromData)$",
+   "args": "any"
+  },
+  {
+   "kind": "deser",
+   "re": "^(PropertyListSerialization\\.propertyList)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "xml",
+   "re": "^(XMLParser|XMLDocument|NSXMLParser|NSXMLDocument|XML)$",
+   "args": "any",
+   "when": "contentsOf|data|options|string"
+  },
+  {
+   "kind": "code",
+   "re": "^(NSExpression|JSContext\\(\\)\\.evaluateScript|JSContext)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "code",
+   "re": "\\.(evaluateScript|evaluate|expressionValue)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "code",
+   "re": "^(dlopen|dlsym|NSClassFromString|NSSelectorFromString|Selector|perform)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "trust",
+   "re": "\\.(set|setValue|setObject|setString|setBool|setInteger|setDouble|setURL)$",
+   "args": [
+    0
+   ],
+   "when": "session|Session"
+  },
+  {
+   "kind": "fmt",
+   "re": "^(String|NSString)$",
+   "args": [
+    0
+   ],
+   "when": "format"
+  },
+  {
+   "kind": "header",
+   "re": "\\.(add|set|setValue|addValue|setHeader|headers\\.add|headers\\.replaceOrAdd)$",
+   "args": "any",
+   "when": "HTTPHeader|header|Header|Location|Cookie"
+  },
+  {
+   "kind": "alloc",
+   "re": "^(malloc|calloc|realloc|alloca)$",
+   "args": "any"
+  },
+  {
+   "kind": "alloc",
+   "re": "^(Array|\\[UInt8\\]|Data|ContiguousArray|UnsafeMutablePointer<\\w+>\\.allocate|UnsafeMutableRawPointer\\.allocate|\\w+\\.allocate)$",
+   "args": "any",
+   "when": "repeating|capacity|count"
+  }
+ ],
+ "sanitisers": [
+  {
+   "re": "\\.(addingPercentEncoding|replacingOccurrences|htmlEscaped|escapeHTML|escaped|escape|htmlEncoded|stringByAddingPercentEncodingWithAllowedCharacters)$",
+   "kinds": [
+    "html",
+    "redirect",
+    "header",
+    "ssrf"
+   ]
+  },
+  {
+   "re": "^(Int|Int8|Int16|Int32|Int64|UInt|UInt8|UInt16|UInt32|UInt64|Double|Float|CGFloat|Bool|UUID|Date|NSNumber|Decimal)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "\\.(count|isEmpty|hashValue|uuidString|intValue|doubleValue|boolValue|integerValue|floatValue|longLongValue)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "^(URL|NSURL)$",
+   "kinds": [
+    "html",
+    "header"
+   ]
+  },
+  {
+   "re": "\\.(standardizedFileURL|resolvingSymlinksInPath|standardizingPath|lastPathComponent|deletingLastPathComponent|canonicalPath)$",
+   "kinds": [
+    "path"
+   ]
+  },
+  {
+   "re": "^(NSString\\.path|URL\\.standardizedFileURL|NSURL\\.standardizedURL)$",
+   "kinds": [
+    "path"
+   ]
+  }
+ ],
+ "propagate": [],
+ "callback_sources": [
+  {
+   "re": "\\.(on|webSocket|get|post|put|delete|patch|grouped|group|use)$",
+   "event": ".*",
+   "params": [
+    0
+   ]
+  }
+ ],
+ "assign_sinks": [
+  {
+   "kind": "cmd",
+   "re": "\\.(launchPath|executableURL|arguments)$"
+  },
+  {
+   "kind": "html",
+   "re": "\\.(innerHTML|text|attributedText|htmlString)$"
+  }
+ ]
+}

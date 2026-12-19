@@ -63,7 +63,23 @@ SINK_INFO = {"cmd": ("CWE-78", "OS command injection", "high"), "code": ("CWE-94
              "html": ("CWE-79", "cross-site scripting", "medium"), "xpath": ("CWE-643", "XPath injection", "high"),
              "ldap": ("CWE-90", "LDAP injection", "high"), "deser": ("CWE-502", "unsafe deserialisation", "high"),
              "redirect": ("CWE-601", "open redirect", "medium"), "trust": ("CWE-501", "trust-boundary violation", "medium"),
-             "xml": ("CWE-611", "XML external entity (XXE)", "high")}
+             "xml": ("CWE-611", "XML external entity (XXE)", "high"),
+             "otw": ("CWE-20", "untrusted data written to an industrial controller", "high")}
+
+# industrial / IoT protocol libraries: calls that write to a controller, calls that read from the field or network, and
+# callback names whose parameters carry a received message
+OT_WRITE = {"write_register", "write_registers", "write_coil", "write_coils", "mask_write_register", "readwrite_registers", "write_single_register",
+            "write_multiple_registers", "write_single_coil", "write_multiple_coils", "write_holding_register", "execute_write", "write_float", "write_long",
+            "write_bit", "write_string", "write_registers_sync", "db_write", "write_area", "ab_write", "mb_write", "eb_write", "as_db_write",
+            "as_ab_write", "as_mb_write", "as_eb_write", "write_value", "write_attribute", "write_attributes", "write_tag", "write_property",
+            "set_value", "set_values", "call_method", "write_tags", "send_control", "operate", "select_before_operate", "direct_operate"}
+OT_WRITE_LOOSE = re.compile(r"(?i)(plc|modbus|opc|ua_|scada|rtu|controller|serial|ser\b|bacnet|s7|snap7|can_?bus|bus|device|actuator|dnp3|iec)")
+OT_READ = {"read_holding_registers", "read_input_registers", "read_coils", "read_discrete_inputs", "read_registers", "read_register", "read_float",
+           "read_long", "read_bit", "read_string", "db_read", "read_area", "ab_read", "mb_read", "eb_read", "as_db_read", "read_tag", "read_tags",
+           "read_value", "get_value", "get_values", "read_attribute", "read_property", "read_input", "read_holding", "read_frame", "recv", "recvfrom",
+           "recv_into", "recvmsg", "recv_exactly", "receive_message"}
+OT_HANDLERS = {"on_message", "on_data", "on_receive", "on_packet", "on_frame", "on_publish_received", "handle_message", "message_handler",
+               "datagram_received", "data_received", "handle_packet", "handle_frame", "on_mqtt_message", "on_ws_message", "on_modbus_request"}
 
 
 # ------------------------------------------------------------------------------------------------------ values
@@ -230,7 +246,8 @@ class Engine:
                                 "deser": "Never unpickle or unsafe-load untrusted data; use JSON.",
                                 "redirect": "Allow only relative paths or a list of trusted hosts.",
                                 "trust": "Validate data before storing it in the session.",
-                                "xml": "Use defusedxml or disable entity resolution."}[kind]}
+                                "xml": "Use defusedxml or disable entity resolution.",
+                    "otw": "Validate range, type and authorisation before writing to a controller."}[kind]}
 
 
 class _Analyzer:
@@ -239,6 +256,9 @@ class _Analyzer:
         self.env: dict[str, V] = {p: V({("P", i): frozenset()}) for i, p in enumerate(fn.params)}
         self.ret: dict = {}
         self.origin: dict[str, set] = {}
+        if fn.name.lower() in OT_HANDLERS:
+            for p in fn.params:
+                self.env[p] = V({("S", f"received message ('{p}' of {fn.name}())", fn.file, getattr(fn.node, "lineno", 0)): frozenset()})
         self.xxe_feature = any(isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr == "setFeature" and len(c.args) == 2
                                and "external" in _dotted(c.args[0]) and isinstance(c.args[1], ast.Constant) and c.args[1].value is True
                                for c in ast.walk(fn.node))
@@ -641,7 +661,7 @@ class _Analyzer:
         everything = union(*args, *kw.values())
         recv = self.expr(n.func.value) if isinstance(n.func, ast.Attribute) else NONE
         self.check_sinks(n, name, short, args, kw, recv)
-        if self.hit in ("cmd", "code", "sql", "path", "xpath", "ldap", "redirect"):
+        if self.hit in ("cmd", "code", "sql", "path", "xpath", "ldap", "redirect", "otw"):
             return NONE                                           # the result of running or opening it is not the input
 
         # sources
@@ -655,6 +675,9 @@ class _Analyzer:
             return V(dict(recv.t))
         if SOURCE_CALL.match(short) and (recv.t or short.startswith("get_")):
             return self.src(n, f"{short}()")
+
+        if isinstance(n.func, ast.Attribute) and short in OT_READ and not n.args[:1] == [] or (isinstance(n.func, ast.Attribute) and short in ("recv", "recvfrom", "recv_into", "recvmsg", "read_holding_registers", "read_input_registers", "read_coils", "read_discrete_inputs", "db_read", "read_area", "read_value", "get_value")):
+            return self.src(n, f"{name}() (data from the network or field device)")
 
         # neutralisers
         if short in SAFE_ALL:
@@ -827,6 +850,10 @@ class _Analyzer:
             off = any(k.arg == "resolve_entities" and isinstance(k.value, ast.Constant) and not k.value.value for k in n.keywords)
             if (lxml and not off) or (not lxml and self.xxe_feature):       # the standard parsers resolve nothing unless asked to
                 self.sink("xml", a0, n, f"{name}()")
+        elif isinstance(n.func, ast.Attribute) and (short in OT_WRITE and (short not in ("set_value", "set_values", "call_method", "operate", "write_value", "write_string") or OT_WRITE_LOOSE.search(name))):
+            self.sink("otw", union(*args[1:] if short in ("write_register", "write_coil", "write_registers", "write_coils", "write_single_register", "write_single_coil") and len(args) > 1 else args, *kw.values()), n, f"{name}()")
+        elif isinstance(n.func, ast.Attribute) and short in ("write", "send", "sendall", "send_message", "publish") and OT_WRITE_LOOSE.search(name) and args:
+            self.sink("otw", union(*args[:1]), n, f"{name}()")
         elif name in ("make_response", "flask.make_response", "HttpResponse", "HTMLResponse", "render_template_string", "Response", "flask.Response",
                       "Markup", "markupsafe.Markup", "mark_safe", "django.utils.safestring.mark_safe", "jinja2.Template", "Template"):
             if name in ("Response", "flask.Response", "HttpResponse") and any(k.arg in ("mimetype", "content_type") and isinstance(k.value, ast.Constant)

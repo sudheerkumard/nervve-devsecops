@@ -137,12 +137,12 @@ The engine reports flows it can show a path for; it does not claim that code wit
 matched by name and argument count (no type inference), preferring a method defined in the same file.
 
 
-### Other languages (JavaScript, TypeScript, C#, Go, PHP, Ruby, Kotlin, C, C++, Rust)
+### Other languages (JavaScript, TypeScript, C#, Go, PHP, Ruby, Kotlin, Scala, Swift, Dart, C, C++, Rust)
 
 These languages share one engine and per-language catalogues. There is no labelled public benchmark for them in this
 build, so the figures below are weaker evidence than the table above and should be read that way.
 
-- **Labelled cases.** 74 small cases written by us (vulnerable and safe pairs per language, including sanitisers, parsed
+- **Labelled cases.** 94 small cases written by us (vulnerable and safe pairs per language, including sanitisers, parsed
   numbers, parameter binding, allow-list checks and early exits) all pass. They were used while building the engine, so
   they show that known patterns work and guard against regressions; they are not a held-out measure.
 - **Known-vulnerable applications.** Run on the training applications NodeGoat (JavaScript), DVWA (PHP), railsgoat (Ruby),
@@ -152,5 +152,18 @@ build, so the figures below are weaker evidence than the table above and should 
   a shared global variable between separate scripts, so some documented DVWA issues (file inclusion, reflected output
   built in one script and echoed in another) are not reported.
 - **What is not covered.** No type information: methods are matched by name and argument count. Framework routing is
-  recognised by naming patterns, not by reading framework configuration. Languages without a grammar here (Swift, Scala,
-  Dart, Lua and others) fall back to the pattern rules.
+  recognised by naming patterns, not by reading framework configuration. Languages without a grammar here (Perl, Lua,
+  Visual Basic, shell and others) fall back to the pattern rules.
+- **Scala, Swift and Dart** are newer and have been exercised on our own cases only (Swift was also run on a training
+  application whose flaws are mostly on-device storage, which this analysis does not target). Dart's grammar is flat, so
+  the engine rebuilds member and call chains before analysing; unusual chains may be missed.
+- **Includes.** Shared globals are followed for PHP includes only, resolved from the literal part of the path. Other
+  languages share state through imports and exports, which are not followed.
+- **Python industrial libraries.** Modbus, OPC UA, S7, serial, CAN and MQTT calls are covered by name; a controller client
+  with an unusual wrapper name may not be recognised.
+
+### Version matching
+
+Advisory ranges are compared with each ecosystem's own ordering (see `engine/tests/test_versions.py` for the cases).
+This removes a class of wrong answers around pre-releases and qualifiers. It does not add advisories: coverage still
+depends on the advisory pack and any live lookups available to the scan.

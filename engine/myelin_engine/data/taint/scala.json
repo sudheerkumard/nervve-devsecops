@@ -1,0 +1,452 @@
+{
+ "param_sources": "(^|\\s)(implicit\\s+)?(request|req)(\\s*:|$)|HttpServletRequest|\\bRequest\\[|\\bHttpRequest\\b|@(RequestParam|PathVariable|RequestBody|RequestHeader|QueryParam|PathParam|FormParam|HeaderParam|CookieParam)\\b",
+ "sources": [
+  "^(request|req|servletRequest|httpRequest)\\.(queryString|body|headers|cookies|getQueryString|rawQueryString|uri|path)\\b",
+  "^params(\\(|\\.|$)",
+  "^multiParams\\b",
+  "^request\\.body\\.(asJson|asText|asFormUrlEncoded|asMultipartFormData|asRaw|asXml)\\b",
+  "^(ctx|context)\\.request\\b"
+ ],
+ "source_calls": [
+  "^(request|req|httpRequest|servletRequest|httpServletRequest)\\.(getParameter|getHeader|getHeaders|getQueryString|getCookies|getParameterValues|getParameterMap|getInputStream|getReader|getPathInfo|getRequestURI|getRequestURL|getPart|getParts|getRemoteUser)$",
+  "^(readLine|readln|readlnOrNull)$",
+  "^call\\.(receive|receiveText|receiveParameters|receiveOrNull|receiveStream)\\b",
+  "^(System\\.getenv|System\\.getProperty)$",
+  "^\\w+\\.(queryParam|pathVariable|header|cookie|formParam|body|bodyToMono|bodyToFlux|awaitBody|awaitBodyOrNull|param)$",
+  "^(request|req)\\.(getQueryString|queryString|getHeader|headers\\.get|cookies\\.get|getParameter|getParameterValues)$",
+  "^(scala\\.io\\.StdIn\\.)?(readLine|readInt|readLong|readDouble|readf|readf1|readf2|readf3)$",
+  "^Source\\.stdin\\.\\w+$",
+  "^sys\\.(env|props)\\.(get|getOrElse|apply)$",
+  "^(parameter|parameters|formField|formFields|headerValueByName|cookie|entity|extractRequest)$",
+  "^\\w+\\.(queryParam|pathParam|formParam|header|cookie|bodyAsText|bodyAsString)$"
+ ],
+ "sinks": [
+  {
+   "kind": "cmd",
+   "re": "^Runtime\\.getRuntime\\(\\)\\.exec$",
+   "args": "any"
+  },
+  {
+   "kind": "cmd",
+   "re": "^(ProcessBuilder|java\\.lang\\.ProcessBuilder)$",
+   "args": "any"
+  },
+  {
+   "kind": "cmd",
+   "re": "\\.command$",
+   "args": "any"
+  },
+  {
+   "kind": "sql",
+   "re": "\\.(executeQuery|executeUpdate|execute|executeLargeUpdate|addBatch|prepareStatement|prepareCall|createQuery|createNativeQuery|createSQLQuery|nativeQuery|rawQuery|execSQL|queryForObject|queryForList|queryForMap|queryForRowSet|query|update|batchUpdate)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "^(sql|exec|select)$",
+   "args": [
+    0
+   ],
+   "when": "\\$"
+  },
+  {
+   "kind": "path",
+   "re": "^(File|java\\.io\\.File|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|FileSystemResource|ClassPathResource|PathResource|UrlResource)$",
+   "args": "any"
+  },
+  {
+   "kind": "path",
+   "re": "^(Paths\\.get|Path\\.of|Files\\.(read\\w*|write\\w*|newInputStream|newOutputStream|delete\\w*|copy|move|lines|list|walk|createFile|createDirectory|newBufferedReader|newBufferedWriter|exists)|call\\.respondFile|respondFile)$",
+   "args": "any"
+  },
+  {
+   "kind": "html",
+   "re": "(?i)(response|resp|writer|out|printWriter)\\w*(\\.writer)?(\\(\\))?\\.(print|println|write|append|printf|format)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^call\\.(respondText|respondHtml|respondBytes|respondOutputStream)$",
+   "args": [
+    0
+   ],
+   "when": "Html|html"
+  },
+  {
+   "kind": "html",
+   "re": "^(respondHtml|HtmlContent|Html)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "\\.(sendRedirect|setHeader|addHeader)$",
+   "args": [
+    0,
+    1
+   ],
+   "when": "(?i)(location|http|/)"
+  },
+  {
+   "kind": "redirect",
+   "re": "^(call\\.respondRedirect|respondRedirect|RedirectView|ResponseEntity\\.status\\(\\)\\.location|redirect)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "^(ObjectInputStream|java\\.io\\.ObjectInputStream)$",
+   "args": "any"
+  },
+  {
+   "kind": "deser",
+   "re": "\\.(readObject|readUnshared|unserialize)$",
+   "args": "recv"
+  },
+  {
+   "kind": "deser",
+   "re": "^(Yaml|org\\.yaml\\.snakeyaml\\.Yaml)\\(\\)\\.(load|loadAll|loadAs)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "^(XMLDecoder|java\\.beans\\.XMLDecoder)$",
+   "args": "any"
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(URL|java\\.net\\.URL|URI\\.create|HttpGet|HttpPost|HttpPut|HttpDelete|HttpHead|java\\.net\\.URI)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "\\.(getForObject|getForEntity|postForObject|postForEntity|exchange|execute|retrieve|uri|openStream|openConnection)$",
+   "args": [
+    0
+   ],
+   "when": "^(?!\\s*\\\"[^$]*\\\"$)"
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(client|httpClient|HttpClient|OkHttpClient|webClient)\\.(get|post|put|delete|request|newCall)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "xpath",
+   "re": "\\.(evaluate|compile|selectNodes|selectSingleNode)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ldap",
+   "re": "(?i)(ctx|context|ldap|dir|idc)\\w*\\.search$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "code",
+   "re": "^(Class\\.forName|ScriptEngine\\.eval|GroovyShell\\(\\)\\.evaluate|Eval\\.\\w+|ClassLoader\\.loadClass)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "code",
+   "re": "\\.(eval|evaluate|invoke|loadClass|getMethod|newInstance)$",
+   "args": [
+    0
+   ],
+   "when": "^(?!\\s*\\\"[^$]*\\\"$)"
+  },
+  {
+   "kind": "tmpl",
+   "re": "^(Velocity\\.evaluate|Template\\(\\)|StringTemplate|Mustache\\.compile|Freemarker\\.\\w+|MVEL\\.eval|SpelExpressionParser\\(\\)\\.parseExpression|parseExpression|ExpressionParser\\.\\w+|OgnlUtil\\.\\w+|Ognl\\.getValue)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "trust",
+   "re": "(?i)session\\w*(\\(\\))?\\.(setAttribute|putValue)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "xml",
+   "re": "\\.(parse|unmarshal|newDocumentBuilder\\(\\)\\.parse|read)$",
+   "args": [
+    0
+   ],
+   "when": "(?i)(InputSource|StringReader|ByteArrayInputStream)"
+  },
+  {
+   "kind": "header",
+   "re": "\\.(addCookie|setHeader|addHeader)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "cmd",
+   "re": "^Runtime\\.getRuntime(\\(\\))?\\.exec$",
+   "args": "any"
+  },
+  {
+   "kind": "cmd",
+   "re": "^(Process|sys\\.process\\.Process|scala\\.sys\\.process\\.Process)$",
+   "args": "any"
+  },
+  {
+   "kind": "cmd",
+   "re": "(^|\\.)(!|!!|lazyLines|run|#\\||#&&|#>)$",
+   "args": "recv",
+   "when": "^\\s*(Process\\(|\\\")"
+  },
+  {
+   "kind": "sql",
+   "re": "^(sql|sqlu|fr)$",
+   "args": "any",
+   "when": "\\$"
+  },
+  {
+   "kind": "sql",
+   "re": "\\.(sql|sqlu)$",
+   "args": "any",
+   "when": "\\$"
+  },
+  {
+   "kind": "sql",
+   "re": "^(SQL|anorm\\.SQL)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "^(DB\\.|Database\\.)?(withConnection|withTransaction)\\.\\w+$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "\\.(prepareStatement|createStatement\\(\\)\\.execute\\w*|executeQuery|executeUpdate|execute|addBatch)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "^(sql|SQL)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^(Ok|Created|BadRequest|Accepted|NotFound|InternalServerError)$",
+   "args": [
+    0
+   ],
+   "when": "\\+|\\$|\\.mkString"
+  },
+  {
+   "kind": "html",
+   "re": "^(HttpEntity\\.Strict|HttpResponse|complete)$",
+   "args": [
+    0
+   ],
+   "when": "\\+|\\$"
+  },
+  {
+   "kind": "html",
+   "re": "^Html$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^(Unsafe|raw|unescaped)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "^(Redirect|TemporaryRedirect|MovedPermanently|SeeOther|Found)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "^redirect$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(new\\s*)?(java\\.io\\.)?(File|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile)$",
+   "args": "any"
+  },
+  {
+   "kind": "path",
+   "re": "^(Paths\\.get|Path\\.of|Files\\.\\w+|Source\\.fromFile|scala\\.io\\.Source\\.fromFile|better\\.files\\.File|os\\.Path|os\\.read|os\\.write|getFromFile|getFromDirectory|getFromResource)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "^(new\\s*)?(ObjectInputStream)$",
+   "args": "any"
+  },
+  {
+   "kind": "deser",
+   "re": "\\.(readObject|unpickle|fromXML)$",
+   "args": "any"
+  },
+  {
+   "kind": "code",
+   "re": "^(toolbox|tb|Eval|eval)\\.(eval|compile|parse)$",
+   "args": "any"
+  },
+  {
+   "kind": "code",
+   "re": "^(new\\s*)?(javax\\.script\\.)?ScriptEngineManager$",
+   "args": "any"
+  },
+  {
+   "kind": "code",
+   "re": "\\.eval$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(Http|Uri|URI|Request|HttpRequest|WS|ws|Ws)(\\.(url|get|post|put|apply|GET|POST|PUT|DELETE|create|singleRequest))?$",
+   "args": [
+    0
+   ],
+   "when": "\\+|\\$"
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(new\\s*)?(java\\.net\\.)?(URL|URI)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(Source\\.fromURL|scala\\.io\\.Source\\.fromURL|wsClient\\.url|ws\\.url|client\\.url)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "xml",
+   "re": "^(XML\\.(load|loadString|loadFile)|scala\\.xml\\.XML\\.(load|loadString|loadFile))$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ldap",
+   "re": "\\.search$",
+   "args": [
+    1,
+    2
+   ],
+   "when": "\\+|\\$"
+  },
+  {
+   "kind": "nosql",
+   "re": "^(Json\\.parse|BSONDocument|Document)$",
+   "args": [
+    0
+   ],
+   "when": "\\$|\\+"
+  }
+ ],
+ "sanitisers": [
+  {
+   "re": "^(ESAPI\\.encoder\\(\\)\\.encodeFor\\w+|HtmlUtils\\.(htmlEscape|htmlEscapeDecimal|htmlEscapeHex)|StringEscapeUtils\\.escape\\w+|Encode\\.for\\w+|Jsoup\\.clean|Sanitizers\\.\\w+|PolicyFactory\\.sanitize|HtmlSanitizer\\.\\w+|UriUtils\\.encode\\w*|URLEncoder\\.encode|org\\.apache\\.commons\\.text\\.StringEscapeUtils\\.escape\\w+|StringUtils\\.escape\\w*|Encode\\.forHtml\\w*|OWASPEncoder\\.\\w+|escapeHtml\\w*|encodeForHTML|htmlEscape)$",
+   "kinds": [
+    "html",
+    "redirect",
+    "xpath",
+    "ldap",
+    "header"
+   ]
+  },
+  {
+   "re": "\\.(toInt|toLong|toDouble|toFloat|toShort|toByte|toBoolean|toIntOrNull|toLongOrNull|toDoubleOrNull|toFloatOrNull|toBigDecimal|toBigInteger|toUInt|toULong|length|size|isEmpty|count|hashCode)$|^(Integer|Long|Double|Float|Short|Byte|Boolean|BigDecimal|BigInteger|java\\.lang\\.\\w+)\\.(parse\\w+|valueOf|decode)$|^(UUID\\.fromString|InetAddress\\.getByName)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "^(FilenameUtils\\.getName|FilenameUtils\\.getBaseName|File\\(\\)\\.getName|Paths\\.get\\(\\)\\.getFileName)$|\\.getName$",
+   "kinds": [
+    "path"
+   ]
+  },
+  {
+   "re": "^(ESAPI\\.encoder\\(\\)\\.encodeForSQL|StringEscapeUtils\\.escapeSql)$",
+   "kinds": [
+    "sql"
+   ]
+  },
+  {
+   "re": "^(ESAPI\\.encoder\\(\\)\\.encodeForLDAP|ESAPI\\.encoder\\(\\)\\.encodeForDN|LdapEncoder\\.(filterEncode|nameEncode))$",
+   "kinds": [
+    "ldap",
+    "xpath"
+   ]
+  },
+  {
+   "re": "^(HtmlFormat\\.escape|play\\.twirl\\.api\\.HtmlFormat\\.escape|scala\\.xml\\.Utility\\.escape|StringEscapeUtils\\.escape\\w+|Encode\\.for\\w+|escapeHtml\\w*|Utility\\.escape)$",
+   "kinds": [
+    "html",
+    "redirect",
+    "header",
+    "xpath"
+   ]
+  },
+  {
+   "re": "\\.(toInt|toLong|toDouble|toFloat|toBoolean|toShort|toByte|toIntOption|toLongOption|toDoubleOption|toBooleanOption|length|size|isEmpty|nonEmpty)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "^(UUID\\.fromString|java\\.util\\.UUID\\.fromString|java\\.lang\\.Integer\\.parseInt|Integer\\.parseInt|Long\\.parseLong|BigInt|BigDecimal)$",
+   "kinds": [
+    "*"
+   ]
+  }
+ ]
+}
