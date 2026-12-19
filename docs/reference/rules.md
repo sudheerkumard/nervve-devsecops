@@ -2,7 +2,7 @@
 
 # Detection rules
 
-RAT Flea DevSec ships **898 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
+RAT Flea DevSec ships **907 built-in rules** across 18 rule sets. Runtime detections come from the customer's Falco or Tetragon rules and are identified as `NM-RT-…` by rule name. Results imported from other scanners keep the scanner's own rule identifiers.
 
 <div class="grid cards" markdown>
 
@@ -16,7 +16,7 @@ RAT Flea DevSec ships **898 built-in rules** across 18 rule sets. Runtime detect
 
     ---
 
-    304 rules · [jump](#sast-taint)
+    313 rules · [jump](#sast-taint)
 
 -   **Secrets**
 
@@ -375,6 +375,15 @@ RAT Flea DevSec ships **898 built-in rules** across 18 rule sets. Runtime detect
 | `nervve.kotlin.world-readable-storage` | World-readable or world-writable files can be read or changed by every app on the device. | :material-alert:{ .high } high | CWE-732 |
 | `nervve.kotlin.insecure-random` | java.util.Random / kotlin.random are predictable; use SecureRandom for tokens, keys and passwords. | :material-alert-circle-outline:{ .med } medium | CWE-338 |
 | `nervve.kotlin.cleartext-http` | The app talks to a server over plain HTTP; anyone on the network can read or change the traffic. | :material-alert-circle-outline:{ .med } medium | CWE-319 |
+| `nervve.ot.st-hardcoded-credential` | A password, key or token is written into the controller program. | :material-alert:{ .high } high | CWE-798 |
+| `nervve.ot.st-safety-bypass` | A safety, interlock, emergency-stop or alarm function is switched off by a plain variable in the program. | :material-alert:{ .high } high | CWE-693 |
+| `nervve.ot.st-direct-output-from-input` | A physical output (%Q) | :material-alert-circle-outline:{ .med } medium | CWE-20 |
+| `nervve.ot.opcua-security-none` | The OPC UA connection or server allows the security policy or message security mode "None", so traffic is neither signed nor encrypted and c | :material-alert:{ .high } high | CWE-319 |
+| `nervve.ot.opcua-anonymous` | The OPC UA server accepts anonymous users. | :material-alert-circle-outline:{ .med } medium | CWE-306 |
+| `nervve.ot.mqtt-anonymous-or-plain` | The MQTT broker or client allows anonymous access or uses an unencrypted port (1883). | :material-alert-circle-outline:{ .med } medium | CWE-306 |
+| `nervve.ot.modbus-bind-all` | A Modbus TCP server listens on all interfaces. | :material-alert-circle-outline:{ .med } medium | CWE-1327 |
+| `nervve.ot.hardcoded-plc-endpoint` | A controller address or a Modbus, S7 or EtherNet/IP endpoint is fixed in the code. | :material-information-outline:{ .low } low | CWE-547 |
+| `nervve.ot.write-without-check` | A value is written to a controller register, coil or node in the same statement that reads it from input. | :material-information-outline:{ .low } low | CWE-20 |
 | `nervve.php.sql-injection` | SQL statement built from request data. | :material-alert:{ .high } high | CWE-89 |
 | `nervve.php.command-injection` | Operating-system command built from request data. | :material-alert:{ .high } high | CWE-78 |
 | `nervve.php.code-injection` | Request data is executed as PHP code or deserialised (eval, assert, create_function, preg_replace /e, unserialize). | :material-alert:{ .high } high | CWE-94 |

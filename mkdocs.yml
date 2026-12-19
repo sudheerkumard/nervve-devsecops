@@ -131,6 +131,7 @@ nav:
           - Risk graph: RISK-GRAPH.md
           - Assessment reports: ASSESSMENT-REPORTS.md
           - Accuracy: ACCURACY.md
+          - Data-flow analysis: TAINT-ANALYSIS.md
   - Deploy & operate:
       - Multi-environment deployment: MULTI-ENVIRONMENT-DEPLOYMENT.md
       - Identity: enterprise/IDENTITY.md
