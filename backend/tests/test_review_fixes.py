@@ -83,3 +83,17 @@ def test_short_session_secret_refused(monkeypatch):
                         api_key_pepper_ref="env://MYELIN_API_KEY_PEPPER", idp_config="")
     with _pt.raises(RuntimeError, match="at least 32"):
         AuthService(s)
+
+
+def test_lockfiles_cover_declared_dependencies():
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    for src, lock in (("requirements.txt", "requirements.lock"), ("requirements-cloud.txt", "requirements-cloud.lock")):
+        locked = {m.group(1).lower().replace("_", "-") for m in re.finditer(r"^([A-Za-z0-9_.-]+)==", (root / lock).read_text(), re.M)}
+        text = (root / lock).read_text()
+        assert "--hash=sha256:" in text
+        for line in (root / src).read_text().splitlines():
+            m = re.match(r"\s*([A-Za-z0-9_.-]+)", line)
+            if m and not line.lstrip().startswith("#"):
+                assert m.group(1).lower().replace("_", "-") in locked, f"{m.group(1)} missing from {lock}; regenerate it"

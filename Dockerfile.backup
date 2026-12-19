@@ -32,4 +32,6 @@ RUN groupadd --gid 10001 myelin && useradd --uid 10001 --gid 10001 --no-create-h
  && install -d -o 10001 -g 10001 /work
 WORKDIR /work
 USER 10001:10001
+# Run-to-completion backup job: no service to probe.
+HEALTHCHECK NONE
 ENTRYPOINT ["/bin/sh"]

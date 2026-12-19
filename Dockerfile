@@ -99,11 +99,13 @@ ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_CERT=/etc/ssl/certs/c
 COPY config/certs/ /tmp/extra-ca/
 RUN if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
 RUN python -m venv /venv
-COPY backend/requirements.txt /tmp/requirements.txt
+# Hash-locked dependencies: every package is installed at an exact version and verified against its published hash.
+# Regenerate with: uv pip compile backend/requirements.txt --python-version 3.12 --generate-hashes --universal -o backend/requirements.lock
 ARG EXTRA_REQUIREMENTS=""
-COPY backend/requirements-cloud.txt /tmp/requirements-cloud.txt
-RUN /venv/bin/pip install -r /tmp/requirements.txt \
- && if [ -n "$EXTRA_REQUIREMENTS" ]; then /venv/bin/pip install -r /tmp/requirements-cloud.txt; fi \
+COPY backend/requirements.lock /tmp/requirements.lock
+COPY backend/requirements-cloud.lock /tmp/requirements-cloud.lock
+RUN if [ -n "$EXTRA_REQUIREMENTS" ]; then /venv/bin/pip install --require-hashes -r /tmp/requirements-cloud.lock; \
+    else /venv/bin/pip install --require-hashes -r /tmp/requirements.lock; fi \
  && /venv/bin/pip uninstall -y pip setuptools wheel \
  && find /venv -name '__pycache__' -prune -exec rm -rf {} +
 

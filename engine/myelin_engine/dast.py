@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import socket
 import ssl
 import subprocess
@@ -77,6 +78,8 @@ class Client:
         self.timeout, self.delay, self.max, self.count = timeout, delay, max_requests, 0
         self.scope_host = scope_host                     # every request must stay on this host (scope lock)
         self.guard = guard                               # optional host_guard(); checked before every request
+        if not verify_tls:
+            print("warning: TLS certificate verification is OFF for this scan; use only against test targets you control", file=sys.stderr)
         ctx = ssl.create_default_context() if verify_tls else ssl._create_unverified_context()
         self.opener = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=ctx))
         self.log = []
@@ -467,8 +470,10 @@ def zap_scan(target, spec=None, headers=None, active=False, timeout=3600):
     """Run OWASP ZAP in Docker and normalise its JSON report."""
     if not shutil.which("docker"):
         raise SystemExit("--zap needs Docker (Docker Desktop on Windows). Without it, run the built-in safe scan only.")
-    work = tempfile.mkdtemp(prefix="myelin-zap-")
-    os.chmod(work, 0o777)
+    root = tempfile.mkdtemp(prefix="myelin-zap-")          # private (0700) parent: other local users cannot reach the work folder
+    work = os.path.join(root, "wrk")
+    os.mkdir(work)
+    os.chmod(work, 0o777)                                    # the scanner container runs as a different user and must write reports
     argv = ["docker", "run", "--rm", "-v", f"{work}:/zap/wrk:rw"]
     for k, v in (headers or {}).items():
         if k.lower() == "authorization":

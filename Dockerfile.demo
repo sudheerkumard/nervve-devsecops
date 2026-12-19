@@ -12,8 +12,8 @@ COPY config/certs/ /tmp/extra-ca/
 RUN if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
 RUN python -m venv /venv
 WORKDIR /opt/myelin
-COPY backend/requirements.txt /tmp/requirements.txt
-RUN /venv/bin/pip install --no-cache-dir -r /tmp/requirements.txt \
+COPY backend/requirements.lock /tmp/requirements.lock
+RUN /venv/bin/pip install --no-cache-dir --require-hashes -r /tmp/requirements.lock \
  && /venv/bin/pip uninstall -y pip setuptools wheel
 COPY engine engine
 COPY backend backend
@@ -36,5 +36,7 @@ RUN chmod 0555 /usr/local/bin/myelin \
 USER 10001:10001
 EXPOSE 8080
 STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s \
+  CMD python -c "import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=2).status==200 else 1)"
 ENTRYPOINT ["/usr/local/bin/myelin"]
 CMD ["api"]
