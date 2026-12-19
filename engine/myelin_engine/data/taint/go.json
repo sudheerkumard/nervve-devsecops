@@ -1,0 +1,314 @@
+{
+ "sources": [
+  "^(r|req|request|c\\.Request|ctx\\.Request|e\\.Request\\(\\))\\.(URL|Form|PostForm|Header|Body|Host|RequestURI|MultipartForm|Cookies|Referer|UserAgent)\\b",
+  "^os\\.Args\\b",
+  "^(c|ctx)\\.(Request)\\.(URL|Form|Header|Body)\\b",
+  "^bufio\\.(NewReader|NewScanner)\\(os\\.Stdin"
+ ],
+ "source_calls": [
+  "^(r|req|request|c|ctx|e|echoCtx|gc)\\.(FormValue|PostFormValue|Query|QueryParam|Param|PostForm|DefaultQuery|DefaultPostForm|GetHeader|Cookie|QueryParams|FormParams|Params|PathValue|BindJSON|ShouldBindJSON|Bind|ShouldBind|ShouldBindQuery|GetRawData|FormFile|Referer|UserAgent|GetQuery|GetPostForm|Get\\w*Param|ParamValues)$",
+  "\\.(URL\\.Query\\(\\)\\.Get|Header\\.Get|Cookie|URL\\.Query\\(\\)|Header\\.Values)$",
+  "^(mux\\.Vars|chi\\.URLParam|chi\\.URLParamFromCtx|httprouter\\.ParamsFromContext|bufio\\.NewReader|os\\.Getenv|flag\\.Arg|flag\\.Args)$"
+ ],
+ "sources_out": [
+  {
+   "re": "^fmt\\.(Scan|Scanf|Scanln|Sscan|Sscanf|Sscanln|Fscan|Fscanf|Fscanln)$",
+   "args": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "re": "^io\\.ReadFull$",
+   "args": [
+    1
+   ]
+  }
+ ],
+ "sinks": [
+  {
+   "kind": "cmd",
+   "re": "^exec\\.Command$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "cmd",
+   "re": "^exec\\.CommandContext$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "kind": "cmd",
+   "re": "^exec\\.Command(Context)?$",
+   "args": "any",
+   "when": "^\\\"?(sh|bash|zsh|/bin/sh|/bin/bash|cmd|cmd\\.exe|powershell|pwsh)\\\"?$"
+  },
+  {
+   "kind": "cmd",
+   "re": "^(syscall\\.(Exec|ForkExec)|os\\.(StartProcess))$",
+   "args": "any"
+  },
+  {
+   "kind": "sql",
+   "re": "(?i)(db|tx|conn|sqlx|gorm|stmt|database|pool|dbx|session|store|repo)\\w*(\\.\\w+)*\\.(Query|QueryRow|Exec|Prepare|Raw|NamedQuery|MustExec|Select|Get|QueryRowx|Queryx|Execx|NamedExec)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "(?i)(db|tx|conn|sqlx|gorm|stmt|database|pool|dbx|session|store|repo)\\w*(\\.\\w+)*\\.(QueryContext|QueryRowContext|ExecContext|PrepareContext|SelectContext|GetContext)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "(?i)(db|gorm|tx|query|session)\\w*(\\.\\w+)*\\.(Where|Order|Group|Having|Joins|Select|Table|Not|Or)$",
+   "args": [
+    0
+   ],
+   "scalar": true
+  },
+  {
+   "kind": "sql",
+   "re": "^(sqlx\\.)?(MustExec|NamedExec)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(os\\.(Open|OpenFile|ReadFile|WriteFile|Create|Remove|RemoveAll|Mkdir|MkdirAll|Stat|Lstat|Truncate|ReadDir|Chmod|Chown|Chdir|Readlink|Symlink|Link|Rename)|ioutil\\.(ReadFile|WriteFile|ReadDir)|filepath\\.(Walk|WalkDir|Glob)|os\\.DirFS|http\\.Dir|zip\\.OpenReader|tar\\.\\w+)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^http\\.ServeFile$",
+   "args": [
+    2
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "\\.(File|FileAttachment|SaveUploadedFile|Attachment|SendFile|Download)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^(fmt\\.(Fprintf|Fprint|Fprintln)|io\\.WriteString)$",
+   "args": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "when": "^(w|rw|res|resp|writer|rep|response)$"
+  },
+  {
+   "kind": "html",
+   "re": "^(w|rw|res|resp|writer|rep|response|c\\.Writer)\\.(Write|WriteString)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^template\\.(HTML|JS|URL|JSStr|HTMLAttr|CSS|Srcset)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^(c|ctx|e)\\.(HTML|Data|HTMLBlob|Blob)$",
+   "args": [
+    1,
+    2
+   ],
+   "when": "(?i)html"
+  },
+  {
+   "kind": "html",
+   "re": "^(c|ctx|e)\\.(HTMLString|String)$",
+   "args": [
+    1,
+    2
+   ],
+   "when": "(?i)text/html"
+  },
+  {
+   "kind": "redirect",
+   "re": "^http\\.Redirect$",
+   "args": [
+    2
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "^(c|ctx|e)\\.Redirect$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "\\.(Header\\(\\)\\.Set|Header\\.Set|Header\\(\\)\\.Add)$",
+   "args": [
+    1
+   ],
+   "when": "(?i)location"
+  },
+  {
+   "kind": "ssrf",
+   "re": "^http\\.(Get|Post|Head|PostForm)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^http\\.NewRequest(WithContext)?$",
+   "args": [
+    1,
+    2
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "(?i)^\\w*(client|httpclient|resty|req)\\w*\\.(Get|Post|Head|Do|R\\(\\)\\.Get|R\\(\\)\\.Post)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(net\\.Dial|net\\.DialTimeout|tls\\.Dial)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "tmpl",
+   "re": "(?i)template\\w*(\\.\\w+)*\\.(Parse|ParseFiles|ParseGlob)$|^(template|ttemplate|htmltemplate)\\.New$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "^(gob\\.NewDecoder|yaml\\.UnmarshalStrict)$",
+   "args": [
+    0
+   ],
+   "when": "^$"
+  },
+  {
+   "kind": "xpath",
+   "re": "^(xpath\\.(Compile|MustCompile)|xmlquery\\.(Query|QueryAll|Find|FindOne|MustCompile)|htmlquery\\.(Query|QueryAll|Find|FindOne))$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "ldap",
+   "re": "^(ldap\\.NewSearchRequest|\\w*\\.Search)$",
+   "args": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "when": "(?i)\\(|uid|cn=|ou=|dc="
+  },
+  {
+   "kind": "code",
+   "re": "^(plugin\\.Open|reflect\\.\\w+\\.MethodByName|\\w+\\.MethodByName)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "otw",
+   "re": "(?i)(client|modbus\\w*|plc|handler|master|conn|c)\\.(WriteSingleRegister|WriteMultipleRegisters|WriteSingleCoil|WriteMultipleCoils|WriteFileRecord|MaskWriteRegister|ReadWriteMultipleRegisters|Write|WriteNode|WriteValue)$",
+   "args": [
+    0,
+    1,
+    2
+   ]
+  }
+ ],
+ "sanitisers": [
+  {
+   "re": "^(html\\.EscapeString|template\\.(HTMLEscapeString|JSEscapeString|HTMLEscaper|JSEscaper|URLQueryEscaper|HTMLEscape)|url\\.(QueryEscape|PathEscape)|bluemonday\\.\\w+\\.Sanitize\\w*|\\w*[Pp]olicy\\.Sanitize\\w*|\\w*[Pp]olicy\\.Sanitise\\w*|sanitize\\.\\w+)$",
+   "kinds": [
+    "html",
+    "redirect",
+    "xpath",
+    "ldap",
+    "header"
+   ]
+  },
+  {
+   "re": "^(strconv\\.(Atoi|ParseInt|ParseUint|ParseFloat|ParseBool|Itoa|FormatInt|FormatFloat)|uuid\\.(Parse|MustParse)|net\\.ParseIP|netip\\.ParseAddr|time\\.Parse|len|cap|ToInt|utf8\\.RuneCountInString)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "^(filepath|path)\\.Base$",
+   "kinds": [
+    "path"
+   ]
+  },
+  {
+   "re": "^(shellescape\\.Quote|shlex\\.Quote|shellwords\\.Escape)$",
+   "kinds": [
+    "cmd"
+   ]
+  },
+  {
+   "re": "^(regexp\\.QuoteMeta|ldap\\.EscapeFilter|ldap\\.EscapeDN)$",
+   "kinds": [
+    "ldap",
+    "xpath"
+   ]
+  },
+  {
+   "re": "^(pq\\.QuoteLiteral|pq\\.QuoteIdentifier|pgx\\.Identifier\\.Sanitize)$",
+   "kinds": [
+    "sql"
+   ]
+  }
+ ],
+ "propagate": [
+  {
+   "re": "^(json|xml|yaml|toml)\\.(Unmarshal|UnmarshalStrict)$",
+   "from": [
+    0
+   ],
+   "to": 1
+  },
+  {
+   "re": "\\.(Decode)$",
+   "from": [],
+   "to": 0
+  }
+ ]
+}

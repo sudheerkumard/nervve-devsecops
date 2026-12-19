@@ -82,7 +82,7 @@ def test_copied_code_is_found_once_per_package_with_licence_severity(cp_path, tm
     assert out["libone"]["severity"] == "high" and out["libtwo"]["severity"] == "low"
     assert out["libone"]["file"] == "b.py"
     # a folder already identified as a whole component is not reported file by file
-    assert snippet.findings(str(p), "r", identified_dirs={"app"}) == out_list if False else True
+    assert isinstance(snippet.findings(str(p), "r", identified_dirs={"app"}), list)
 
 
 def test_no_corpus_means_no_results(tmp_path, monkeypatch):

@@ -135,3 +135,22 @@ patterns with the even half and a held-out score on it is higher than real code 
 even-half misses. Real projects use frameworks, reflection and idioms the templates do not, so expect lower recall there.
 The engine reports flows it can show a path for; it does not claim that code without a finding is safe. Methods are
 matched by name and argument count (no type inference), preferring a method defined in the same file.
+
+
+### Other languages (JavaScript, TypeScript, C#, Go, PHP, Ruby, Kotlin, C, C++, Rust)
+
+These languages share one engine and per-language catalogues. There is no labelled public benchmark for them in this
+build, so the figures below are weaker evidence than the table above and should be read that way.
+
+- **Labelled cases.** 74 small cases written by us (vulnerable and safe pairs per language, including sanitisers, parsed
+  numbers, parameter binding, allow-list checks and early exits) all pass. They were used while building the engine, so
+  they show that known patterns work and guard against regressions; they are not a held-out measure.
+- **Known-vulnerable applications.** Run on the training applications NodeGoat (JavaScript), DVWA (PHP), railsgoat (Ruby),
+  WebGoat.NET (C#) and govwa (Go), the engine reports the flows those projects document, for example injection into
+  `eval`, SQL built from request values, command and file-path flows, open redirects and unescaped output. On DVWA the
+  "impossible" (fixed) level produced findings only in the upload example. It does not follow values that pass through
+  a shared global variable between separate scripts, so some documented DVWA issues (file inclusion, reflected output
+  built in one script and echoed in another) are not reported.
+- **What is not covered.** No type information: methods are matched by name and argument count. Framework routing is
+  recognised by naming patterns, not by reading framework configuration. Languages without a grammar here (Swift, Scala,
+  Dart, Lua and others) fall back to the pattern rules.

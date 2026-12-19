@@ -1,0 +1,101 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for industrial control and IIoT code and configuration: IEC 61131-3 Structured Text
+# (.st, .scl, .pou), OPC UA, Modbus, MQTT and similar settings in source and config files. Pattern rules on the source
+# text. Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.ot.st-hardcoded-credential
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A password, key or token is written into the controller program. Anyone who can read or upload the project can read
+      it, and it cannot be changed without a program download. Keep secrets in the device's protected store.
+    metadata: {cwe: "CWE-798", owasp: "A07:2021", confidence: medium, category: secrets}
+    paths: {include: ["*.st", "*.scl", "*.pou", "*.exp", "*.plcprj"]}
+    patterns:
+      - pattern-regex: '(?i)\b\w*(passw(or)?d|passwd|pwd|secret|apikey|api_key|token|psk)\w*\s*:=\s*(\x27|")[^\x27"\n]{3,}(\x27|")'
+  - id: nervve.ot.st-safety-bypass
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A safety, interlock, emergency-stop or alarm function is switched off by a plain variable in the program. If that
+      variable can be set from an HMI, a fieldbus or a network tag, a remote user can disable the protection. Take safety
+      functions out of the standard program, or require an authorised, logged, time-limited override.
+    metadata: {cwe: "CWE-693", owasp: "A04:2021", confidence: medium, category: safety}
+    paths: {include: ["*.st", "*.scl", "*.pou", "*.exp"]}
+    patterns:
+      - pattern-regex: '(?i)\b\w*(bypass|override|disable|inhibit|mask|suppress)\w*(safety|interlock|estop|e_stop|emergency|alarm|trip)\w*\s*:=\s*TRUE\b|\b\w*(safety|interlock|estop|e_stop|emergency|alarm|trip)\w*(bypass|override|disable|inhibit|mask|suppress)\w*\s*:=\s*TRUE\b'
+  - id: nervve.ot.st-direct-output-from-input
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A physical output (%Q) is set straight from a network or HMI value with no range check or state check in between. A
+      wrong or malicious value moves equipment. Limit the value to the safe range and check the process state first.
+    metadata: {cwe: "CWE-20", owasp: "A04:2021", confidence: low, category: validation}
+    paths: {include: ["*.st", "*.scl", "*.pou", "*.exp"]}
+    patterns:
+      - pattern-regex: '(?i)%Q[XBWDL]?\d+(\.\d+)?\s*:=\s*(\w*(hmi|scada|remote|network|modbus|opc|mqtt|cmd|command|setpoint)\w*)\s*;'
+  - id: nervve.ot.opcua-security-none
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      The OPC UA connection or server allows the security policy or message security mode "None", so traffic is neither
+      signed nor encrypted and clients are not authenticated. Require Sign or SignAndEncrypt with a current policy and
+      authenticate users.
+    metadata: {cwe: "CWE-319", owasp: "A02:2021", confidence: medium, category: transport}
+    paths: {include: ["*.c", "*.h", "*.cpp", "*.hpp", "*.cs", "*.java", "*.py", "*.js", "*.ts", "*.go", "*.json", "*.xml", "*.yaml", "*.yml", "*.conf", "*.ini", "*.config"]}
+    patterns:
+      - pattern-regex: 'UA_SECURITY_POLICY_NONE|UA_SECURITYPOLICY_NONE|SecurityPolicy#None|SecurityPolicies\.None|MessageSecurityMode\.None|UA_MESSAGESECURITYMODE_NONE|security_mode\s*[:=]\s*["'']?None|SecurityMode\.None_'
+  - id: nervve.ot.opcua-anonymous
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      The OPC UA server accepts anonymous users. Anyone who can reach the port can browse and, depending on node
+      permissions, write process values. Require user authentication and restrict write access by role.
+    metadata: {cwe: "CWE-306", owasp: "A07:2021", confidence: medium, category: authentication}
+    paths: {include: ["*.c", "*.h", "*.cpp", "*.cs", "*.java", "*.py", "*.js", "*.ts", "*.json", "*.xml", "*.yaml", "*.yml", "*.conf", "*.config"]}
+    patterns:
+      - pattern-regex: '(?i)allow_?anonymous\w*\s*[:=]\s*(true|1)|AnonymousIdentityToken|UserTokenType\.Anonymous|UA_ACCESSCONTROL_DEFAULT_ALLOWANONYMOUS|accessControl\.setAnonymous|enable_?anonymous\s*[:=]\s*(true|1)'
+  - id: nervve.ot.mqtt-anonymous-or-plain
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      The MQTT broker or client allows anonymous access or uses an unencrypted port (1883). Control topics on such a
+      broker can be read and written by anyone on the network. Require authentication and TLS (8883) and restrict topics
+      per client.
+    metadata: {cwe: "CWE-306", owasp: "A07:2021", confidence: medium, category: authentication}
+    paths: {include: ["*.conf", "*.cfg", "*.ini", "*.json", "*.yaml", "*.yml", "*.env", "*.toml", "*.properties"]}
+    patterns:
+      - pattern-regex: '(?im)^\s*allow_anonymous\s+true\b|"allow_anonymous"\s*:\s*true|mqtt://[^\s"'']+:1883\b|tcp://[^\s"'']+:1883\b'
+  - id: nervve.ot.modbus-bind-all
+    languages: [regex]
+    severity: WARNING
+    message: >-
+      A Modbus TCP server listens on all interfaces. Modbus has no authentication, so anything that can reach the port can
+      read and write registers and coils. Bind to the control-network address only, firewall the port, and place a
+      protocol gateway with access control in front of it.
+    metadata: {cwe: "CWE-1327", owasp: "A05:2021", confidence: medium, category: exposure}
+    paths: {include: ["*.c", "*.h", "*.cpp", "*.cs", "*.java", "*.py", "*.js", "*.ts", "*.go", "*.rs", "*.json", "*.yaml", "*.yml", "*.conf", "*.ini"]}
+    patterns:
+      - pattern-regex: '(?i)modbus_new_tcp\s*\(\s*(NULL|"0\.0\.0\.0"|0)\s*,|ModbusTcpServer\s*\([^)]*(IPAddress\.Any|"0\.0\.0\.0")|modbus[\w.]*(bind|host|listen)\w*\s*[:=]\s*["'']?0\.0\.0\.0|0\.0\.0\.0:502\b'
+  - id: nervve.ot.hardcoded-plc-endpoint
+    languages: [regex]
+    severity: INFO
+    message: >-
+      A controller address or a Modbus, S7 or EtherNet/IP endpoint is fixed in the code. Moving a device or separating
+      environments then needs a code change, and a test build can write to a production device. Read endpoints from
+      configuration per environment and require explicit confirmation for production writes.
+    metadata: {cwe: "CWE-547", owasp: "A05:2021", confidence: low, category: configuration}
+    paths: {include: ["*.c", "*.cpp", "*.cs", "*.java", "*.py", "*.js", "*.ts", "*.go", "*.rs"]}
+    patterns:
+      - pattern-regex: '(?i)(modbus_new_tcp|Cli_ConnectTo|ModbusClient|ModbusTcpClient|connectTcp|UA_Client_connect|opc\.tcp://)\s*\(?\s*["'']?(opc\.tcp://)?\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}'
+  - id: nervve.ot.write-without-check
+    languages: [regex]
+    severity: INFO
+    message: >-
+      A value is written to a controller register, coil or node in the same statement that reads it from input. Check
+      range, type and the caller's permission before writing, and log the write.
+    metadata: {cwe: "CWE-20", owasp: "A04:2021", confidence: low, category: validation}
+    paths: {include: ["*.c", "*.cpp", "*.cs", "*.java", "*.py", "*.js", "*.ts", "*.go"]}
+    patterns:
+      - pattern-regex: '(?i)(write_?single_?register|write_?register|writeSingleCoil|write_?coil|modbus_write_register|WriteValueAttribute|writeValue)\s*\([^;\n]*(argv|getenv|request\.|req\.|params|input\s*\(|recv\s*\(|\.payload)'

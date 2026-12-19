@@ -1,0 +1,362 @@
+{
+ "sources": [
+  "^argv\\[",
+  "^\\*?argv\\b",
+  "->payload(len)?$",
+  "\\.payload(len)?$",
+  "^(optarg|environ)$",
+  "^(msg|message|pkt|packet|frame|req|request)(->|\\.)(data|buf|body|payload|content|text)$"
+ ],
+ "source_calls": [
+  "(?:^|::)(getenv|secure_getenv|getpass|readline|gets|fgets|getline|getchar|fgetc|getc|fgetws|getwchar|getdelim|cgetc|nl_langinfo|getlogin|ttyname|readlink|getcwd|get_current_dir_name|gethostname|inet_ntoa|inet_ntop|gai_strerror)$"
+ ],
+ "sources_out": [
+  {
+   "re": "(?:^|::)(recv|recvfrom|SSL_read|SSL_read_ex|BIO_read|read|pread|pread64|readv|ReadFile|InternetReadFile|WinHttpReadData|mq_receive|msgrcv|zmq_recv|nn_recv|nanosleep_never|canReceive|can_read|serial_read|uart_read|sp_blocking_read|sp_nonblocking_read|usb_bulk_transfer|libusb_bulk_transfer|libusb_control_transfer|i2c_read|spi_read|spi_transfer|mosquitto_read)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "re": "(?:^|::)(fgets|gets|getline|getdelim|fgetws|readline|wgets|gets_s|fgets_s)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "re": "(?:^|::)(fread|fread_unlocked)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "re": "(?:^|::)(scanf|wscanf|vscanf)$",
+   "args": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "re": "(?:^|::)(fscanf|sscanf|vfscanf|vsscanf)$",
+   "args": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "re": "(?:^|::)(modbus_read_registers|modbus_read_input_registers|modbus_read_bits|modbus_read_input_bits)$",
+   "args": [
+    3
+   ]
+  },
+  {
+   "re": "(?:^|::)(modbus_receive|modbus_receive_confirmation)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "re": "(?:^|::)(modbus_read_and_write_registers)$",
+   "args": [
+    6
+   ]
+  },
+  {
+   "re": "(?:^|::)(modbus_report_slave_id)$",
+   "args": [
+    2
+   ]
+  },
+  {
+   "re": "(?:^|::)(UA_Client_readValueAttribute|UA_Server_readValue|UA_Client_readArrayDimensionsAttribute|UA_Client_readDisplayNameAttribute)$",
+   "args": [
+    2
+   ]
+  },
+  {
+   "re": "(?:^|::)(Cli_ReadArea|Cli_ABRead|Cli_DBRead|Cli_MBRead|Cli_EBRead|Cli_TMRead|Cli_CTRead)$",
+   "args": [
+    4,
+    6
+   ]
+  },
+  {
+   "re": "(?:^|::)(Cli_ReadMultiVars)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "re": "(?:^|::)(lib60870_receive|CS104_Connection_receive|CS101_ASDU_getElement|CS101_ASDU_getElementEx)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "re": "(?:^|::)(getline)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "re": "(?:^|::)(std::getline)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "re": "(?:^|::)(readsome|get|getline|read)$",
+   "args": [
+    0
+   ]
+  }
+ ],
+ "propagate": [
+  {
+   "re": "(?:^|::)(strcpy|strcat|stpcpy|strncpy|strncat|strlcpy|strlcat|wcscpy|wcscat|lstrcpyA?|StrCpy|strcpy_s|strcat_s|memcpy|memmove|bcopy|CopyMemory|RtlCopyMemory|memcpy_s|memmove_s|strdup|strndup|wcsdup)$",
+   "from": "any",
+   "to": 0
+  },
+  {
+   "re": "(?:^|::)(sprintf|snprintf|vsprintf|vsnprintf|swprintf|sprintf_s|snprintf_s|asprintf|vasprintf|StringCchPrintf\\w*|wsprintf\\w*)$",
+   "from": "any",
+   "to": 0
+  },
+  {
+   "re": "(?:^|::)(strtok|strtok_r|strsep)$",
+   "from": "any",
+   "to": 0
+  },
+  {
+   "re": "(?:^|::)(sscanf)$",
+   "from": [
+    0
+   ],
+   "to": 2
+  }
+ ],
+ "sinks": [
+  {
+   "kind": "cmd",
+   "re": "(?:^|::)(system|popen|_popen|_wsystem|_wpopen|execl|execlp|execle|execv|execvp|execve|execvpe|fexecve|ShellExecuteA?|ShellExecuteW|ShellExecuteExA?|WinExec|CreateProcessA?|CreateProcessW|posix_spawn|posix_spawnp|g_spawn_command_line_sync|g_spawn_command_line_async|QProcess::start|QProcess::startDetached)$",
+   "args": "any"
+  },
+  {
+   "kind": "cmd",
+   "re": "(?:^|::)(execute|run)$",
+   "args": [
+    0
+   ],
+   "when": "^\\s*[a-z_]*cmd|command"
+  },
+  {
+   "kind": "bof",
+   "re": "(?:^|::)(strcpy|strcat|wcscpy|wcscat|stpcpy|lstrcpyA?|StrCpy|StrCat)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "kind": "bof",
+   "re": "(?:^|::)(sprintf|vsprintf|swprintf|wsprintfA?)$",
+   "args": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  {
+   "kind": "bof",
+   "re": "(?:^|::)(memcpy|memmove|bcopy|strncpy|strncat|wcsncpy|CopyMemory|RtlCopyMemory|memset|read|recv|fread|fgets|snprintf|strlcpy|memcpy_s|memmove_s)$",
+   "args": [
+    2
+   ]
+  },
+  {
+   "kind": "bof",
+   "re": "(?:^|::)(gets|getwd)$",
+   "args": [
+    0
+   ],
+   "when": "^$"
+  },
+  {
+   "kind": "fmt",
+   "re": "(?:^|::)(printf|vprintf|wprintf|vwprintf|err|warn|errx|warnx|verr|vwarn|g_print|g_printerr|printk|ESP_LOGI|ESP_LOGE|ESP_LOGW|ESP_LOGD|ESP_LOGV|LOG_INFO|LOG_ERROR|LOG_WARN|LOG_DEBUG|syslog_one|NSLog|wprintw|mvprintw|printw)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "fmt",
+   "re": "(?:^|::)(fprintf|dprintf|vfprintf|vdprintf|fwprintf|syslog|vsyslog|sprintf|vsprintf|g_log|asprintf|vasprintf|ESP_LOG_LEVEL)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "kind": "fmt",
+   "re": "(?:^|::)(snprintf|vsnprintf|swprintf|sprintf_s|snprintf_s)$",
+   "args": [
+    2
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "(?:^|::)(fopen|fopen64|freopen|open|open64|openat|creat|creat64|unlink|unlinkat|remove|rename|renameat|chmod|chown|access|faccessat|stat|lstat|stat64|opendir|mkdir|rmdir|truncate|readlink|realpath|_wfopen|CreateFileA?|CreateFileW|DeleteFileA?|DeleteFileW|MoveFileA?|CopyFileA?|SetFileAttributesA?|symlink|link|chdir|chroot|mkfifo|mknod|utime|utimes|tmpfile_named|ofstream|ifstream|fstream|std::ifstream|std::ofstream|std::fstream|QFile|std::filesystem::path|std::filesystem::remove|std::filesystem::exists)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "(?:^|::)(rename|symlink|link|CopyFileA?|MoveFileA?|renameat)$",
+   "args": "any"
+  },
+  {
+   "kind": "code",
+   "re": "(?:^|::)(dlopen|LoadLibraryA?|LoadLibraryW|LoadLibraryExA?|dlsym|GetProcAddress|lt_dlopen|g_module_open|QLibrary)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "(?:^|::)(sqlite3_exec|mysql_query|mysql_real_query|PQexec|PQexecParams|PQsendQuery|SQLExecDirect\\w*|SQLPrepare\\w*|OCIStmtPrepare2?|dbcmd|sqlite3_prepare\\w*|sqlite3_get_table|odbc_exec|mongoc_collection_find_with_opts|mysql_send_query)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "kind": "alloc",
+   "re": "(?:^|::)(malloc|alloca|_alloca|HeapAlloc|VirtualAlloc|g_malloc|g_malloc0|xmalloc|OPENSSL_malloc|kmalloc|vmalloc|operator new|mmap)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "alloc",
+   "re": "(?:^|::)(calloc|g_malloc_n|reallocarray)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "alloc",
+   "re": "(?:^|::)(realloc|g_realloc)$",
+   "args": [
+    1
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "(?:^|::)(curl_easy_setopt)$",
+   "args": [
+    2
+   ],
+   "when": "CURLOPT_URL"
+  },
+  {
+   "kind": "ssrf",
+   "re": "(?:^|::)(getaddrinfo|gethostbyname|inet_addr)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "otw",
+   "re": "(?:^|::)(modbus_write_register|modbus_write_registers|modbus_write_bit|modbus_write_bits|modbus_mask_write_register|modbus_write_and_read_registers|modbus_send_raw_request|modbus_reply|modbus_reply_exception)$",
+   "args": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "kind": "otw",
+   "re": "(?:^|::)(UA_Client_writeValueAttribute|UA_Server_writeValue|UA_Client_call|UA_Client_Service_write|UA_Server_writeValue|UA_Server_call|UA_Client_writeArrayDimensionsAttribute|UA_Server_write)$",
+   "args": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "kind": "otw",
+   "re": "(?:^|::)(Cli_WriteArea|Cli_ABWrite|Cli_DBWrite|Cli_MBWrite|Cli_EBWrite|Cli_TMWrite|Cli_CTWrite|Cli_WriteMultiVars|Cli_SetPlcDateTime|Cli_PlcStop|Cli_PlcHotStart|Cli_PlcColdStart|Cli_Upload|Cli_Download|Cli_DBFill|Cli_SetSessionPassword)$",
+   "args": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  {
+   "kind": "otw",
+   "re": "(?:^|::)(CS104_Connection_sendProcessCommand\\w*|CS101_ASDU_addInformationObject|CS104_Slave_enqueueASDU|CS101_Slave_enqueueUserDataClass1|SingleCommand_create|DoubleCommand_create|SetpointCommandFloat_create|SetpointCommandNormalized_create|SetpointCommandScaled_create|Bitstring32Command_create)$",
+   "args": "any"
+  },
+  {
+   "kind": "otw",
+   "re": "(?:^|::)(dnp3_master_\\w*operate|dnp3_direct_operate|opendnp3_\\w*Operate|EnipSend\\w*|CIP_\\w*Write\\w*|cip_write_tag|plc_write_tag|snap7_write\\w*|writeSingleRegister|writeSingleCoil|writeMultipleRegisters|writeMultipleCoils|write_single_register|write_multiple_registers)$",
+   "args": "any"
+  },
+  {
+   "kind": "otw",
+   "re": "(?:^|::)(canSend|can_write|can_send|CAN_Transmit|HAL_CAN_AddTxMessage|write_can_frame|sendCANFrame|j1939_send|canWrite|canwrite)$",
+   "args": "any"
+  }
+ ],
+ "sanitisers": [
+  {
+   "re": "(?:^|::)(atoi|atol|atoll|atof|strtol|strtoul|strtoll|strtoull|strtod|strtof|strlen|strnlen|wcslen|isdigit|isalnum|isalpha|toupper|tolower|abs|labs|llabs|sizeof|std::stoi|std::stol|std::stoul|std::stoll|std::stof|std::stod|std::size|std::strlen|min|max|std::min|std::max|clamp|std::clamp|htons|htonl|ntohs|ntohl|g_ascii_strtoll|g_ascii_strtod|g_ascii_strtoull|rand|random)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "(?:^|::)(basename|g_path_get_basename|PathFindFileNameA?)$",
+   "kinds": [
+    "path"
+   ]
+  },
+  {
+   "re": "(?:^|::)(escape_shell_arg|shell_quote|g_shell_quote|shellescape)$",
+   "kinds": [
+    "cmd"
+   ]
+  },
+  {
+   "re": "(?:^|::)(sqlite3_mprintf|sqlite3_snprintf|mysql_real_escape_string|mysql_escape_string|PQescapeLiteral|PQescapeStringConn|PQescapeIdentifier)$",
+   "kinds": [
+    "sql"
+   ]
+  },
+  {
+   "re": "(?:^|::)(strncpy_s|strlcpy_s)$",
+   "kinds": [
+    "bof"
+   ]
+  }
+ ]
+}

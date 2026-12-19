@@ -1,0 +1,342 @@
+{
+ "sources": [
+  "^(req|request|ctx\\.request|ctx)\\.(query|body|params|headers|cookies|signedCookies|files|rawBody|url|originalUrl|path|hostname|payload)\\b",
+  "^(window\\.)?location\\.(search|hash|href|pathname)\\b",
+  "^document\\.(cookie|URL|documentURI|referrer|location)\\b",
+  "^process\\.argv\\b",
+  "^msg\\.(payload|topic)\\b",
+  "^event\\.(body|queryStringParameters|pathParameters|headers|multiValueQueryStringParameters)\\b",
+  "^(this\\.)?\\$route\\.(query|params)\\b",
+  "^(this\\.)?(route|activatedRoute)\\.snapshot\\.(queryParams|params|paramMap|queryParamMap)\\b",
+  "^(e|evt|event)\\.(data|target\\.value|dataTransfer)\\b",
+  "^(request|req)\\.nextUrl\\.searchParams\\b",
+  "^(\\w+\\.)?searchParams\\b"
+ ],
+ "source_calls": [
+  "^(req|request)\\.(get|header|param|getHeader|accepts)$",
+  "^(\\w+\\.)?searchParams\\.get$",
+  "^(localStorage|sessionStorage)\\.getItem$",
+  "^(ctx|c)\\.(req\\.)?(query|param|header|json|text|formData|body)$"
+ ],
+ "callback_sources": [
+  {
+   "re": "\\.(on|once|addListener)$",
+   "event": "^(message|data|payload|chunk|line)$",
+   "params": [
+    0,
+    1
+   ]
+  },
+  {
+   "re": "\\.(subscribe|handle)$",
+   "event": ".*",
+   "params": [
+    0,
+    1
+   ]
+  }
+ ],
+ "sinks": [
+  {
+   "kind": "cmd",
+   "re": "^(child_process\\.|cp\\.|childProcess\\.|require\\(\\)\\.)?(exec|execSync|execFile|execFileSync)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "cmd",
+   "re": "^(shell|sh|shelljs)\\.(exec|which)$|^(execa|execaCommand|execaCommandSync)$|^(child_process\\.|cp\\.)?(spawn|spawnSync)$",
+   "args": [
+    0
+   ],
+   "when": "^[\\\"'`]?(sh|bash|zsh|cmd|powershell|/bin/\\w+)"
+  },
+  {
+   "kind": "code",
+   "re": "^(eval|Function|vm\\.runInContext|vm\\.runInNewContext|vm\\.runInThisContext|vm\\.Script|setImmediate)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "code",
+   "re": "^(setTimeout|setInterval)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "code",
+   "re": "^(require|import)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "(?i)^(db|database|conn|connection|client|pool|sqlite|sqlite3|knex|sequelize|prisma|pg|mysql|con|trx|tx|manager|em|repository|queryRunner)\\w*(\\.\\w+)*\\.(query|execute|raw|all|get|run|each|exec|prepare|unsafe|queryRaw|executeRaw|\\$queryRawUnsafe|\\$executeRawUnsafe|createQueryBuilder)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "^(sequelize|knex)\\.(query|raw)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "nosql",
+   "re": "(?i)(collection|db|model|users?|accounts?|mongo|schema|repo)\\w*(\\.\\w+)*\\.(find|findOne|findOneAndUpdate|findOneAndDelete|updateOne|updateMany|deleteOne|deleteMany|aggregate|countDocuments|where|findById|replaceOne)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(fs|fsp|fs\\.promises|promises|fse|fsExtra|require\\(\\)\\.fs)\\.(readFile|readFileSync|writeFile|writeFileSync|createReadStream|createWriteStream|unlink|unlinkSync|readdir|readdirSync|appendFile|appendFileSync|rm|rmSync|rmdir|stat|statSync|access|copyFile|rename|mkdir|open|openSync|readJson|writeJson|remove|exists|existsSync|lstat)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "(?i)^(res|response|reply|ctx)\\.(sendFile|download|attachment|sendfile)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(send|serveStatic|readFileSync)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^(res|response|reply|ctx|rep)\\.(send|write|end|sendFile)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^document\\.(write|writeln)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^\\$\\(\\)\\.(html|append|prepend|after|before|replaceWith|wrap)$|^(\\w+\\.)?(insertAdjacentHTML)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^(dangerouslySetInnerHTML|trustAsHtml|bypassSecurityTrustHtml|bypassSecurityTrustScript|bypassSecurityTrustUrl|bypassSecurityTrustResourceUrl|bypassSecurityTrustStyle)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "\\.(bypassSecurityTrust\\w+)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "(?i)^(res|response|reply|ctx|rep)\\.(redirect|location)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "^(window\\.)?location\\.(assign|replace)$|^(window\\.)?open$|^router\\.(push|replace|navigate)$|^navigate$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(axios|got|request|needle|superagent|fetch|undici\\.request|undici\\.fetch|node-fetch|ky|phin|bent|http\\.get|https\\.get|http\\.request|https\\.request|axios\\.(get|post|put|delete|request|head|patch)|got\\.(get|post|stream)|request\\.(get|post)|superagent\\.(get|post)|needle\\.(get|post)|urllib\\.request|\\$\\.(ajax|get|post))$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(puppeteer|page)\\.(goto)$|^page\\.goto$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "(^|\\.)(unserialize|deserialize)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "^(yaml|jsyaml|YAML)\\.(load|loadAll)$",
+   "args": [
+    0
+   ],
+   "when": "^$"
+  },
+  {
+   "kind": "tmpl",
+   "re": "^(ejs|pug|jade|handlebars|Handlebars|nunjucks|mustache|Mustache|doT|dot|swig|hogan|lodash|_|underscore|dust|squirrelly|eta|edge|liquid)\\.(render|compile|renderString|template|renderFile|precompile)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "tmpl",
+   "re": "^(res|response|reply)\\.render$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "proto",
+   "re": "^(_|lodash|\\$|jQuery)\\.(merge|mergeWith|defaultsDeep|set|setWith|zipObjectDeep|extend)$|^(merge|deepmerge|deepMerge|mixin|extend|defaultsDeep|setValue|set)$",
+   "args": [
+    1,
+    2
+   ]
+  },
+  {
+   "kind": "xpath",
+   "re": "^(xpath|xp)\\.(select|select1|evaluate|useNamespaces)$|\\.(selectNodes|selectSingleNode|xpath)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ldap",
+   "re": "(?i)(ldap|client|ldapClient|ad)\\w*\\.(search|bind|compare|modify|add|del)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "xml",
+   "re": "^(libxmljs|libxml)\\.(parseXml|parseXmlString)$",
+   "args": [
+    0
+   ],
+   "when": "noent\\s*:\\s*true"
+  },
+  {
+   "kind": "otw",
+   "re": "(?i)(client|modbus|plc|node|opcua\\w*|session|conn|master)\\w*\\.(writeSingleRegister|writeSingleCoil|writeMultipleRegisters|writeMultipleCoils|writeRegister|writeRegisters|writeCoil|writeCoils|writeSingleNode|writeNode|writeBit|writeBytes|setValue|callMethod)$",
+   "args": [
+    0,
+    1,
+    2
+   ]
+  },
+  {
+   "kind": "otw",
+   "re": "(?i)^(mqtt\\w*|client)\\.publish$",
+   "args": [
+    0,
+    1
+   ],
+   "when": "(?i)(cmd|command|control|setpoint|write|actuat|plc|valve|relay)"
+  }
+ ],
+ "assign_sinks": [
+  {
+   "kind": "html",
+   "re": "\\.(innerHTML|outerHTML|srcdoc|insertAdjacentHTML)$"
+  },
+  {
+   "kind": "redirect",
+   "re": "^(window\\.|document\\.|top\\.|self\\.)?location(\\.href)?$"
+  },
+  {
+   "kind": "redirect",
+   "re": "^document\\.location$"
+  },
+  {
+   "kind": "code",
+   "re": "\\.(onclick|onload|onerror)$"
+  },
+  {
+   "kind": "proto",
+   "re": "\\[\\s*\\w+\\s*\\]\\s*\\[\\s*\\w+\\s*\\]$"
+  },
+  {
+   "kind": "html",
+   "re": "^document\\.(cookie|domain)$"
+  }
+ ],
+ "sanitisers": [
+  {
+   "re": "^(encodeURIComponent|encodeURI|escape)$",
+   "kinds": [
+    "html",
+    "redirect",
+    "xpath",
+    "ldap",
+    "header",
+    "path",
+    "sql",
+    "cmd"
+   ]
+  },
+  {
+   "re": "^(parseInt|parseFloat|Number|Boolean|isNaN|Math\\.\\w+|BigInt|Number\\.parseInt|Number\\.parseFloat|Number\\.isInteger|String\\.fromCharCode|uuid\\.validate|Date\\.parse)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "(?i)^(DOMPurify|sanitizeHtml|sanitize-html|xss|xssFilters|he|validator|_|lodash|escapeHtml|escape-html|entities|Encoder|encoder)\\.?\\w*(escape|sanitize|clean|encode|filterXSS|inHTMLData)\\w*$",
+   "kinds": [
+    "html",
+    "xpath",
+    "ldap",
+    "header"
+   ]
+  },
+  {
+   "re": "^(shellEscape|shellescape|shell-quote\\.quote|shellQuote|quote|shq)$",
+   "kinds": [
+    "cmd"
+   ]
+  },
+  {
+   "re": "\\.escape(Id)?$|^(mysql|mysql2|pool|connection|conn|db|sqlstring|SqlString|pg)\\.(escape|escapeId|escapeLiteral|escapeIdentifier)$",
+   "kinds": [
+    "sql"
+   ]
+  },
+  {
+   "re": "^path\\.basename$|^(sanitize-filename|sanitizeFilename)$",
+   "kinds": [
+    "path"
+   ]
+  },
+  {
+   "re": "^(ObjectId|mongoose\\.Types\\.ObjectId|mongo\\.ObjectId|ObjectID)$",
+   "kinds": [
+    "nosql"
+   ]
+  }
+ ]
+}

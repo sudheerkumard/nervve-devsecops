@@ -580,6 +580,36 @@
    "rule": "NM-SAST-060",
    "file": "polyglot/numeric_check.c",
    "line": 4
+  },
+  {
+   "rule": "nervve.taint.php.sql",
+   "file": "polyglot/search.php",
+   "line": 3
+  },
+  {
+   "rule": "nervve.taint.php.cmd",
+   "file": "polyglot/search.php",
+   "line": 5
+  },
+  {
+   "rule": "nervve.taint.php.code",
+   "file": "polyglot/search.php",
+   "line": 6
+  },
+  {
+   "rule": "nervve.taint.php.path",
+   "file": "polyglot/search.php",
+   "line": 7
+  },
+  {
+   "rule": "nervve.taint.ruby.sql",
+   "file": "polyglot/users_controller.rb",
+   "line": 3
+  },
+  {
+   "rule": "nervve.taint.ruby.cmd",
+   "file": "polyglot/users_controller.rb",
+   "line": 5
   }
  ]
 }

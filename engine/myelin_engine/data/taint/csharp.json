@@ -1,0 +1,301 @@
+{
+ "controller_params": true,
+ "param_sources": "\\[(FromQuery|FromBody|FromRoute|FromForm|FromHeader|FromUri|FromServices)\\b",
+ "sources": [
+  "^(Request|HttpContext\\.Request|context\\.Request|req|request|HttpRequest)\\.(QueryString|Form|Query|Headers|Cookies|Params|Path|PathInfo|RawUrl|Url|Body|InputStream|Files|ServerVariables|QueryString|Browser\\.Capabilities|UserAgent|UrlReferrer)\\b",
+  "^(Request|HttpContext\\.Request)\\[",
+  "^(this\\.)?(Request|Context\\.Request)\\.(Query|Form|Headers|Cookies)\\b",
+  "^(Environment\\.GetCommandLineArgs\\(\\))",
+  "^args\\b",
+  "^RouteData\\.Values\\b",
+  "^(Request\\.)?RouteValues\\b",
+  "^(Request\\.)?Query\\b"
+ ],
+ "source_calls": [
+  "^(Request|HttpContext\\.Request)\\.(Query|Form|Headers|Cookies)\\.(Get|TryGetValue|GetValues|ContainsKey)$",
+  "^Console\\.(ReadLine|Read)$",
+  "^Request\\.GetQueryNameValuePairs$",
+  "^(Request|HttpContext\\.Request)\\.(Form|Query|Headers)\\.\\w+$",
+  "^(Request|context\\.Request)\\.Cookies\\.\\w+$"
+ ],
+ "sinks": [
+  {
+   "kind": "cmd",
+   "re": "^(System\\.Diagnostics\\.)?Process\\.Start$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "cmd",
+   "re": "^new (System\\.Diagnostics\\.)?ProcessStartInfo$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "^new (Sql|OleDb|Odbc|MySql|Npgsql|SQLite|Oracle|Sqlite|Db2|Firebird|Fb)Command$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "\\.(FromSqlRaw|ExecuteSqlRaw|ExecuteSqlRawAsync|SqlQuery|SqlQueryRaw|ExecuteSqlCommand|ExecuteSqlCommandAsync|FromSql)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "(?i)(conn|connection|db|database|dbConnection|cn|session)\\w*\\.(Query|QueryFirst|QueryFirstOrDefault|QuerySingle|QuerySingleOrDefault|QueryAsync|Execute|ExecuteAsync|ExecuteScalar|QueryMultiple|ExecuteReader)\\w*$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "^(CommandText)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(System\\.IO\\.)?(File|Directory)\\.(ReadAllText|ReadAllLines|ReadAllBytes|ReadLines|WriteAllText|WriteAllLines|WriteAllBytes|Open|OpenRead|OpenWrite|OpenText|Delete|Copy|Move|Exists|AppendAllText|Create|CreateText|GetFiles|GetDirectories|EnumerateFiles|CreateDirectory|Replace)(Async)?$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^new (System\\.IO\\.)?(FileStream|StreamReader|StreamWriter|FileInfo|DirectoryInfo)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(PhysicalFile|SendFile|TransmitFile|Response\\.(WriteFile|TransmitFile)|File\\.OpenReadStream|Server\\.MapPath)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(ZipFile\\.(ExtractToDirectory|Open|OpenRead)|Assembly\\.(LoadFrom|LoadFile))$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^(Response\\.Write|Response\\.WriteAsync|Response\\.Output\\.Write|Html\\.Raw|HttpContext\\.Response\\.WriteAsync|Response\\.BinaryWrite)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^new (HtmlString|MvcHtmlString|RawString)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^MvcHtmlString\\.Create$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "^(Content|ContentResult)$",
+   "args": [
+    0
+   ],
+   "when": "(?i)html"
+  },
+  {
+   "kind": "redirect",
+   "re": "^(Redirect|RedirectPermanent|Response\\.Redirect|HttpResponse\\.Redirect|RedirectPreserveMethod|RedirectPermanentPreserveMethod)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "^new RedirectResult$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "(?i)(binaryformatter|netdatacontractserializer|losformatter|soapformatter|objectstateformatter|javascriptserializer|formatter|typeresolver)\\w*\\.(Deserialize|DeserializeObject|UnsafeDeserialize)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "^(JsonConvert\\.DeserializeObject|JsonSerializer\\.Deserialize|XmlSerializer\\.Deserialize|new XmlSerializer)$",
+   "args": [
+    0
+   ],
+   "when": "TypeNameHandling|[Gg]et[Tt]ype|[Tt]ype[Nn]ame"
+  },
+  {
+   "kind": "deser",
+   "re": "^(JavaScriptSerializer|new JavaScriptSerializer)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "xpath",
+   "re": "\\.(SelectNodes|SelectSingleNode|Evaluate|Compile)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "xpath",
+   "re": "^XPathExpression\\.Compile$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ldap",
+   "re": "^new DirectorySearcher$|^new DirectoryEntry$|^new LdapConnection$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "\\.(GetAsync|GetStringAsync|PostAsync|PutAsync|DeleteAsync|SendAsync|GetStreamAsync|GetByteArrayAsync|DownloadString|DownloadStringAsync|DownloadFile|DownloadData|OpenRead|UploadString|GetFromJsonAsync)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(WebRequest|HttpWebRequest|FtpWebRequest)\\.Create(Http)?$|^new (Uri|HttpRequestMessage|RestClient|RestRequest)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "code",
+   "re": "^(CSharpScript\\.(EvaluateAsync|RunAsync|Create)|Type\\.GetType|Assembly\\.(Load|LoadFrom|Create\\w+)|Activator\\.CreateInstance|Compile|CompileAssemblyFromSource|ScriptEngine\\.\\w+)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "tmpl",
+   "re": "^(Template\\.Parse|Scriban\\.Template\\.Parse|RazorEngine\\.\\w+|Engine\\.Razor\\.RunCompile|Razor\\.Parse)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "header",
+   "re": "\\.(Headers\\.Add|Headers\\.Append|AppendHeader|AddHeader|SetHeader)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "otw",
+   "re": "(?i)(session|client|opc\\w*|plc|modbus\\w*|master)\\w*\\.(Write|WriteAsync|WriteValue|WriteValues|WriteNodes|WriteNodesAsync|CallAsync|Call|WriteSingleRegister|WriteMultipleRegisters|WriteSingleCoil|WriteMultipleCoils|WriteNode)$",
+   "args": [
+    0,
+    1,
+    2
+   ]
+  }
+ ],
+ "assign_sinks": [
+  {
+   "kind": "sql",
+   "re": "\\.CommandText$"
+  },
+  {
+   "kind": "cmd",
+   "re": "\\.StartInfo\\.(FileName|Arguments)$|^(startInfo|psi|info)\\.(FileName|Arguments)$"
+  },
+  {
+   "kind": "ldap",
+   "re": "\\.Filter$"
+  },
+  {
+   "kind": "html",
+   "re": "\\.(InnerHtml|InnerText|Text)$"
+  },
+  {
+   "kind": "redirect",
+   "re": "\\.(Location)$|\\.Headers\\[\\\"Location\\\"\\]$"
+  }
+ ],
+ "sanitisers": [
+  {
+   "re": "^(System\\.Web\\.)?(HttpUtility|WebUtility|Uri)\\.(HtmlEncode|HtmlAttributeEncode|UrlEncode|UrlPathEncode|JavaScriptStringEncode|EscapeDataString|EscapeUriString|UrlEncodeUnicode)$",
+   "kinds": [
+    "html",
+    "redirect",
+    "xpath",
+    "ldap",
+    "header"
+   ]
+  },
+  {
+   "re": "^(AntiXss|AntiXssEncoder|Encoder|System\\.Text\\.Encodings\\.Web\\.\\w+Encoder|HtmlEncoder\\.Default|JavaScriptEncoder\\.Default|UrlEncoder\\.Default)\\.?\\w*(Encode|Sanitize|GetSafe)\\w*$",
+   "kinds": [
+    "html",
+    "redirect",
+    "xpath",
+    "ldap",
+    "header"
+   ]
+  },
+  {
+   "re": "^(Convert\\.To(Int16|Int32|Int64|UInt\\w+|Double|Single|Boolean|Decimal|Byte|Char|DateTime)|(int|long|short|byte|double|float|decimal|bool|Int32|Int64|Double|Decimal|Boolean|Guid|DateTime|TimeSpan|Enum)\\.(Parse|TryParse|ParseExact|TryParseExact)|Guid\\.NewGuid|\\w+\\.Length|\\w+\\.Count|Math\\.\\w+)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "^Path\\.GetFileName(WithoutExtension)?$",
+   "kinds": [
+    "path"
+   ]
+  },
+  {
+   "re": "^SecurityElement\\.Escape$|^Regex\\.Escape$",
+   "kinds": [
+    "html",
+    "xpath",
+    "ldap"
+   ]
+  },
+  {
+   "re": "^(Sanitizer|HtmlSanitizer)\\.(Sanitize|SanitizeDocument)$|\\.Sanitize$",
+   "kinds": [
+    "html"
+   ]
+  }
+ ]
+}

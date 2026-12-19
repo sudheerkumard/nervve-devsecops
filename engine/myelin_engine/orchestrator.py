@@ -12,7 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from . import learned, sbom_coverage, config_checks, coverage, domains, eol, iac_automation, iac_cloud, mobile, privacy, vendored, licence_scan, snippet, taint_java, taint_py, platform_scan, precision, reachability, verify, vulndb, remediation
+from . import learned, sbom_coverage, config_checks, coverage, domains, eol, iac_automation, iac_cloud, mobile, privacy, vendored, licence_scan, snippet, taint_gen, taint_java, taint_py, platform_scan, precision, reachability, verify, vulndb, remediation
 from . import (ai_security, builtin_rules, cd_posture, cicd_posture, crypto_inventory, db_migrations, iac_checks, normalize, repo_posture, sbom,
                secrets, suppress, supply_chain)
 from .scoring import enrich
@@ -297,6 +297,8 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
             jobs.append(_Job(ex, taint_py.scan_path, (path, repo)))      # cross-function taint analysis (built in)
         if "sast" in engines and "Java" in (inv.get("languages") or {}) and taint_java.available():
             jobs.append(_Job(ex, taint_java.scan_path, (path, repo)))
+        if "sast" in engines and taint_gen.available():
+            jobs.append(_Job(ex, taint_gen.scan_path, (path, repo)))      # JS/TS, C#, Go, PHP, Ruby, Kotlin, C/C++, Rust
         if "iac" in engines:
             jobs.append(ex.submit(iac_checks.scan_path, path, repo))
             jobs.append(ex.submit(iac_cloud.scan, path, repo))        # Terraform / CloudFormation / ARM / Bicep / Kubernetes

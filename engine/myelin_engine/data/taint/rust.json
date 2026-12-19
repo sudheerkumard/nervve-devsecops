@@ -1,0 +1,172 @@
+{
+ "param_sources": "(web::)?(Query|Path|Json|Form|Multipart|Bytes|String)\\s*<|(web::)?(Query|Path|Json|Form)\\s*\\(|Extension\\s*<|Header\\s*<|axum::extract|TypedHeader",
+ "sources": [
+  "^(std::)?env::args\\b",
+  "^(req|request)\\.(query_string|uri|headers|body|path|match_info)\\b"
+ ],
+ "source_calls": [
+  "(^|::)(env::args|env::args_os|env::var|env::var_os|args)$",
+  "^(req|request)\\.(query_string|headers|uri|path|match_info|param|query|cookie|body)\\w*$",
+  "^(stdin\\(\\)|io::stdin\\(\\))\\.(lock\\(\\)\\.)?lines$"
+ ],
+ "sources_out": [
+  {
+   "re": "\\.(read_line|read_to_string|read_to_end|read_exact|read)$",
+   "args": [
+    0
+   ]
+  }
+ ],
+ "sinks": [
+  {
+   "kind": "cmd",
+   "re": "(^|::)Command::new$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "cmd",
+   "re": "(?i)command\\w*(\\(\\))?\\.(arg|args)$",
+   "args": "any",
+   "when": "^\\\"?(sh|bash|/bin/sh|cmd|powershell)"
+  },
+  {
+   "kind": "cmd",
+   "re": "\\.(arg|args)$",
+   "args": [
+    0
+   ],
+   "when": "^\\\"-c\\\"$"
+  },
+  {
+   "kind": "sql",
+   "re": "(?i)(conn|client|db|pool|tx|connection|stmt|sqlx)\\w*(\\(\\))?\\.(execute|query|query_one|query_row|query_opt|query_as|prepare|batch_execute|simple_query|exec|exec_drop|exec_first|raw|fetch_one|fetch_all|fetch_optional)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "(^|::)sqlx::(query|query_as|query_scalar|raw_sql)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "(^|::)diesel::sql_query$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "(^|::)(fs::(read|read_to_string|write|remove_file|remove_dir_all|remove_dir|create_dir_all|create_dir|copy|rename|metadata|read_dir|canonicalize|File::open|File::create|OpenOptions::open)|File::(open|create)|OpenOptions\\(\\)\\.open|std::path::Path::new|Path::new|PathBuf::from|NamedFile::open|NamedFile::open_async)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "(?i)HttpResponse\\w*(::\\w+)?(\\(\\))?(\\.\\w+\\(\\))*\\.(body|content_type)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "(^|::)(Html|warp::reply::html|axum::response::Html|Response::builder\\(\\)\\.body)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "(^|::)(Redirect::(to|temporary|permanent|found|see_other)|HttpResponse::(Found|SeeOther|TemporaryRedirect|PermanentRedirect)\\(\\)\\.(append_header|insert_header|header))$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "(^|::)(reqwest::(get|blocking::get)|ureq::(get|post|put|delete)|surf::(get|post)|isahc::get|hyper::Uri::from_str|Url::parse)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "(?i)client\\w*(\\(\\))?\\.(get|post|put|delete|request|head)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "(^|::)(bincode::deserialize|serde_pickle::from_\\w+|rmp_serde::from_\\w+|serde_yaml::from_\\w+)$",
+   "args": [
+    0
+   ],
+   "when": "^$"
+  },
+  {
+   "kind": "tmpl",
+   "re": "(^|::)(Tera::one_off|tera::Tera::one_off|handlebars::Handlebars::render_template|\\w*\\.render_template|\\w*\\.add_raw_template|\\w*\\.render_str)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "code",
+   "re": "(^|::)(libloading::Library::new|Library::new|dlopen)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "alloc",
+   "re": "(^|::)(Vec::with_capacity|vec!|String::with_capacity|alloc::alloc|Layout::from_size_align_unchecked)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "otw",
+   "re": "(?i)(ctx|client|modbus\\w*|plc|master|conn)\\w*\\.(write_single_register|write_multiple_registers|write_single_coil|write_multiple_coils|mask_write_register|write_node|write_value|write_values)$",
+   "args": "any"
+  }
+ ],
+ "sanitisers": [
+  {
+   "re": "\\.(parse|parse::<\\w+>|parse::<[^>]*>|len|is_empty|count|to_ascii_lowercase_checked|chars\\(\\)\\.count|as_secs|as_millis)$|^(i8|i16|i32|i64|i128|u8|u16|u32|u64|u128|usize|isize|f32|f64|bool)::(from_str|from_str_radix|try_from|from)$|^(Uuid::parse_str|IpAddr::from_str|Ipv4Addr::from_str)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "(^|::)(html_escape::encode_\\w+|askama_escape::escape|ammonia::clean|htmlescape::encode_\\w+|v_htmlescape::escape|urlencoding::encode|percent_encoding::utf8_percent_encode|encode_safe|encode_text|escape_html|escape)$",
+   "kinds": [
+    "html",
+    "redirect",
+    "xpath",
+    "ldap",
+    "header"
+   ]
+  },
+  {
+   "re": "(^|::)(shell_escape::unix::escape|shlex::quote|shell_quote::\\w+::quote)$",
+   "kinds": [
+    "cmd"
+   ]
+  },
+  {
+   "re": "\\.(file_name|file_stem|extension)$",
+   "kinds": [
+    "path"
+   ]
+  }
+ ]
+}

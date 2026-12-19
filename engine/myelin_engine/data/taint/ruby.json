@@ -1,0 +1,262 @@
+{
+ "implicit_return": true,
+ "sources": [
+  "^params\\b",
+  "^request\\.(params|query_parameters|request_parameters|GET|POST|headers|cookies|env|body|query_string|path|url|referer|referrer|user_agent|raw_post|original_url|fullpath|host|ip)\\b",
+  "^cookies\\b",
+  "^ARGV\\b",
+  "^ENV\\[.*(QUERY|HTTP)",
+  "^(@|)params\\b",
+  "^(request\\.)?env\\[",
+  "^\\$stdin\\b",
+  "^STDIN\\b",
+  "^(req|request)\\.(query|body|params|form)\\b"
+ ],
+ "source_calls": [
+  "^(Kernel\\.)?gets$",
+  "^(\\$stdin|STDIN)\\.(gets|read|readlines|each_line|readline)$",
+  "^request\\.(body\\.read|headers\\.fetch|get_header|cookies\\.fetch|raw_post)$",
+  "^params\\.(require|permit|fetch|dig|to_unsafe_h|to_h|slice|values_at|\\[\\])$",
+  "^(ARGF|ARGV)\\.\\w+$",
+  "^(cookies|session)\\.(fetch|\\[\\])$"
+ ],
+ "sinks": [
+  {
+   "kind": "cmd",
+   "re": "^(system|exec|spawn|popen|`|%x|Kernel\\.(system|exec|spawn|`)|IO\\.popen|IO\\.read|Open3\\.(capture2|capture2e|capture3|popen3|popen2|popen2e|pipeline)|PTY\\.spawn|Process\\.spawn|Open3\\.\\w+)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "cmd",
+   "re": "^(open|IO\\.readlines|IO\\.foreach)$",
+   "args": [
+    0
+   ],
+   "when": "^\\s*[\\\"']?\\|"
+  },
+  {
+   "kind": "code",
+   "re": "^(eval|instance_eval|class_eval|module_eval|Kernel\\.eval|binding\\.eval|send|public_send|__send__|try|constantize|safe_constantize|const_get|instance_variable_get|instance_variable_set|define_method|Marshal\\.load|ObjectSpace\\.each_object|Object\\.const_get)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "code",
+   "re": "\\.(eval|instance_eval|class_eval|module_eval|send|public_send|__send__|constantize|safe_constantize|const_get|instance_exec|class_exec|method|tap)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "(?i)(connection|db|ActiveRecord::Base|database|conn|ApplicationRecord|DB)\\w*(\\.\\w+)*\\.(execute|exec_query|select_all|select_one|select_value|select_values|select_rows|exec_update|exec_delete|insert|query|exec|run|fetch)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "sql",
+   "re": "\\.(find_by_sql|count_by_sql|where|order|group|having|joins|pluck|reorder|from|update_all|delete_all|exists\\?|lock|calculate|sum|average|minimum|maximum|select|rewhere|unscope|find_each_sql)$",
+   "args": [
+    0
+   ],
+   "scalar": true
+  },
+  {
+   "kind": "sql",
+   "re": "^(Sequel\\.(lit|function)|DB\\.(run|fetch|<<)|Arel\\.sql)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(File|IO|Dir|FileUtils|Pathname|Tempfile)\\.(read|write|open|new|readlines|foreach|delete|unlink|rm|rm_rf|rm_r|mv|cp|cp_r|exist\\?|file\\?|directory\\?|binread|binwrite|chmod|glob|entries|mkdir|mkdir_p|rename|copy|copy_file|ftype|stat|lstat|readlink|realpath|expand_path|zip|extract)$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^(send_file|send_data|render_file|File\\.expand_path|open|load|require|require_relative|autoload|Kernel\\.(open|load|require)|IO\\.read|YAML\\.load_file|YAML\\.safe_load_file|CSV\\.read|CSV\\.foreach|Zip::File\\.open|Rack::File\\.new|send_from_directory)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "path",
+   "re": "^render$",
+   "args": [
+    0
+   ],
+   "when": "(?i)(file:|template:|partial:|action:)"
+  },
+  {
+   "kind": "html",
+   "re": "^(raw|html_safe|safe_concat|concat|content_tag|link_to|javascript_tag|sanitize_skip)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "html",
+   "re": "\\.(html_safe|safe_concat)$",
+   "args": "recv"
+  },
+  {
+   "kind": "html",
+   "re": "^render$",
+   "args": [
+    0
+   ],
+   "when": "(?i)(html:|plain:|text:|body:|json:\\s*\\\"\\<)"
+  },
+  {
+   "kind": "tmpl",
+   "re": "^render$",
+   "args": [
+    0
+   ],
+   "when": "(?i)inline:"
+  },
+  {
+   "kind": "tmpl",
+   "re": "^(ERB\\.new|Liquid::Template\\.parse|Slim::Template\\.new|Haml::Engine\\.new|Tilt\\.new|Tilt::\\w+\\.new|ActionView::Template\\.new|render_to_string|render_template|Mustache\\.render|Erubi::Engine\\.new|Erubis::Eruby\\.new|Hamlit::Engine\\.new|Tilt\\[.*\\]\\.new)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "redirect",
+   "re": "^(redirect_to|redirect|redirect_back|Redirect|response\\.redirect|head|response\\.headers)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ssrf",
+   "re": "^(Net::HTTP\\.(get|get_response|post|post_form|start|get_print|new|Get\\.new|Post\\.new)|URI\\.(open|parse)|URI\\(\\)|HTTParty\\.\\w+|Faraday\\.\\w+|RestClient\\.\\w+|RestClient::Request\\.execute|Typhoeus\\.\\w+|Excon\\.\\w+|HTTP\\.(get|post|headers|timeout)|Curl::Easy\\.\\w+|OpenURI\\.\\w+|open-uri|Kernel\\.open|Down\\.(download|open)|Mechanize\\.new\\.get)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "deser",
+   "re": "^(Marshal\\.(load|restore)|YAML\\.(load|load_file|unsafe_load|unsafe_load_file|load_stream)|Psych\\.(load|unsafe_load|unsafe_load_file|load_stream)|Oj\\.(load|object_load)|JSON\\.(load|unsafe_load|parse)|CSV\\.load|Ox\\.(load|parse_obj)|MessagePack\\.unpack|Hash\\.from_xml)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "xpath",
+   "re": "(?i)(doc|xml|html|nokogiri|document|node|root)\\w*\\.(xpath|at_xpath|search|at)$|\\.(at_xpath|xpath)$",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "ldap",
+   "re": "(?i)ldap\\w*\\.(search|bind_as|add|modify|delete|bind)$|^Net::LDAP::Filter\\.\\w+$",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "kind": "xml",
+   "re": "^Nokogiri::(XML|HTML)(\\.parse)?$|^(REXML::Document\\.new|LibXML::XML::Document\\.\\w+)$",
+   "args": [
+    0
+   ],
+   "when": "(?i)noent|dtdload|NOENT"
+  },
+  {
+   "kind": "header",
+   "re": "^(response\\.headers|headers)\\[?",
+   "args": [
+    0
+   ]
+  },
+  {
+   "kind": "trust",
+   "re": "^session$",
+   "args": [
+    0
+   ]
+  }
+ ],
+ "assign_sinks": [
+  {
+   "kind": "trust",
+   "re": "^session\\["
+  },
+  {
+   "kind": "redirect",
+   "re": "^response\\.(location|headers\\[.[Ll]ocation.\\])$"
+  },
+  {
+   "kind": "html",
+   "re": "^response\\.body$"
+  }
+ ],
+ "sanitisers": [
+  {
+   "re": "^(ERB::Util\\.)?(h|html_escape|escape_html|html_escape_once|json_escape|u|url_encode)$|^(CGI\\.(escapeHTML|escape_html|escape|escapeURIComponent|escapeElement|h)|Rack::Utils\\.(escape_html|escape|escape_path)|Loofah\\.\\w+|Sanitize\\.(fragment|document|clean)|ActionController::Base\\.helpers\\.(sanitize|strip_tags|strip_links)|sanitize|strip_tags|strip_links|simple_format|sanitize_html|Nokogiri::HTML\\.fragment|ActionView::Base\\.full_sanitizer\\.sanitize|Rails::Html::\\w+\\.new\\.sanitize)$",
+   "kinds": [
+    "html",
+    "redirect",
+    "xpath",
+    "ldap",
+    "header"
+   ]
+  },
+  {
+   "re": "\\.(to_i|to_f|to_r|to_c|to_sym|to_s_safe|size|length|count|zero\\?|nil\\?|empty\\?|blank\\?|present\\?|positive\\?|negative\\?|even\\?|odd\\?)$|^(Integer|Float|Rational|Complex|Time\\.parse|Date\\.parse|SecureRandom\\.\\w+|Digest::\\w+\\.(hexdigest|digest|base64digest)|BCrypt::\\w+)$",
+   "kinds": [
+    "*"
+   ]
+  },
+  {
+   "re": "^(Shellwords\\.(escape|shellescape|join)|shellescape|Shellwords\\.escape|Open3\\.capture\\w+_safe)$|\\.shellescape$|\\.shelljoin$",
+   "kinds": [
+    "cmd"
+   ]
+  },
+  {
+   "re": "^(File\\.basename|File\\.extname|Pathname\\.new\\(\\)\\.basename|sanitize_filename)$",
+   "kinds": [
+    "path"
+   ]
+  },
+  {
+   "re": "(\\.sanitize_sql\\w*|\\.quote|\\.quote_string|\\.quote_column_name|\\.quote_table_name|connection\\.quote\\w*|ActiveRecord::Base\\.(sanitize_sql\\w*|connection\\.quote)|sanitize_sql_like|sanitize_sql_array|sanitize_sql_for_\\w+|ActiveRecord::Base\\.connection\\.quote)$",
+   "kinds": [
+    "sql"
+   ]
+  },
+  {
+   "re": "^(Net::LDAP::Filter\\.escape|Regexp\\.escape|Regexp\\.quote)$",
+   "kinds": [
+    "ldap",
+    "xpath"
+   ]
+  },
+  {
+   "re": "^(URI\\.encode_www_form_component|URI\\.encode_www_form|URI\\.escape|ERB::Util\\.url_encode|CGI\\.escape|Addressable::URI\\.encode_component)$",
+   "kinds": [
+    "html",
+    "redirect",
+    "xpath",
+    "ldap",
+    "header",
+    "path",
+    "sql",
+    "cmd"
+   ]
+  }
+ ]
+}
