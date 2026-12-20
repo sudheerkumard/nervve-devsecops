@@ -2,13 +2,55 @@
 # SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
 #
 # Time-boxed exception for the image scan. The bundled Trivy and Grype programs are upstream release binaries;
-# the newest releases still carry a Go networking library one patch behind the fix for CVE-2026-97044
-# (net/http denial of service). Both programs run here as short-lived command-line scans, are not started as
-# servers, and never listen on a port.
-# Scope is limited to those two paths. Remove this file when upstream ships a release built with the fixed library
-# (bump TRIVY_IMAGE / GRYPE_IMAGE in the Dockerfile); the entry expires on its own date so it cannot be forgotten.
+# the newest releases still carry a Go standard library and golang.org/x/net one patch behind the fixes for the
+# CVEs listed below (HTTP, multipart and proxy handling). Both programs run here as short-lived command-line scans,
+# are not started as servers, and never listen on a port.
+# Scope is limited to those two paths. Remove this file when upstream ships a release built with the fixed libraries
+# (bump TRIVY_IMAGE / GRYPE_IMAGE in the Dockerfile); every entry expires on its own date so it cannot be forgotten.
 vulnerabilities:
   - id: CVE-2026-97044
+    paths:
+      - usr/local/bin/trivy
+      - usr/local/bin/grype
+    expired_at: 2027-01-31
+    statement: Upstream scanner binaries; command-line use only, no listener; fixed release not yet published.
+  - id: CVE-2026-97047
+    paths:
+      - usr/local/bin/trivy
+      - usr/local/bin/grype
+    expired_at: 2027-01-31
+    statement: Upstream scanner binaries; command-line use only, no listener; fixed release not yet published.
+  - id: CVE-2026-97048
+    paths:
+      - usr/local/bin/trivy
+      - usr/local/bin/grype
+    expired_at: 2027-01-31
+    statement: Upstream scanner binaries; command-line use only, no listener; fixed release not yet published.
+  - id: CVE-2026-97049
+    paths:
+      - usr/local/bin/trivy
+      - usr/local/bin/grype
+    expired_at: 2027-01-31
+    statement: Upstream scanner binaries; command-line use only, no listener; fixed release not yet published.
+  - id: CVE-2026-97050
+    paths:
+      - usr/local/bin/trivy
+      - usr/local/bin/grype
+    expired_at: 2027-01-31
+    statement: Upstream scanner binaries; command-line use only, no listener; fixed release not yet published.
+  - id: CVE-2026-97051
+    paths:
+      - usr/local/bin/trivy
+      - usr/local/bin/grype
+    expired_at: 2027-01-31
+    statement: Upstream scanner binaries; command-line use only, no listener; fixed release not yet published.
+  - id: CVE-2026-97052
+    paths:
+      - usr/local/bin/trivy
+      - usr/local/bin/grype
+    expired_at: 2027-01-31
+    statement: Upstream scanner binaries; command-line use only, no listener; fixed release not yet published.
+  - id: CVE-2026-97053
     paths:
       - usr/local/bin/trivy
       - usr/local/bin/grype
