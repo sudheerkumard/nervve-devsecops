@@ -11,8 +11,8 @@
 # Release builds pin the base image by digest (ARG PY_BASE=python:3.12-slim@sha256:...) and are signed with cosign.
 ARG PY_BASE=python:3.12-slim
 # Deep-scanning toolchain (all open source, see THIRD-PARTY-NOTICES.md). Pinned; Opengrep binaries checked by SHA-256.
-ARG TRIVY_IMAGE=aquasec/trivy:0.76.2
-ARG GRYPE_IMAGE=anchore/grype:v0.122.1
+ARG TRIVY_IMAGE=aquasec/trivy:0.77.0
+ARG GRYPE_IMAGE=anchore/grype:v0.124.0
 
 FROM ${TRIVY_IMAGE} AS trivy
 FROM ${GRYPE_IMAGE} AS grype

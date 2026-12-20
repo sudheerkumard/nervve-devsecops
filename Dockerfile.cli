@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
 # RAT Flea DevSec CLI image for CI runners: built-in engines + the deep-scanning toolchain (Opengrep with the RAT Flea
 # rule pack, Trivy, Gitleaks, Checkov, Bandit, Cosign). Pin these base images by digest in your registry mirror.
-FROM aquasec/trivy:0.76.2 AS trivy
+FROM aquasec/trivy:0.77.0 AS trivy
 # Gitleaks (MIT) built from its release tag with a current Go toolchain and patched golang.org/x modules: the upstream
 # release binary is built with an older Go and older x/crypto, which the image scan rejects.
 FROM golang:1.27-alpine AS gitleaks
