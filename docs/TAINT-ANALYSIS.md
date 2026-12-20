@@ -24,6 +24,13 @@ The analysis runs inside the scan, on your runner or server, and needs no networ
 Other languages (Visual Basic, ColdFusion, COBOL, Delphi, RPG IV, shell, Lua, Perl and so on) use pattern rules, which
 read the source text and do not follow a value between statements. See [What we scan](WHAT-WE-SCAN.md).
 
+## Requirements
+
+The analysis for every language except Python uses tree-sitter grammars. They are included in the platform images and in
+`backend/requirements.txt` (hash-locked in `requirements.lock`). For the command-line tool install the extra:
+`pip install "ratflea-devsec[taint]"` (or `pip install ".[taint]"` from a checkout). Without the grammars the scan still runs
+and reports the other engines' findings, but those languages are not analysed for data flow.
+
 ## What it reports
 
 Each finding names the source (file and line), the call path between functions, and the sink, and carries a rule id of

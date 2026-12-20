@@ -78,7 +78,7 @@ COPY --from=advisories /out /opt/myelin/advisories
 COPY --from=licences /out/ /opt/myelin/advisories/
 COPY LICENSE THIRD-PARTY-NOTICES.md /usr/share/doc/nerve-myelin/
 COPY docs/legal /usr/share/doc/nerve-myelin/legal
-RUN pip install --no-cache-dir . && rm -rf /root/.cache
+RUN pip install --no-cache-dir ".[taint]" && rm -rf /root/.cache
 USER 10001
 WORKDIR /src
 # One-shot command-line tool: it runs and exits, so there is no service to probe.
