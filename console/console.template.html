@@ -504,7 +504,7 @@ svg text{fill:var(--tx3);font-size:10.5px;font-family:inherit}
 
 <script>
 const SNAPSHOT = /*__SNAPSHOT__*/null;
-const CFG = /*__CONFIG__*/null || {product: "RAT Flea DevSec", company: "RAT Flea Cyber", contact: {web: "https://github.com/sudheerkumard/nervve-devsecops", author: "Sudheer Kumar"}, confidentialityNotice: "Proprietary and confidential — RAT Flea DevSec, designed and developed by Sudheer Kumar; shown under NDA.", defaultTheme: "bright", defaultCustomer: {customer: "Your Organisation", industry: "Technology", devs: 0, presenter: ""}, api: {baseUrl: "", demoApiKey: ""}};
+const CFG = /*__CONFIG__*/null || {product: "RAT Flea DevSec", company: "RAT Flea Cyber", contact: {web: "https://github.com/sudheerkumard/nervve-devsecops", author: "Sudheer Kumar"}, confidentialityNotice: "Proprietary and confidential — RAT Flea DevSec, designed and developed by RAT Flea Cyber; shown under NDA.", defaultTheme: "bright", defaultCustomer: {customer: "Your Organisation", industry: "Technology", devs: 0, presenter: ""}, api: {baseUrl: "", demoApiKey: ""}};
 const API_KEY = CFG.api.demoApiKey, API_BASE = (CFG.api.baseUrl || "").replace(/\/$/, "");
 document.documentElement.dataset.theme = CFG.defaultTheme || "bright";
 let MODE = "snapshot", S = {}, AUTHMODE = "apikey", USER = null;   // AUTHMODE: apikey (demo) | session (enterprise SSO)
@@ -3123,9 +3123,9 @@ function applyCustomer() {
     $("#modeBanner").after(el);
   }
   const repo = (CFG.contact && CFG.contact.web) || "https://github.com/sudheerkumard/nervve-devsecops";
-  $("#sideFoot").innerHTML = `<b>RAT Flea DevSec</b> · Product designed and developed by ${esc(CFG.author || "Sudheer Kumar")} · `
+  $("#sideFoot").innerHTML = `<b>RAT Flea DevSec</b> · Designed and developed by <a href="https://ratfleacyber.com" target="_blank" rel="noopener">RAT Flea Cyber</a> · `
     + `<a href="${esc(repo)}" target="_blank" rel="noopener">${esc(repo.replace(/^https?:\/\//, ""))}</a><br>© ${new Date().getFullYear()} ${esc(CFG.author || "Sudheer Kumar")} · Open source (AGPL-3.0) · <a href="#" id="legalLnk">Licence</a>`;
-  $("#legalLnk").onclick = e => { e.preventDefault(); modal("Licence and copyright", `<p><b>RAT Flea DevSec Product designed and developed by ${esc(CFG.author || "Sudheer Kumar")}.</b><br>Copyright © 2026 ${esc(CFG.author || "Sudheer Kumar")}.</p>
+  $("#legalLnk").onclick = e => { e.preventDefault(); modal("Licence and copyright", `<p><b>RAT Flea DevSec — designed and developed by <a href="https://ratfleacyber.com" target="_blank" rel="noopener">RAT Flea Cyber</a>.</b><br>Copyright © 2026 ${esc(CFG.author || "Sudheer Kumar")}.</p>
     <p class="small">The RAT Flea DevSec Community edition is free and open-source software, licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). You may use, study, modify and share it under that licence.</p>
     <ul class="small"><li>Your source code, scan results and reports remain yours.</li>
     <li>If you modify RAT Flea DevSec and offer it to others over a network, the AGPL requires you to make your modified source available to them.</li>
