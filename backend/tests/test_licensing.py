@@ -82,6 +82,12 @@ def test_vendor_tool_keygen_issue_inspect():
             os.remove(pub)
 
 
+_ENTERPRISE_ONLY = pytest.mark.skipif(
+    not os.path.exists(os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "licensing", "myelin_license.py")),
+    reason="licence issuing is not part of the Community edition")
+
+
+@_ENTERPRISE_ONLY
 def test_trial_ends_and_locks_enterprise_but_keeps_community_working():
     t = lic(plan="enterprise", evaluation=True, grace_days=0, warn_days=5, expires_at="2026-11-29T00:00:00+00:00")
     live = L.evaluate(t, now=NOW, keys=KEYS)                       # day 14 of 15
@@ -104,6 +110,7 @@ def test_clock_guard_stops_rolling_the_clock_back(tmp_path):
     assert L.evaluate(t, now=g.now(), keys=KEYS).state == "trial_ended"
 
 
+@_ENTERPRISE_ONLY
 def test_trial_licence_must_be_bound_to_an_installation():
     r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "licensing", "myelin_license.py"),
                         "issue", "--key", "/nonexistent", "--licensee", "X", "--plan", "enterprise", "--trial"],

@@ -71,7 +71,7 @@ FROM ${PY_BASE} AS advisories
 ARG ADVISORY_PACK=1
 ARG PLATFORM_PACK=1
 COPY config/certs/ /tmp/extra-ca/
-COPY scripts/build_offline_pack.sh scripts/build_advisory_pack.py scripts/build_os_pack.py scripts/build_cpe_pack.py scripts/build_driver_pack.py /tmp/pack/
+COPY scripts/build_offline_pack.sh scripts/build_advisory_pack.py scripts/build_os_pack.py scripts/build_cpe_pack.py scripts/build_driver_pack.py scripts/fetch_osv_dumps.py /tmp/pack/
 COPY engine/myelin_engine/ospkg.py /tmp/engine/myelin_engine/ospkg.py
 RUN mkdir -p /out && if [ "$ADVISORY_PACK" = "1" ]; then \
       if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi; \
