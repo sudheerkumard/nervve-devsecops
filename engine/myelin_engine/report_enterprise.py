@@ -954,7 +954,7 @@ bears on a control; they do not constitute a certification or an auditor's opini
 team as part of the standard delivery process. That team validates each finding in the context of its environment, prioritises remediation
 according to the targets in section 7 and records accepted risks or false positives in RAT Flea DevSec, where every decision is audited.
 Product information: <a class="ext" href="{REPO_URL}" target="_blank" rel="noopener">{SITE}</a>.</p></div>
-<div class="endmark"><div>{logo_svg(26, fg="#0b2a4a", eye="#18a689")}<b>{_e(PRODUCT)}</b> · product designed and developed by Sudheer Kumar</div><div><a class="ext" href="{REPO_URL}" target="_blank" rel="noopener">{SITE}</a></div>
+<div class="endmark"><div>{logo_svg(26, fg="#0b2a4a", eye="#18a689")}<b>{_e(PRODUCT)}</b> · product designed and developed by <a href="https://ratfleacyber.com">RAT Flea Cyber</a></div><div><a class="ext" href="{REPO_URL}" target="_blank" rel="noopener">{SITE}</a></div>
 <div class="muted">{footer_class} · {rid}</div></div>
 </section>
 </div></body></html>"""

@@ -192,4 +192,4 @@ The DPDP operational provisions apply from {e(data['dpdp_effective'])} ({data['d
 <h2>What a scan cannot show</h2>
 <p>Policies, contracts with processors, backup and recovery arrangements, log retention and review, the breach-response process, independent audits and
 penetration tests. Controls marked "Your evidence needed" are those. {e(data['note'])}</p>
-<p class="muted">RAT Flea DevSec Product designed and developed by Sudheer Kumar.</p></div></body></html>"""
+<p class="muted">RAT Flea DevSec Product designed and developed by <a href="https://ratfleacyber.com">RAT Flea Cyber</a>.</p></div></body></html>"""

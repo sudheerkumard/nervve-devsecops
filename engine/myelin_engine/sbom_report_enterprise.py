@@ -343,5 +343,5 @@ which needs a separate review. Licence results follow the policy applied and the
 <section id="app" class="pb"><h2><span class="no">A</span>Appendix: all licences</h2>
 <table><tr><th>Component</th><th>Version</th><th>Licence</th><th>Status</th></tr>{app_rows}</table></section>
 
-<div class="foot">{PRODUCT} Product designed and developed by Sudheer Kumar · <a href="https://{SITE}">{SITE}</a></div>
+<div class="foot">{PRODUCT} Product designed and developed by <a href="https://ratfleacyber.com">RAT Flea Cyber</a> · <a href="https://{SITE}">{SITE}</a></div>
 </div></body></html>"""

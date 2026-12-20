@@ -17,7 +17,7 @@ def _rec():
 
 def test_sbom_report_structure_and_escaping():
     h = R.render(_rec(), issuer="Acme", prepared_for="Customers", audience="external")
-    for part in ("Document control", "Scope and method", "Limitations", "Raise requests to 2.20.0", "Sudheer Kumar"):
+    for part in ("Document control", "Scope and method", "Limitations", "Raise requests to 2.20.0", "RAT Flea Cyber"):
         assert part in h
     assert "pay<api>" not in h and "pay&lt;api&gt;" in h
     assert "a.cdx.json" not in h                      # internal file names stay out of the external edition
