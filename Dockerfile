@@ -11,11 +11,34 @@
 # Release builds pin the base image by digest (ARG PY_BASE=python:3.12-slim@sha256:...) and are signed with cosign.
 ARG PY_BASE=python:3.12-slim
 # Deep-scanning toolchain (all open source, see THIRD-PARTY-NOTICES.md). Pinned; Opengrep binaries checked by SHA-256.
-ARG TRIVY_IMAGE=aquasec/trivy:0.77.0
-ARG GRYPE_IMAGE=anchore/grype:v0.124.0
-
-FROM ${TRIVY_IMAGE} AS trivy
-FROM ${GRYPE_IMAGE} AS grype
+# Trivy (Apache-2.0) and Grype (Apache-2.0) built from their release tags with a current Go toolchain and patched
+# golang.org/x modules: the upstream release binaries carry a Go standard library and x/net that the image scan rejects.
+FROM golang:1.27-alpine AS gotools
+ARG TRIVY_VERSION=0.77.0
+ARG GRYPE_VERSION=0.124.0
+COPY config/certs/ /tmp/extra-ca/
+RUN for cert in /tmp/extra-ca/*.crt; do \
+      [ -f "$cert" ] || continue; \
+      printf '\n' >> /etc/ssl/certs/ca-certificates.crt; \
+      cat "$cert" >> /etc/ssl/certs/ca-certificates.crt; \
+    done
+# build-only stage (nothing from apk reaches the final image)
+# hadolint ignore=DL3018
+RUN apk add --no-cache git ca-certificates \
+ && if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
+ENV CGO_ENABLED=0 GOFLAGS=-mod=mod
+RUN git clone --depth 1 --branch "v${GRYPE_VERSION}" https://github.com/anchore/grype /src/grype
+WORKDIR /src/grype
+RUN go get golang.org/x/net@latest golang.org/x/crypto@latest golang.org/x/text@latest golang.org/x/sys@latest \
+      github.com/klauspost/compress@latest \
+ && go build -trimpath -ldflags "-s -w -X main.version=v${GRYPE_VERSION}" -o /usr/bin/grype ./cmd/grype \
+ && /usr/bin/grype version
+RUN git clone --depth 1 --branch "v${TRIVY_VERSION}" https://github.com/aquasecurity/trivy /src/trivy
+WORKDIR /src/trivy
+RUN go get golang.org/x/net@latest golang.org/x/crypto@latest golang.org/x/text@latest golang.org/x/sys@latest \
+      github.com/klauspost/compress@latest \
+ && go build -trimpath -ldflags "-s -w -X github.com/aquasecurity/trivy/pkg/version/app.ver=${TRIVY_VERSION}" -o /usr/bin/trivy ./cmd/trivy \
+ && /usr/bin/trivy --version
 # Gitleaks (MIT) built from its release tag with a current Go toolchain and patched golang.org/x modules: the upstream
 # release binary is built with an older Go and older x/crypto, which the image scan rejects.
 FROM golang:1.27-alpine AS gitleaks
@@ -125,8 +148,8 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 COPY --from=build /usr/local/share/ca-certificates/ /usr/local/share/ca-certificates/
 RUN update-ca-certificates >/dev/null
 COPY --from=build /venv /venv
-COPY --from=trivy /usr/local/bin/trivy /usr/local/bin/trivy
-COPY --from=grype /grype /usr/local/bin/grype
+COPY --from=gotools /usr/bin/trivy /usr/local/bin/trivy
+COPY --from=gotools /usr/bin/grype /usr/local/bin/grype
 COPY --from=gitleaks /usr/bin/gitleaks /usr/local/bin/gitleaks
 COPY --from=scanners /usr/local/bin/opengrep /usr/local/bin/opengrep
 COPY --from=scanners /opt/checkov /opt/checkov
