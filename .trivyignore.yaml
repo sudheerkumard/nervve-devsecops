@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+#
+# Time-boxed exception for the image scan. The bundled Trivy and Grype programs are upstream release binaries;
+# the newest releases still carry a Go networking library one patch behind the fix for CVE-2026-97044
+# (net/http denial of service). Both programs run here as short-lived command-line scans, are not started as
+# servers, and never listen on a port.
+# Scope is limited to those two paths. Remove this file when upstream ships a release built with the fixed library
+# (bump TRIVY_IMAGE / GRYPE_IMAGE in the Dockerfile); the entry expires on its own date so it cannot be forgotten.
+vulnerabilities:
+  - id: CVE-2026-97044
+    paths:
+      - usr/local/bin/trivy
+      - usr/local/bin/grype
+    expired_at: 2027-01-31
+    statement: Upstream scanner binaries; command-line use only, no listener; fixed release not yet published.
