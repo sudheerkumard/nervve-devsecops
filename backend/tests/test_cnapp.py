@@ -281,12 +281,23 @@ def test_inventory_upload_then_fix_closes_the_finding():
     assert bad.status_code == 400
 
 
+def _fresh_runtime_events():
+    """The demo events carry fixed dates; re-date them to now so the retention window never ages the test out."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    events = json.loads(_read("runtime-events.json"))
+    for e in events:
+        e["time"] = now
+    return events
+
+
 def test_runtime_endpoint_accepts_a_falcosidekick_event_and_json_lines():
     c = TestClient(main.app)
-    falco = json.loads(_read("runtime-events.json"))[1]
+    events = _fresh_runtime_events()
+    falco = events[1]
     r = c.post("/api/v1/runtime/events?cluster=test-cluster", headers=H, content=json.dumps(falco))
     assert r.status_code == 200 and r.json()["received"] == 1
-    lines = "\n".join(json.dumps(e) for e in json.loads(_read("runtime-events.json"))[3:])
+    lines = "\n".join(json.dumps(e) for e in events[3:])
     r2 = c.post("/api/v1/runtime/events?cluster=test-cluster", headers=H, content=lines).json()
     assert r2["received"] == 2
     again = c.post("/api/v1/runtime/events?cluster=test-cluster", headers=H, content=json.dumps(falco)).json()
