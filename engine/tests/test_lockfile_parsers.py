@@ -127,10 +127,13 @@ groups = ["dev"]
     assert ("nuget", "NUnit", "3.14.0", "dev") in found
 
 
-def test_grype_is_selected_for_source_dependency_scans():
+def test_grype_runs_for_source_dependency_scans_only_when_requested(monkeypatch):
     from myelin_engine import orchestrator
 
     inventory = {"languages": {"Python": 2}, "manifests": ["poetry.lock"], "files": 3}
+    monkeypatch.delenv("MYELIN_SCA_ENGINE", raising=False)
+    assert not orchestrator._applies("grype", inventory, ["sca"])         # the built-in engine matches packages by default
+    monkeypatch.setenv("MYELIN_SCA_ENGINE", "grype")
     assert orchestrator._applies("grype", inventory, ["sca"])
     assert not orchestrator._applies("grype", inventory, ["secrets"])
     assert not orchestrator._applies("grype", {**inventory, "manifests": []}, ["sca"])
