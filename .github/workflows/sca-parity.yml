@@ -1,0 +1,44 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# Measures the built-in package matching against Trivy on a list of public projects (scripts/parity/projects.txt).
+# Output is a table in the run summary plus per-project JSON in the artifact. It is a measurement, not a gate:
+# read the "only theirs" lists before concluding anything.
+name: sca-parity
+on:
+  workflow_dispatch:
+  schedule: [{cron: "47 4 * * 3"}]          # Wednesdays 04:47 UTC, after the weekly pack build
+permissions: { contents: read }
+concurrency: { group: sca-parity, cancel-in-progress: false }
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with: { python-version: "3.12" }
+      - name: Install the engine and Trivy
+        run: |
+          pip install --quiet -r backend/requirements.txt pyyaml
+          go install github.com/aquasecurity/trivy/cmd/trivy@v0.77.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Scan each project with both
+        run: |
+          mkdir -p out work
+          export PYTHONPATH="$PWD/engine"
+          grep -v '^\s*#' scripts/parity/projects.txt | grep -v '^\s*$' | while read -r repo; do
+            name="$(echo "$repo" | tr / _)"
+            rm -rf "work/$name"
+            git clone -q --depth 1 "https://github.com/$repo" "work/$name" || { echo "skip $repo (clone failed)"; continue; }
+            python -m myelin_engine.cli scan "work/$name" --engines sca --builtin-only --fail-on never --json "out/$name.ours.json" >/dev/null 2>&1 || true
+            trivy fs --quiet --scanners vuln --format json -o "out/$name.trivy.json" "work/$name" >/dev/null 2>&1 || true
+            [ -s "out/$name.ours.json" ] && [ -s "out/$name.trivy.json" ] \
+              && python scripts/sca_parity.py "out/$name.ours.json" "out/$name.trivy.json" --json "out/$name.parity.json" >/dev/null \
+              || echo "no comparison for $repo"
+            rm -rf "work/$name"
+          done
+      - name: Summarise
+        run: |
+          { echo "### Package matching vs Trivy"; echo; python scripts/sca_parity.py --summarize out; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: { name: sca-parity, path: out, retention-days: 30 }

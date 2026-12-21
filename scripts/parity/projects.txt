@@ -1,0 +1,31 @@
+# Public projects used to measure package matching against another scanner: one "owner/name" per line.
+# Chosen for lockfile variety (npm, PyPI, Maven, Go, Composer, RubyGems, NuGet, Cargo) and a mix of deliberately
+# vulnerable training apps and ordinary maintained projects. Each is cloned at its default branch, depth 1.
+OWASP/NodeGoat
+juice-shop/juice-shop
+WebGoat/WebGoat
+digininja/DVWA
+appsecco/dvna
+OWASP/railsgoat
+SasanLabs/VulnerableApp
+expressjs/express
+pallets/flask
+psf/requests
+django/django
+fastapi/fastapi
+spring-projects/spring-petclinic
+apache/commons-lang
+google/guava
+gin-gonic/gin
+spf13/cobra
+prometheus/client_golang
+laravel/laravel
+symfony/demo
+rails/rails
+sinatra/sinatra
+dotnet/eShop
+serilog/serilog
+BurntSushi/ripgrep
+serde-rs/serde
+facebook/react
+vuejs/core
