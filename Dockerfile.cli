@@ -1,25 +1,8 @@
 # Copyright (c) 2026 Sudheer Kumar.
 # SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
 # RAT Flea DevSec CLI image for CI runners: built-in engines + the deep-scanning toolchain (Opengrep with the RAT Flea
-# rule pack, Trivy, Gitleaks, Checkov, Bandit, Cosign). Pin these base images by digest in your registry mirror.
+# rule pack, Trivy, Checkov, Bandit, Cosign). Pin these base images by digest in your registry mirror.
 FROM aquasec/trivy:0.77.0 AS trivy
-# Gitleaks (MIT) built from its release tag with a current Go toolchain and patched golang.org/x modules: the upstream
-# release binary is built with an older Go and older x/crypto, which the image scan rejects.
-FROM golang:1.27-alpine AS gitleaks
-ARG GITLEAKS_VERSION=8.30.1
-COPY config/certs/ /tmp/extra-ca/
-# build-only stage (nothing from apk reaches the final image); the Go toolchain image is pinned by tag
-# hadolint ignore=DL3018
-RUN apk add --no-cache git ca-certificates \
- && if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi \
- && git clone --depth 1 --branch "v${GITLEAKS_VERSION}" https://github.com/gitleaks/gitleaks /src
-WORKDIR /src
-RUN go get golang.org/x/crypto@latest golang.org/x/text@latest golang.org/x/net@latest golang.org/x/sys@latest \
-      github.com/klauspost/compress@latest \
- && go mod tidy \
- && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/zricethezav/gitleaks/v8/version.Version=v${GITLEAKS_VERSION}" \
-      -o /usr/bin/gitleaks . \
- && /usr/bin/gitleaks version
 FROM gcr.io/projectsigstore/cosign:v2.4.1 AS cosign
 # ---------- advisory pack: offline vulnerability data for every component type (see docs/OFFLINE-ADVISORY-PACK.md) ----------
 # --build-arg ADVISORY_PACK=0 leaves it out; PLATFORM_PACK=0 keeps only application ecosystems (no OS, NVD, drivers)
@@ -48,9 +31,9 @@ RUN mkdir -p /out && if [ "$LICENCE_REFRESH" = "1" ]; then \
 # myelin:ignore[NM-IAC-011] -- batch CLI image: runs one scan and exits, there is no long-running service to health-check
 FROM python:3.12-slim
 ARG TARGETARCH
-ARG OPENGREP_VERSION=1.33.1
-ARG OPENGREP_SHA256_AMD64=46e8133cc490f9f50518061590ce2f6be5a08afaeda034471c0ceda4b3899808
-ARG OPENGREP_SHA256_ARM64=d1433f63a90b8bc0b6ad4b498a13b372b856ce9a754a43484ba4920fe2d76dcf
+ARG OPENGREP_VERSION=1.33.0
+ARG OPENGREP_SHA256_AMD64=2545812755572e1355ea60f96288f82a26eebed7fc8b512430d49d5667214c24
+ARG OPENGREP_SHA256_ARM64=d58d332649c347678431647661d83f151aa81a0871648228e16a5767117dff92
 ENV PIP_CERT=/etc/ssl/certs/ca-certificates.crt SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt MYELIN_CACHE_DIR=/tmp/myelin-cache
 # Networks that inspect HTTPS: trust the company root certificates placed in config/certs (see its README)
 COPY config/certs/ /tmp/extra-ca/
@@ -66,10 +49,9 @@ RUN case "${TARGETARCH:-amd64}" in \
  && python -c "import urllib.request,sys;urllib.request.urlretrieve(sys.argv[1], '/usr/local/bin/opengrep')" \
       "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/${asset}" \
  && echo "${sum}  /usr/local/bin/opengrep" | sha256sum -c - && chmod 0555 /usr/local/bin/opengrep
-RUN python -m venv /opt/checkov && /opt/checkov/bin/pip install --no-cache-dir "checkov==3.4.15" \
+RUN python -m venv /opt/checkov && /opt/checkov/bin/pip install --no-cache-dir "checkov==3.4.11" \
  && ln -s /opt/checkov/bin/checkov /usr/local/bin/checkov && useradd -u 10001 -m myelin
 COPY --from=trivy /usr/local/bin/trivy /usr/local/bin/trivy
-COPY --from=gitleaks /usr/bin/gitleaks /usr/local/bin/gitleaks
 COPY --from=cosign /ko-app/cosign /usr/local/bin/cosign
 WORKDIR /opt/myelin
 COPY pyproject.toml .

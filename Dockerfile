@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Sudheer Kumar.
 # SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
 # RAT Flea DevSec Platform API + console — hardened multi-stage image, with the deep-scanning toolchain
-# (Opengrep + RAT Flea rule pack, Trivy, Gitleaks, Checkov, Bandit) so repository scans run every engine.
+# (Opengrep + RAT Flea rule pack, Trivy, Checkov, Bandit) so repository scans run every engine.
 #
 #   docker build -t ghcr.io/sudheerkumard/nerve-myelin:1.10.0 .
 #   docker run ... ghcr.io/sudheerkumard/nerve-myelin:1.10.0            # API (default)
@@ -39,38 +39,13 @@ RUN go get golang.org/x/net@latest golang.org/x/crypto@latest golang.org/x/text@
       github.com/klauspost/compress@latest \
  && go build -trimpath -ldflags "-s -w -X github.com/aquasecurity/trivy/pkg/version/app.ver=${TRIVY_VERSION}" -o /usr/bin/trivy ./cmd/trivy \
  && /usr/bin/trivy --version
-# Gitleaks (MIT) built from its release tag with a current Go toolchain and patched golang.org/x modules: the upstream
-# release binary is built with an older Go and older x/crypto, which the image scan rejects.
-FROM golang:1.27-alpine AS gitleaks
-ARG GITLEAKS_VERSION=8.30.1
-COPY config/certs/ /tmp/extra-ca/
-# Trust the configured roots before apk contacts an HTTPS mirror. The base image already includes the CA bundle;
-# update-ca-certificates is installed by apk, so bootstrap trust by appending PEM files to the existing bundle.
-RUN for cert in /tmp/extra-ca/*.crt; do \
-      [ -f "$cert" ] || continue; \
-      printf '\n' >> /etc/ssl/certs/ca-certificates.crt; \
-      cat "$cert" >> /etc/ssl/certs/ca-certificates.crt; \
-    done
-# build-only stage (nothing from apk reaches the final image); the Go toolchain image is pinned by tag
-# hadolint ignore=DL3018
-RUN apk add --no-cache git ca-certificates \
- && if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
-RUN git clone --depth 1 --branch "v${GITLEAKS_VERSION}" https://github.com/gitleaks/gitleaks /src
-WORKDIR /src
-RUN go get golang.org/x/crypto@latest golang.org/x/text@latest golang.org/x/net@latest golang.org/x/sys@latest \
-      github.com/klauspost/compress@latest \
- && go mod tidy \
- && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/zricethezav/gitleaks/v8/version.Version=v${GITLEAKS_VERSION}" \
-      -o /usr/bin/gitleaks . \
- && /usr/bin/gitleaks version
-
 # ---------- scanners stage: Opengrep (LGPL-2.1) and Checkov (Apache-2.0) in their own virtualenv ----------
 FROM ${PY_BASE} AS scanners
 ARG TARGETARCH
-ARG OPENGREP_VERSION=1.33.1
-ARG OPENGREP_SHA256_AMD64=46e8133cc490f9f50518061590ce2f6be5a08afaeda034471c0ceda4b3899808
-ARG OPENGREP_SHA256_ARM64=d1433f63a90b8bc0b6ad4b498a13b372b856ce9a754a43484ba4920fe2d76dcf
-ARG CHECKOV_VERSION=3.4.15
+ARG OPENGREP_VERSION=1.33.0
+ARG OPENGREP_SHA256_AMD64=2545812755572e1355ea60f96288f82a26eebed7fc8b512430d49d5667214c24
+ARG OPENGREP_SHA256_ARM64=d58d332649c347678431647661d83f151aa81a0871648228e16a5767117dff92
+ARG CHECKOV_VERSION=3.4.11
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_CERT=/etc/ssl/certs/ca-certificates.crt
 COPY config/certs/ /tmp/extra-ca/
 RUN if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
@@ -150,11 +125,10 @@ RUN update-ca-certificates >/dev/null
 COPY --from=build /venv /venv
 COPY --from=gotools /usr/bin/trivy /usr/local/bin/trivy
 COPY --from=gotools /usr/bin/grype /usr/local/bin/grype
-COPY --from=gitleaks /usr/bin/gitleaks /usr/local/bin/gitleaks
 COPY --from=scanners /usr/local/bin/opengrep /usr/local/bin/opengrep
 COPY --from=scanners /opt/checkov /opt/checkov
 RUN ln -s /opt/checkov/bin/checkov /usr/local/bin/checkov \
- && trivy --version >/dev/null && grype version >/dev/null && gitleaks version >/dev/null && checkov --version >/dev/null
+ && trivy --version >/dev/null && grype version >/dev/null && checkov --version >/dev/null
 WORKDIR /opt/myelin
 COPY --chown=root:root engine engine
 COPY --chown=root:root backend backend

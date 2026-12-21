@@ -223,7 +223,7 @@ def cmd_quickstart(a):
     print(f"\n  First result in {secs:.0f} seconds.  Report: {ns.report}")
     if not a.full:
         print("  Quick mode used the bundled rules only. `myelin quickstart --full` also runs Opengrep, Trivy, Checkov and "
-              "Gitleaks when they are installed (slower); the report's coverage section says what each run examined.")
+              "git-history secret scanning (slower); the report's coverage section says what each run examined.")
     print("  Next:  add it to a pipeline  →  myelin scan . --fail-on block   (docs: Add to your pipeline)")
     print("         keep results in a console  →  set MYELIN_SERVER and MYELIN_API_KEY, then scan again")
     return 0

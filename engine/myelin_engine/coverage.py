@@ -217,10 +217,10 @@ def build(inv: dict, engines: list[str], tools_used: list[str], findings: list[d
                      "depth": "Known-malicious and typosquatted packages, install scripts, dependency confusion",
                      "tools": [{"name": "RAT Flea supply-chain rules", "version": ""}]}
     # Secrets: every repository has files
-    sec_tools = ["RAT Flea secret rules"] + [t for t in ("gitleaks", "trivy") if t in tools_used
+    sec_tools = ["RAT Flea secret rules"] + [t for t in ("myelin-history", "gitleaks", "trivy") if t in tools_used
                                                  and (t != "trivy" or "secrets" in run_info.get(t, {}).get("domains", ["secrets"]))]
     cov["secrets"] = {"applicable": inv.get("files", 0) > 0, "assessed": "secrets" in engines and inv.get("files", 0) > 0,
-                      "examined": f"{inv.get('files', 0)} files" + (" and git history" if inv.get("git_history") and not errors.get("gitleaks") else ""),
+                      "examined": f"{inv.get('files', 0)} files" + (" and git history" if inv.get("git_history") and not errors.get("gitleaks") and not errors.get("myelin-history") else ""),
                       "depth": "Credentials, keys and tokens, with high-entropy and provider-format detection",
                       "tools": tools_for(sec_tools)}
     iac_tools = ["RAT Flea IaC rules"] + [t for t in ("checkov", "trivy") if t in tools_used
@@ -315,7 +315,7 @@ TESTING_MATRIX = [
     ("Software composition analysis (SCA)", "covered", "sca",
      "Direct and transitive dependencies from lock files, manifests and binaries; function-level reachability; VEX."),
     ("Secrets detection", "covered", "secrets",
-     "Provider-format and entropy rules in code and configuration; git history with gitleaks; optional live validation."),
+     "Provider-format and entropy rules in code and configuration; git history (built in); optional live validation."),
     ("Infrastructure as Code", "covered", "iac",
      "Terraform, CloudFormation, ARM, Bicep, Kubernetes, Helm, Dockerfile, Compose, Ansible and Pulumi."),
     ("Container image scanning", "covered", "container", "OS and language packages, binaries, end of life and secrets in layers."),

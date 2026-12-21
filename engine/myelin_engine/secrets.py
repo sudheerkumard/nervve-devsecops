@@ -9,9 +9,7 @@ from . import secret_validation
 
 PATTERNS = [
     ("NM-SEC-001", "AWS Access Key ID", r"\b(AKIA|ASIA)[0-9A-Z]{16}\b", "critical"),
-    ("NM-SEC-002", "GitHub Personal Access Token", r"\bgh[pousr]_[A-Za-z0-9]{36,}\b|"
-     # GitHub App installation tokens, GITHUB_TOKEN included, are ghs_<app id>_<JWT> since 2026
-     r"\bghs_\d{1,12}_eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}", "critical"),
+    ("NM-SEC-002", "GitHub Personal Access Token", r"\bgh[pousr]_[A-Za-z0-9]{36,}\b", "critical"),
     ("NM-SEC-003", "GitHub fine-grained PAT", r"\bgithub_pat_[A-Za-z0-9_]{60,}\b", "critical"),
     ("NM-SEC-004", "Slack token", r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b", "high"),
     ("NM-SEC-005", "Private key", r"-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----", "critical"),
@@ -77,7 +75,6 @@ PATTERNS = [
     ("NM-SEC-060", "AI provider key (Groq, Mistral, Cohere, Replicate, Perplexity, xAI)",
      r"\bgsk_[A-Za-z0-9]{52}\b|\br8_[A-Za-z0-9]{37}\b|\bpplx-[A-Za-z0-9]{48}\b|\bxai-[A-Za-z0-9]{80}\b", "critical"),
     ("NM-SEC-061", "Cloudflare Access service token secret", r"\bcfast_[A-Za-z0-9]{48}\b", "critical"),
-    ("NM-SEC-062", "Vercel access token or API key", r"\bvc[par]_[A-Za-z0-9]{56}\b|\bvc[ik]_[A-Za-z0-9]{24,}\b", "critical"),
     ("NM-SEC-009", "JWT", r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b", "medium"),
     ("NM-SEC-010", "Generic credential assignment",
      r"(?i)\b(password|passwd|secret|api[_-]?key|token)\b\s*[:=]\s*['\"]([^'\"\s]{8,})['\"]", "high"),
@@ -218,6 +215,82 @@ def _group(found: list[dict]) -> list[dict]:
         by[key] = f
         out.append(f)
     return out
+
+
+# ------------------------------------------------------------------ git history scanner (built in)
+# Reads the added lines of every commit with plain `git log -p` and applies the same patterns as the working-tree scan,
+# so a credential that was committed and later deleted is still found. Output uses the record shape that
+# consolidate_gitleaks and normalize.gitleaks already understand: one finding per distinct secret, every commit listed.
+_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
+def scan_history(root: str, max_commits: int = 3000, max_seconds: int = 180) -> list[dict]:
+    """Scan git history for secrets. Raises RuntimeError when git cannot read the repository, so the caller reports
+    the failure instead of showing a clean result."""
+    import subprocess
+    import time
+    if not os.path.isdir(os.path.join(root, ".git")):
+        return []
+    argv = ["git", "-C", root, "-c", "core.quotepath=off", "log", "--all", "--no-color", "--no-ext-diff", "--no-renames",
+            "-p", "-U0", f"--max-count={int(max_commits)}", "--format=@@COMMIT %H %aI"]
+    try:
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        raise RuntimeError(f"git is not available: {e}") from e
+    deadline = time.monotonic() + max_seconds
+    found, commit, date, path, lineno, skip = [], "", "", "", 0, True
+    seen = set()
+    for raw in proc.stdout:                                               # type: ignore[union-attr]
+        if time.monotonic() > deadline:
+            proc.kill()
+            break
+        line = raw.decode("utf-8", errors="ignore").rstrip("\n")
+        if line.startswith("@@COMMIT "):
+            parts = line.split(" ", 2)
+            commit, date = parts[1], parts[2] if len(parts) > 2 else ""
+            continue
+        if line.startswith("+++ "):
+            tgt = line[4:]
+            path = tgt[2:] if tgt.startswith("b/") else ""
+            segs = path.split("/")
+            skip = (not path or any(s in SKIP_DIRS for s in segs[:-1])
+                    or os.path.splitext(path)[1].lower() in SKIP_EXT)
+            continue
+        m = _HUNK.match(line)
+        if m:
+            lineno = int(m.group(1))
+            continue
+        if line.startswith("+") and not line.startswith("+++"):
+            body = line[1:]
+            n, lineno = lineno, lineno + 1
+            if skip or len(body) > 2000 or len(body) < 8:
+                continue
+            for rid, title, rx, sev in COMPILED:
+                mm = rx.search(body)
+                if not mm:
+                    continue
+                val = mm.group(mm.lastindex or 0)
+                if PLACEHOLDERS.search(val) or val in KNOWN_PUBLIC or any(k in body for k in KNOWN_PUBLIC):
+                    continue
+                if rid == "NM-SEC-010" and entropy(val) < 3.0:
+                    continue
+                key = (rid, val, path, commit)
+                if key in seen:
+                    continue
+                seen.add(key)
+                found.append({"RuleID": rid, "Description": title, "Secret": val, "File": path, "StartLine": n,
+                              "Commit": commit, "Date": date, "Entropy": round(entropy(val), 2),
+                              "_provider": sev == "critical" or rid in secret_validation.HIGH_CONFIDENCE,
+                              "_source": "myelin-history"})
+    try:
+        proc.stdout.close()                                                # type: ignore[union-attr]
+        rc = proc.wait(timeout=10)
+    except Exception:  # noqa: BLE001
+        proc.kill()
+        rc = 0
+    if rc not in (0, -9) and not found:
+        raise RuntimeError(f"git log exited with code {rc}")
+    return consolidate_gitleaks(found, root)
 
 
 # ------------------------------------------------------------------ Gitleaks consolidation

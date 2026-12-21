@@ -1,0 +1,147 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+#
+# RAT Flea DevSec — light core (single host, about 4 GB of memory at rest):
+#   PostgreSQL 16 (RLS)  ·  migrations  ·  API  ·  worker
+#
+# Sign-in uses the customer's own OIDC provider (Entra ID, Okta, Google, Keycloak …) from config/backend/identity-providers.yaml,
+# and the customer's reverse proxy provides TLS in front of 127.0.0.1:8080. Nothing else starts: no bundled identity server, secret
+# vault, edge proxy or dynamic-scan daemon. Add them only when they are needed:
+#   --profile vault   OpenBao, for private-repository tokens and live-scan test accounts
+#   --profile dast    OWASP ZAP for deep dynamic scans (start it for a scan, stop it afterwards)
+#
+#   cp config/backend/enterprise.env.example config/backend/enterprise.env   # fill secrets (scripts/ops/gen-secrets.sh)
+#   cp config/backend/identity-providers.yaml config/backend/identity-providers.local.yaml   # set issuer, client id, role mapping
+#   docker compose -f docker-compose.lite.yml --env-file config/backend/enterprise.env up -d
+#
+# Scanners (Trivy, Grype, Checkov, Opengrep) are inside the API image and start only while a scan runs; the built-in secret,
+# history, SAST, taint, licence and version engines need no extra process. See docs/LITE-INSTALL.md.
+name: nerve-myelin-lite
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+x-image: &image ghcr.io/sudheerkumard/nerve-myelin:1.10.0
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: myelin
+      POSTGRES_USER: myelin_owner
+      POSTGRES_PASSWORD: ${MYELIN_DB_OWNER_PASSWORD:?set in enterprise.env}
+      MYELIN_DB_APP_PASSWORD: ${MYELIN_DB_APP_PASSWORD:?set in enterprise.env}
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=60", "-c", "work_mem=8MB"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/compose/postgres-init-lite.sh:/myelin-init/10-myelin.sh:ro
+    entrypoint: ["sh", "-c", "mkdir -p /docker-entrypoint-initdb.d && tr -d '\\r' < /myelin-init/10-myelin.sh > /docker-entrypoint-initdb.d/10-myelin.sh && exec docker-entrypoint.sh \"$$@\"", "--"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U myelin_owner -d myelin"], interval: 5s, retries: 30, start_period: 20s }
+    deploy: { resources: { limits: { memory: 1g } } }
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    networks: [data]
+
+  migrate:
+    image: *image
+    command: ["migrate"]
+    environment:
+      MYELIN_MIGRATIONS_DATABASE_URL: postgresql+psycopg://myelin_owner:${MYELIN_DB_OWNER_PASSWORD}@postgres:5432/myelin
+      MYELIN_APP_LOGIN: myelin_api
+      MYELIN_LICENSE: ${MYELIN_LICENSE:-}
+    depends_on: { postgres: { condition: service_healthy } }
+    <<: *hardening
+    restart: "no"
+    tmpfs: [/tmp]
+    networks: [data]
+
+  myelin-api:
+    image: *image
+    command: ["api"]
+    ports: ["127.0.0.1:8080:8080"]           # put your TLS reverse proxy in front of this port
+    environment:
+      MYELIN_MODE: enterprise
+      MYELIN_WORKERS: ${MYELIN_WORKERS:-1}   # one API process is enough for a pilot; raise with the number of concurrent users
+      MYELIN_DATABASE_URL: postgresql+psycopg://myelin_api:${MYELIN_DB_APP_PASSWORD}@postgres:5432/myelin
+      MYELIN_IDP_CONFIG: /etc/myelin/identity-providers.yaml
+      MYELIN_PUBLIC_URL: ${MYELIN_PUBLIC_URL:?https URL users open, set in enterprise.env}
+      MYELIN_CORS: ${MYELIN_PUBLIC_URL}
+      MYELIN_DEMO_OPEN: "false"
+      MYELIN_TRUSTED_PROXIES: ${MYELIN_TRUSTED_PROXIES:-*}
+      MYELIN_SESSION_SECRET: ${MYELIN_SESSION_SECRET:?}
+      MYELIN_API_KEY_PEPPER: ${MYELIN_API_KEY_PEPPER:?}
+      MYELIN_EVIDENCE_SIGNING_KEY: ${MYELIN_EVIDENCE_SIGNING_KEY:?}
+      MYELIN_OIDC_CLIENT_SECRET: ${MYELIN_OIDC_CLIENT_SECRET:-}
+      MYELIN_LICENSE: ${MYELIN_LICENSE:-}
+      MYELIN_EVIDENCE_STORE: file:///var/lib/myelin/evidence
+      MYELIN_ZAP_URL: ${MYELIN_ZAP_URL:-}
+      MYELIN_ZAP_API_KEY: ${MYELIN_ZAP_API_KEY:-}
+      VAULT_ADDR: ${VAULT_ADDR:-}
+      VAULT_TOKEN_FILE: ${VAULT_TOKEN_FILE:-}
+    volumes:
+      - ${MYELIN_IDP_FILE:-./config/backend/identity-providers.yaml}:/etc/myelin/identity-providers.yaml:ro
+      - ./config/certs:/usr/local/share/ca-certificates/company:ro
+      - evidence:/var/lib/myelin/evidence
+      - scancache:/var/lib/myelin/cache
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    deploy: { resources: { limits: { memory: 3g } } }
+    <<: *hardening
+    tmpfs: [/tmp]
+    networks: [data, edge]
+
+  myelin-worker:
+    image: *image
+    command: ["worker"]
+    environment:
+      MYELIN_MODE: enterprise
+      MYELIN_DATABASE_URL: postgresql+psycopg://myelin_api:${MYELIN_DB_APP_PASSWORD}@postgres:5432/myelin
+      MYELIN_WORKER_TENANT_IDS: ${MYELIN_WORKER_TENANT_IDS:-}
+      MYELIN_WORKER_POLL_SECONDS: ${MYELIN_WORKER_POLL_SECONDS:-5}
+      MYELIN_WORKER_LEASE_SECONDS: ${MYELIN_WORKER_LEASE_SECONDS:-900}
+      MYELIN_WORKER_MAX_ATTEMPTS: ${MYELIN_WORKER_MAX_ATTEMPTS:-5}
+      NVD_API_KEY: ${NVD_API_KEY:-}
+      GITHUB_ADVISORY_TOKEN: ${GITHUB_ADVISORY_TOKEN:-}
+    profiles: ["worker"]     # enable once MYELIN_WORKER_TENANT_IDS lists the provisioned tenants
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    deploy: { resources: { limits: { memory: 2g } } }
+    <<: *hardening
+    tmpfs: [/tmp]
+    networks: [data, edge]
+
+  vault:   # optional OpenBao: private-repository tokens and live-scan test accounts
+    image: openbao/openbao:2.7.3
+    profiles: ["vault"]
+    user: "0:0"
+    entrypoint: ["bao", "server", "-config=/openbao/myelin.hcl"]
+    environment:
+      BAO_ADDR: http://127.0.0.1:8200
+    volumes:
+      - ./deploy/compose/openbao.hcl:/openbao/myelin.hcl:ro
+      - openbao_data:/openbao/data
+      - vault_token:/openbao/token
+    deploy: { resources: { limits: { memory: 256m } } }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    restart: unless-stopped
+    networks: [data]
+
+  zap:   # optional OWASP ZAP daemon for deep dynamic scans; the heap is bounded
+    image: ghcr.io/zaproxy/zaproxy:stable
+    profiles: ["dast"]
+    command: ["zap.sh", "-daemon", "-host", "0.0.0.0", "-port", "8090", "-config", "api.key=${MYELIN_ZAP_API_KEY:-}",
+              "-config", "api.addrs.addr.name=.*", "-config", "api.addrs.addr.regex=true", "-config", "api.disablekey=false"]
+    environment:
+      JAVA_OPTS: -Xmx1g
+    deploy: { resources: { limits: { memory: 1500m } } }
+    restart: "no"
+    networks: [edge]
+
+volumes: { pgdata: {}, evidence: {}, scancache: {}, openbao_data: {}, vault_token: {} }
+networks:
+  data: { internal: true }
+  edge: {}

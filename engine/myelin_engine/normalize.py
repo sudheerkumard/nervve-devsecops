@@ -131,8 +131,9 @@ def gitleaks(doc: list, repo: str) -> list[dict]:
         hist = bool(d.get("Commit")) if head is None else not head
         ctx = d.get("_context") or "code"
         rule = str(d.get("RuleID") or "")
-        provider = bool(re.search(r"(?i)aws|github|gitlab|private-key|stripe|slack|gcp|google|azure|openai|anthropic|"
-                                  r"twilio|sendgrid|npm|pypi|shopify|heroku|databricks|hashicorp", rule))
+        provider = bool(d.get("_provider")) or bool(re.search(
+            r"(?i)aws|github|gitlab|private-key|stripe|slack|gcp|google|azure|openai|anthropic|"
+            r"twilio|sendgrid|npm|pypi|shopify|heroku|databricks|hashicorp", rule))
         if ctx == "test":
             sev = "low"
         elif ctx == "documentation":
@@ -149,7 +150,7 @@ def gitleaks(doc: list, repo: str) -> list[dict]:
              "file": d.get("File"), "line": d.get("StartLine"), "repo": repo,
              "commit": d.get("Commit") or None, "cwe": "CWE-798",
              "confidence": "low" if ctx == "test" else "high" if provider else "medium",
-             "evidence": (d.get("Secret") or d.get("Match") or "")[:4] + "…", "source_tool": "gitleaks",
+             "evidence": (d.get("Secret") or d.get("Match") or "")[:4] + "…", "source_tool": d.get("_source") or "gitleaks",
              "remediation": "Revoke and rotate this credential now, then remove it from the code"
                             + (" and the git history (git filter-repo), as every clone still holds it." if hist or commits else ".")
                             + (" It is in a test or fixture file: if it is a real credential, replace it with a generated test value."

@@ -110,22 +110,12 @@ MALICIOUS_VERSIONS = {
     ("npm", "axios", "0.30.4"): "Release published with a hijacked maintainer account that pulled a remote-access dropper (March 2026).",
     ("npm", "plain-crypto-js", "4.2.1"): "Pre-staged dropper pulled in by the hijacked axios releases; postinstall installs a remote-access trojan (March 2026).",
     ("pypi", "torchtriton", "*"): "torchtriton on PyPI shadowed the PyTorch nightly dependency and exfiltrated host data (December 2022).",
-    **{("pypi", "asyn-scan", v): "Release that downloads and starts a remote-control backdoor when its command line is run (December 2026)."
-       for v in ("1.4.0", "1.4.1", "1.4.2", "1.4.3")},
-    **{("pypi", n, v): "Wallet-themed package that sends credentials, SSH keys and wallet files to its author on import (December 2026)."
-       for v in ("1.0.0", "1.0.1") for n in (
-           "bip39-utils", "defi-signer-utils", "eth-account-utils", "eth-keychain-utils",
-           "eth-keystore-utils", "eth-seed-utils", "eth-signer-utils", "eth-wallet-utils",
-           "py-eth-keystore", "py-eth-wallet", "py-solana-wallet", "tron-wallet-utils",
-           "walletconnect-utils", "web3-wallet-utils")},
 }
 # Workflow / file indicators of the Shai-Hulud family of npm/PyPI worms and similar secret-exfiltration campaigns.
 IOC_FILENAME = re.compile(r"(?i)^\.github/workflows/shai-hulud[\w.-]*\.ya?ml$")
 IOC_TEXT = [
     (re.compile(r"webhook\.site/bb8ca5f6-4175-45d2-b042-fc9ebb8170b7"), "Shai-Hulud exfiltration endpoint"),
     (re.compile(r"(?i)\bgit-tanstack\.com\b"), "Mini Shai-Hulud command-and-control domain"),
-    (re.compile(r"(?i)\bb1t(wallet|core)\.org\b"), "wallet-stealer exfiltration domain (December 2026)"),
-    (re.compile(r"(?i)\bnext\.forgejo\.org/logical/agent/raw/"), "asyn-scan backdoor download location (December 2026)"),
 ]
 SECRETS_DUMP = re.compile(r"\$\{\{\s*toJSON\(\s*secrets\s*\)\s*\}\}")
 NET_SEND = re.compile(r"(?i)\b(curl|wget|Invoke-WebRequest|iwr|nc)\b|https?://")

@@ -75,6 +75,19 @@ def _sast_argv(binary):
     return build
 
 
+def _use_gitleaks() -> bool:
+    """The built-in secret and history scanner is the default; an installed Gitleaks is used only on request."""
+    return os.getenv("MYELIN_SECRETS_ENGINE", "").strip().lower() == "gitleaks"
+
+
+def _history_findings(path, repo):
+    """Built-in git history scan, reported in the same form as a Gitleaks run."""
+    try:
+        return normalize.gitleaks(secrets.scan_history(path), repo)
+    except Exception as e:  # noqa: BLE001
+        return [_scanner_error("myelin-history", repo, f"{type(e).__name__}: {e}")]
+
+
 def _gitleaks_argv(p):
     out = os.path.join(tempfile.mkdtemp(prefix="myelin-gl-"), "report.json")
     mode = ["git", p] if os.path.isdir(os.path.join(p, ".git")) else ["dir", p]
@@ -283,11 +296,16 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
     findings: list[dict] = []
     jobs = []
     run_info = {}
+    history_scanned = False
     with ThreadPoolExecutor(max_workers=6) as ex:
         if "secrets" in engines:
-            # gitleaks (fast, compiled) reads generated directories too; the built-in engine then skips them
-            gitleaks_runs = use_external and bool(shutil.which("gitleaks")) and _applies("gitleaks", inv, engines)
+            # the built-in scanner reads every directory, generated ones included; an external Gitleaks is used only
+            # when MYELIN_SECRETS_ENGINE=gitleaks asks for it
+            gitleaks_runs = _use_gitleaks() and use_external and bool(shutil.which("gitleaks")) and _applies("gitleaks", inv, engines)
             jobs.append(_Job(ex, secrets.scan_path, (path, repo, gitleaks_runs)))
+            if use_external and not gitleaks_runs and os.path.isdir(os.path.join(path, ".git")):
+                history_scanned = True
+                jobs.append(_Job(ex, _history_findings, (path, repo)))
         if "cicd" in engines:
             jobs.append(_Job(ex, cicd_posture.scan_path, (path, repo)))
             jobs.append(ex.submit(cd_posture.scan_path, path, repo))
@@ -313,9 +331,11 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
         if "supply" in engines:
             jobs.append(ex.submit(supply_chain.scan, path, repo, comps))
         crypto_job = _Job(ex, crypto_inventory.scan, (path,))          # independent of findings; runs alongside
-        tools_used = ["myelin-builtin"]
+        tools_used = ["myelin-builtin"] + (["myelin-history"] if history_scanned else [])
         if use_external:
             for tool in EXTERNAL:
+                if tool == "gitleaks" and not _use_gitleaks():
+                    continue
                 if shutil.which(tool) and _applies(tool, inv, engines):
                     tools_used.append(tool)
                     run_info[tool] = {"domains": _trivy_domains(engines)} if tool == "trivy" else {}
@@ -385,7 +405,7 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
     bom["metadata"]["properties"] += [
         {"name": "myelin:posture", "value": json.dumps({"score": posture["score"], "grade": posture["grade"]})},
     ]
-    inv["git_history"] = "gitleaks" in tools_used and os.path.isdir(os.path.join(path, ".git"))
+    inv["git_history"] = bool({"gitleaks", "myelin-history"} & set(tools_used)) and os.path.isdir(os.path.join(path, ".git"))
     intel_status = vulndb.scan_status()
     intel = {"offline": vulndb.offline(), "sources": sorted(intel_status["sources"] | (
         {"bundled advisory pack"} if "sca" in engines and comps else set())), "errors": sorted(intel_status["errors"]),
@@ -483,9 +503,9 @@ def _merge_duplicates(path, findings):
         out.append(f)
     # Secrets: one finding per line; RAT Flea's own rule carries validation and the rotation workflow
     own_secret = {(f.get("file"), f.get("line")) for f in out if f.get("engine") == "secrets" and not f.get("source_tool")}
-    gl_secret = {(f.get("file"), f.get("line")) for f in out if f.get("source_tool") == "gitleaks"}
+    gl_secret = {(f.get("file"), f.get("line")) for f in out if f.get("source_tool") in ("gitleaks", "myelin-history")}
     near = lambda f, pool: any(f.get("file") == p[0] and abs((f.get("line") or 0) - (p[1] or 0)) <= 2 for p in pool)  # noqa: E731
-    out = [f for f in out if not (f.get("engine") == "secrets" and f.get("source_tool") in ("gitleaks", "trivy")
+    out = [f for f in out if not (f.get("engine") == "secrets" and f.get("source_tool") in ("gitleaks", "myelin-history", "trivy")
                                   and (near(f, own_secret)
                                        or (f.get("source_tool") == "trivy" and (f.get("file"), f.get("line")) in gl_secret)))]
     # Correlate OSV, Trivy and Grype by package identity, exact version and advisory aliases.
