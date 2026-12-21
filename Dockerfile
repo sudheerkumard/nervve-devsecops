@@ -11,11 +11,10 @@
 # Release builds pin the base image by digest (ARG PY_BASE=python:3.12-slim@sha256:...) and are signed with cosign.
 ARG PY_BASE=python:3.12-slim
 # Deep-scanning toolchain (all open source, see THIRD-PARTY-NOTICES.md). Pinned; Opengrep binaries checked by SHA-256.
-# Trivy (Apache-2.0) and Grype (Apache-2.0) built from their release tags with a current Go toolchain and patched
+# Trivy (Apache-2.0) built from their release tags with a current Go toolchain and patched
 # golang.org/x modules: the upstream release binaries carry a Go standard library and x/net that the image scan rejects.
 FROM golang:1.27-alpine AS gotools
 ARG TRIVY_VERSION=0.77.0
-ARG GRYPE_VERSION=0.124.0
 COPY config/certs/ /tmp/extra-ca/
 RUN for cert in /tmp/extra-ca/*.crt; do \
       [ -f "$cert" ] || continue; \
@@ -27,12 +26,6 @@ RUN for cert in /tmp/extra-ca/*.crt; do \
 RUN apk add --no-cache git ca-certificates \
  && if ls /tmp/extra-ca/*.crt >/dev/null 2>&1; then cp /tmp/extra-ca/*.crt /usr/local/share/ca-certificates/ && update-ca-certificates; fi
 ENV CGO_ENABLED=0 GOFLAGS=-mod=mod
-RUN git clone --depth 1 --branch "v${GRYPE_VERSION}" https://github.com/anchore/grype /src/grype
-WORKDIR /src/grype
-RUN go get golang.org/x/net@latest golang.org/x/crypto@latest golang.org/x/text@latest golang.org/x/sys@latest \
-      github.com/klauspost/compress@latest \
- && go build -trimpath -ldflags "-s -w -X main.version=v${GRYPE_VERSION}" -o /usr/bin/grype ./cmd/grype \
- && /usr/bin/grype version
 RUN git clone --depth 1 --branch "v${TRIVY_VERSION}" https://github.com/aquasecurity/trivy /src/trivy
 WORKDIR /src/trivy
 RUN go get golang.org/x/net@latest golang.org/x/crypto@latest golang.org/x/text@latest golang.org/x/sys@latest \
@@ -124,11 +117,10 @@ COPY --from=build /usr/local/share/ca-certificates/ /usr/local/share/ca-certific
 RUN update-ca-certificates >/dev/null
 COPY --from=build /venv /venv
 COPY --from=gotools /usr/bin/trivy /usr/local/bin/trivy
-COPY --from=gotools /usr/bin/grype /usr/local/bin/grype
 COPY --from=scanners /usr/local/bin/opengrep /usr/local/bin/opengrep
 COPY --from=scanners /opt/checkov /opt/checkov
 RUN ln -s /opt/checkov/bin/checkov /usr/local/bin/checkov \
- && trivy --version >/dev/null && grype version >/dev/null && checkov --version >/dev/null
+ && trivy --version >/dev/null && checkov --version >/dev/null
 WORKDIR /opt/myelin
 COPY --chown=root:root engine engine
 COPY --chown=root:root backend backend

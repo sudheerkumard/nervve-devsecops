@@ -10,7 +10,7 @@ you want queued scans, the worker. It starts in minutes and idles at a few gigab
 | | OWASP ZAP (`--profile dast`): deep dynamic scans |
 
 Nothing is removed from scanning. The built-in secret, git-history, SAST, taint, licence and version engines run
-inside the API. The image also carries Trivy, Grype, Checkov and Opengrep; each starts only while a scan that
+inside the API. The image also carries Trivy, Checkov and Opengrep; each starts only while a scan that
 needs it is running, then exits and frees its memory.
 
 ## Install

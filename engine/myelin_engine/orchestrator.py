@@ -197,7 +197,9 @@ def _applies(tool, inv, engines):
     if tool == "gitleaks":
         return "secrets" in engines
     if tool == "grype":
-        return "sca" in engines and bool(inv.get("manifests"))
+        # package matching is done by the built-in engine against the advisory database; Grype runs only on request
+        return (os.getenv("MYELIN_SCA_ENGINE", "").strip().lower() in ("grype", "both")
+                and "sca" in engines and bool(inv.get("manifests")))
     if tool == "trivy":
         return bool(_trivy_domains(engines))
     return True

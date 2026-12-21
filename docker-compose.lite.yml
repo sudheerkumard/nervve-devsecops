@@ -14,7 +14,7 @@
 #   cp config/backend/identity-providers.yaml config/backend/identity-providers.local.yaml   # set issuer, client id, role mapping
 #   docker compose -f docker-compose.lite.yml --env-file config/backend/enterprise.env up -d
 #
-# Scanners (Trivy, Grype, Checkov, Opengrep) are inside the API image and start only while a scan runs; the built-in secret,
+# Scanners (Trivy, Checkov, Opengrep) are inside the API image and start only while a scan runs; the built-in secret,
 # history, SAST, taint, licence and version engines need no extra process. See docs/LITE-INSTALL.md.
 name: nerve-myelin-lite
 
