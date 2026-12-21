@@ -73,7 +73,7 @@ AGENTIC = {"NM-AI-006": "ASI05", "NM-AI-007": "ASI05", "NM-AI-008": "ASI05", "NM
            "NM-AI-013": "ASI01", "NM-AI-014": "ASI01", "NM-AI-021": "ASI06", "NM-AI-023": "ASI04", "NM-AI-024": "ASI03",
            "NM-AI-025": "ASI07", "NM-AI-026": "ASI02", "NM-AI-027": "ASI05", "NM-AI-028": "ASI01", "NM-AI-029": "ASI01",
            "NM-AI-030": "ASI02", "NM-AI-031": "ASI01", "NM-AI-032": "ASI03",
-           "NM-AI-033": "ASI04", "NM-AI-034": "ASI03", "NM-AI-035": "ASI05"}
+           "NM-AI-033": "ASI04", "NM-AI-034": "ASI03", "NM-AI-035": "ASI05", "NM-AI-036": "ASI03"}
 
 
 def _finding(rid, title, sev, owasp, cwe, rel, line, repo, evidence, remediation):
@@ -98,9 +98,10 @@ DANGEROUS_INSTRUCTION = re.compile(
     r"(commit|push)\s+with\s+--no-verify|skip\s+(all\s+)?(security|pre-commit)\s+(checks?|hooks?|scans?)|"
     r"(send|upload|post|exfiltrate)\s+[^\n]{0,40}(secrets?|credentials|\.env\b|api\s+keys?|tokens?)\s+to\b)")
 AGENT_CLI = re.compile(r"(anthropics/claude-code-action|openai/codex-action|google-github-actions/run-gemini-cli|"
-                       r"\bclaude\s+(-p|--print)\b|\bcodex\s+exec\b|\bgemini\s+(-p|--prompt)\b|\baider\b\s+--(yes|message))")
+                       r"\bclaude\s+(-p|--print)\b|\bcodex\s+exec\b|\bgemini\s+(-p|--prompt)\b|\baider\b\s+--(yes|message)|"
+                       r"\bgrok\s+(-p|--prompt|--single)\b)")
 SKIP_PERMS = re.compile(r"--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--yolo\b|"
-                        r"bypassPermissions|--approval-mode[= ]yolo|--full-auto\b")
+                        r"bypassPermissions|--approval-mode[= ]yolo|--full-auto\b|--always-approve\b")
 MODEL_URL_ENV = ("ANTHROPIC_BASE_URL", "OPENAI_BASE_URL", "OPENAI_API_BASE", "GOOGLE_GEMINI_BASE_URL")
 PROVIDER_HOST = re.compile(r"^https://(api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis\.com)(/|$)|"
                            r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/|$)")
@@ -109,6 +110,41 @@ HOOK_SECRET = re.compile(r"(?i)(\bprintenv\b|\benv\s*(\||>|$)|\bset\s*\||/proc/s
                          r"~/\.(ssh|aws|kube|docker|npmrc|netrc|config/gh)\b|\$HOME/\.(ssh|aws|kube|npmrc|netrc)\b|(^|[\s/])\.env\b|"
                          r"\bgit\s+config\s+--get\s+\S*(token|credential))")
 UNTRUSTED_EVENTS = re.compile(r"\b(issue_comment|issues|pull_request_target|discussion_comment|discussion|pull_request_review_comment)\b")
+
+
+# Switches that turn off request authentication on an MCP server or the MCP Inspector proxy. The first name is generic, so
+# it counts only in a file that mentions MCP. A value is matched as written in JSON, env files, Compose, Dockerfiles and shell.
+MCP_AUTH_OFF = re.compile(r"\b(?:(REQUIRE_REQUEST_TOKEN)[\"']?\s*[=:]\s*[\"']?(?:false|0|no|off)|"
+                          r"(?:DANGEROUSLY_OMIT_AUTH|MCP_ALLOW_UNAUTHENTICATED_NETWORK_ACCESS)[\"']?\s*[=:]\s*[\"']?(?:true|1|yes|on))\b", re.I)
+# Kubernetes splits a variable over two lines: "- name: X" then "value: ..."
+MCP_AUTH_OFF_K8S = re.compile(r"name:\s*[\"']?(?:(REQUIRE_REQUEST_TOKEN)[\"']?\s*\n\s*value:\s*[\"']?(?:false|0|no|off)|"
+                              r"(?:DANGEROUSLY_OMIT_AUTH|MCP_ALLOW_UNAUTHENTICATED_NETWORK_ACCESS)[\"']?\s*\n\s*value:\s*[\"']?(?:true|1|yes|on))\b", re.I)
+DEPLOY_FILE = re.compile(r"(?i)(^|/)(\.env(\.[\w.-]+)?|[\w.-]+\.env|(Dockerfile|Containerfile)[\w.-]*|package\.json|[\w.-]+\.(ya?ml|sh|ps1))$")
+
+
+def _mcp_auth_off(path, rel, repo):
+    """NM-AI-036: MCP request authentication switched off in configuration, whatever kind of file sets it."""
+    try:
+        if os.path.getsize(path) > 1_000_000:
+            return []
+        text = open(path, encoding="utf-8", errors="ignore").read()
+    except OSError:
+        return []
+    mcp = re.search(r"(?i)mcp", rel + "\n" + text)
+    out, seen = [], set()
+    for rx in (MCP_AUTH_OFF, MCP_AUTH_OFF_K8S):
+        for m in rx.finditer(text):
+            line = text.count("\n", 0, m.start()) + 1
+            start = text.rfind("\n", 0, m.start()) + 1
+            if line in seen or (m.group(1) and not mcp) or text[start:m.start()].lstrip().startswith(("#", "//")):
+                continue
+            seen.add(line)
+            out.append(_finding("NM-AI-036", "MCP server accepts requests without authentication", "high", "LLM06", "CWE-306",
+                                rel, line, repo, " ".join(m.group(0).split()),
+                                "Remove the setting so every request needs a token, and bind the server to 127.0.0.1 unless it "
+                                "must be remote. Without request authentication, anyone who can reach the port can call "
+                                "every tool with the credentials the server holds. Update the server as well."))
+    return out
 
 
 def _agent_settings(path, rel, repo):
@@ -298,6 +334,8 @@ def scan(root: str, repo: str = "local") -> list[dict]:
         for fn in filenames:
             p = os.path.join(dirpath, fn)
             rel = os.path.relpath(p, root).replace("\\", "/")
+            if fn in MCP_FILES or DEPLOY_FILE.search(rel):
+                out += _mcp_auth_off(p, rel, repo)
             if fn in MCP_FILES or rel.endswith((".cursor/mcp.json", ".vscode/mcp.json")):
                 out += _scan_mcp(p, rel, repo)
                 continue
@@ -325,11 +363,13 @@ def scan(root: str, repo: str = "local") -> list[dict]:
                     if ln.strip().startswith(("#", "//", "REM ")):
                         continue
                     m = SKIP_PERMS.search(ln)
-                    if m and re.search(r"\b(claude|codex|gemini|cursor-agent|qwen|amp)\b", ln):
+                    if m and re.search(r"\b(claude|codex|gemini|cursor-agent|qwen|amp|grok)\b", ln):
                         out.append(_finding("NM-AI-032", "Coding agent launched with approvals and sandbox disabled", "medium", "LLM06",
                                             "CWE-250", rel, i, repo, ln.strip(),
                                             "Run agents with approvals on, or inside an isolated container with no credentials and "
-                                            "restricted network when unattended operation is required."))
+                                            "restricted network when unattended operation is required. Do not rely on a deny list to "
+                                            "make this safe: a denied command still runs from a here-document, a script file or "
+                                            "another interpreter."))
                 if not fn.endswith(CODE_EXT):
                     continue
             if not fn.endswith(CODE_EXT):

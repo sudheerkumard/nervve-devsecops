@@ -6,6 +6,32 @@ MAJOR for breaking changes, MINOR for new features, PATCH for fixes. Each sectio
 
 ## [Unreleased]
 
+### Added
+- **Two new code rules for Jira and Confluence search queries** (Python, JavaScript/TypeScript): a JQL or CQL query built by
+  inserting an unescaped value. A crafted value can widen the query beyond the intended project or space, which is how
+  project allow-lists in an AI-agent tool were bypassed in December 2026.
+- **MCP servers that accept requests without authentication** (NM-AI-036): finds the settings that switch request
+  authentication off, in MCP configuration, env files, Compose, Kubernetes, Dockerfiles and scripts.
+- **Vercel access tokens and API keys** (NM-SEC-062) in their current prefixed formats.
+- The checks for coding agents that run without approvals (NM-AI-031, NM-AI-032) also recognise the Grok command line, and
+  their advice now says that a deny list does not make such a run safe.
+
+The new code rules have labelled positive and negative samples; they have not yet been measured for false positives on large
+real-world projects.
+
+### Changed
+- Bundled scanners updated: the code scanner to 1.33.1 (ASP.NET `.ashx` and `.asmx` files are now scanned by the C# and
+  Visual Basic rules) and the infrastructure-as-code scanner to 3.4.15.
+- Offline licence database refreshed (21 December 2026). It now includes the most widely used Go modules and more Dart
+  packages.
+
+### Security
+- **GitHub App installation tokens in the new long format are now found**, including the automatic workflow token
+  (NM-SEC-002). GitHub moved these tokens to a longer format during 2026, and the earlier pattern did not match it. Scan
+  repositories and saved build logs again if they may contain one.
+- The malicious-package indicator pack now flags 14 wallet-themed PyPI packages that steal credentials on import, and four
+  `asyn-scan` releases that start a remote-control backdoor (December 2026), with their download and exfiltration addresses.
+
 ## [1.10.0] - 2026-11-29
 
 ### Highlights

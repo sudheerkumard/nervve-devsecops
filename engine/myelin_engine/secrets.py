@@ -9,7 +9,9 @@ from . import secret_validation
 
 PATTERNS = [
     ("NM-SEC-001", "AWS Access Key ID", r"\b(AKIA|ASIA)[0-9A-Z]{16}\b", "critical"),
-    ("NM-SEC-002", "GitHub Personal Access Token", r"\bgh[pousr]_[A-Za-z0-9]{36,}\b", "critical"),
+    ("NM-SEC-002", "GitHub Personal Access Token", r"\bgh[pousr]_[A-Za-z0-9]{36,}\b|"
+     # GitHub App installation tokens, GITHUB_TOKEN included, are ghs_<app id>_<JWT> since 2026
+     r"\bghs_\d{1,12}_eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}", "critical"),
     ("NM-SEC-003", "GitHub fine-grained PAT", r"\bgithub_pat_[A-Za-z0-9_]{60,}\b", "critical"),
     ("NM-SEC-004", "Slack token", r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b", "high"),
     ("NM-SEC-005", "Private key", r"-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----", "critical"),
@@ -75,6 +77,7 @@ PATTERNS = [
     ("NM-SEC-060", "AI provider key (Groq, Mistral, Cohere, Replicate, Perplexity, xAI)",
      r"\bgsk_[A-Za-z0-9]{52}\b|\br8_[A-Za-z0-9]{37}\b|\bpplx-[A-Za-z0-9]{48}\b|\bxai-[A-Za-z0-9]{80}\b", "critical"),
     ("NM-SEC-061", "Cloudflare Access service token secret", r"\bcfast_[A-Za-z0-9]{48}\b", "critical"),
+    ("NM-SEC-062", "Vercel access token or API key", r"\bvc[par]_[A-Za-z0-9]{56}\b|\bvc[ik]_[A-Za-z0-9]{24,}\b", "critical"),
     ("NM-SEC-009", "JWT", r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b", "medium"),
     ("NM-SEC-010", "Generic credential assignment",
      r"(?i)\b(password|passwd|secret|api[_-]?key|token)\b\s*[:=]\s*['\"]([^'\"\s]{8,})['\"]", "high"),
