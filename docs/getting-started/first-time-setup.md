@@ -36,7 +36,8 @@ No licence key is needed: the Community edition enables every feature.
     git clone https://github.com/sudheerkumard/nervve-devsecops && cd nervve-devsecops
     scripts/ops/gen-secrets.sh > config/backend/enterprise.env
     # corporate network with HTTPS inspection? copy the company root certificate first (section 3)
-    docker compose -f docker-compose.enterprise.yml --env-file config/backend/enterprise.env up -d --build
+    # pulls the published image (minutes); to build from source instead, add -f docker-compose.build.yml and run `build` first
+    docker compose -f docker-compose.enterprise.yml --env-file config/backend/enterprise.env up -d
     # create the sample organisations used by the bundled Keycloak users
     DC="docker compose -f docker-compose.enterprise.yml --env-file config/backend/enterprise.env"
     $DC run --rm migrate admin tenant-create --slug acme --name "Acme Bank" --plan enterprise \

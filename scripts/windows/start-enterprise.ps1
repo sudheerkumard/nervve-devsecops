@@ -159,20 +159,39 @@ if (-not (Test-Path $LicTool)) {
 Step "Network certificates"
 Save-NetworkCA $Root
 
-# Use the published, signed platform image when it can be downloaded (a few minutes); build from source only when it
-# cannot (no access to the registry, or -Build to run the code in this folder). A source build takes 30-60 minutes
-# the first time because it assembles the offline vulnerability database; later builds reuse it.
-# A source build leaves that database out by default (a few minutes); -FullPack puts it in for air-gapped use.
-if ($FullPack) { $env:MYELIN_ADVISORY_PACK = "1" } else { $env:MYELIN_ADVISORY_PACK = "0" }
-$mode = "--build"
-if (-not $Build) {
-  Step "Downloading the platform images"
-  if ((Dc pull --quiet myelin-api) -eq 0) { $mode = "--no-build"; Ok "published image downloaded" }
-  else { Warn "the published image could not be downloaded (private registry: run 'docker login ghcr.io'); building from source instead" }
+# The published image is used as-is. It is pulled only when it is not already on this machine, so a restart never waits
+# on the registry. Building from source is opt-in (-Build) because it compiles the bundled scanners and takes 30-60
+# minutes the first time; -FullPack also bundles the offline advisory pack for air-gapped use.
+$Image = "ghcr.io/sudheerkumard/nerve-myelin:1.10.0"
+function Test-LocalImage { $ErrorActionPreference = "Continue"; docker image inspect $Image *> $null; $ok = ($LASTEXITCODE -eq 0); $ErrorActionPreference = "Stop"; return $ok }
+
+if ($Build) {
+  if ($FullPack) { $env:MYELIN_ADVISORY_PACK = "1" } else { $env:MYELIN_ADVISORY_PACK = "0" }
+  Step ($(if ($FullPack) { "Building the platform image from source with the offline advisory pack (first build: about an hour)" } else { "Building the platform image from source (first build: several minutes)" }))
+  if (-not $FullPack) { Warn "built without the offline advisory pack: advisories come from the online service; run with -FullPack, or 'myelin advisories download', for air-gapped use" }
+  $buildCompose = $Compose + @("-f", (Join-Path $Root "docker-compose.build.yml"))
+  $ErrorActionPreference = "Continue"; & docker @buildCompose build myelin-api 2>&1 | ForEach-Object { "$_" } | Out-Host; $bc = $LASTEXITCODE; $ErrorActionPreference = "Stop"
+  if ($bc -ne 0) { throw "image build failed - see the output above" }
+  Ok "platform image built"
 }
-Step ($(if ($mode -eq "--build") { if ($FullPack) { "Building from source with the offline advisory pack and starting (first build: about an hour)" } else { "Building from source and starting (first build: several minutes)" } } else { "Starting" }))
-if ($mode -eq "--build" -and -not $FullPack) { Warn "built without the offline advisory pack: advisories come from the online service; run with -FullPack, or 'myelin advisories download', for air-gapped use" }
-if ((Dc up -d $mode) -ne 0) {
+elseif (Test-LocalImage) {
+  Step "Platform image"
+  Ok "using the image already on this machine (no download)"
+}
+else {
+  Step "Downloading the platform image"
+  Dc pull myelin-api | Out-Null
+  if (-not (Test-LocalImage)) {
+    Warn "the platform image is not on this machine and could not be downloaded. Do ONE of these, then run this again:"
+    Warn "  - sign in so it can be pulled:   docker login ghcr.io -u sudheerkumard"
+    Warn "  - load an offline image bundle:  docker load -i rat-flea-devsec-images.tar"
+    Warn "  - build it from source here:     start-enterprise.ps1 -Build   (first build 30-60 min)"
+    throw "platform image unavailable"
+  }
+  Ok "platform image downloaded"
+}
+Step "Starting"
+if ((Dc up -d) -ne 0) {
   Write-Host "`n--- logs of the services that did not start (paste these when asking for help) ---" -ForegroundColor Yellow
   Dc logs --no-color --tail 60 migrate myelin-api keycloak | Out-Null
   Write-Host "Common causes and fixes: docs\getting-started\first-time-setup.md (e.g. CERTIFICATE_VERIFY_FAILED on corporate networks)" -ForegroundColor Yellow

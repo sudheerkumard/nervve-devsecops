@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+#
+# Build override. Add this file ONLY when you intend to build the platform image from source. A source build compiles
+# the bundled scanners (Trivy, Checkov, Opengrep) and, with ADVISORY_PACK=1, the offline advisory database, so the
+# first build takes 30-60 minutes. Normal operation never needs it: the enterprise and lite compose files run the
+# published image, which pulls in minutes, so an ordinary `up` can never start a surprise compile.
+#
+#   docker compose -f docker-compose.enterprise.yml -f docker-compose.build.yml build myelin-api
+#   docker compose -f docker-compose.enterprise.yml --env-file config/backend/enterprise.env up -d
+#
+# The build tags the local image that migrate and the worker reuse.
+name: nerve-myelin
+services:
+  myelin-api:
+    build:
+      context: .
+      args:
+        # 0 leaves the offline advisory pack out (minutes instead of an hour; advisories then come from the online
+        # service, or from `myelin advisories download`). 1 bundles it for air-gapped use.
+        ADVISORY_PACK: ${MYELIN_ADVISORY_PACK:-0}
+        PLATFORM_PACK: ${MYELIN_PLATFORM_PACK:-1}

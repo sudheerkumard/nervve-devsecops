@@ -106,13 +106,10 @@ services:
     networks: [data, edge]
 
   myelin-api:
-    build:
-      context: .
-      args:
-        # 0 leaves the offline advisory pack out of a source build (minutes instead of an hour; advisories then come from
-        # the online service, or from `myelin advisories download`). start-enterprise.ps1 sets this; -FullPack turns it on.
-        ADVISORY_PACK: ${MYELIN_ADVISORY_PACK:-1}
-        PLATFORM_PACK: ${MYELIN_PLATFORM_PACK:-1}
+    # Runs the published image. `docker compose up` therefore pulls it (or uses one loaded from an offline bundle) and
+    # never starts a surprise source build. Building from source is a separate, explicit step that compiles the bundled
+    # scanners and takes 30-60 minutes the first time:
+    #   docker compose -f docker-compose.enterprise.yml -f docker-compose.build.yml build
     image: ghcr.io/sudheerkumard/nerve-myelin:1.10.0
     command: ["api"]
     environment:

@@ -100,6 +100,7 @@ nav:
       - Risk score: concepts/risk-score.md
       - Attack paths: concepts/attack-paths.md
       - Windows evaluation: ENTERPRISE-WINDOWS.md
+      - Linux VM install: VM-INSTALL.md
       - Light-core install: LITE-INSTALL.md
       - Upgrading: getting-started/upgrading.md
   - Use:
