@@ -1,0 +1,51 @@
+# Copyright (c) 2026 Sudheer Kumar.
+# SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
+# RAT Flea DevSec SAST rules for Python: search-query injection.
+# Original work: not derived from the semgrep-rules registry.
+rules:
+  - id: nervve.python.jql-cql-injection
+    languages: [python]
+    severity: WARNING
+    mode: taint
+    message: >-
+      A Jira JQL or Confluence CQL search query is built from a function argument without escaping. A value that
+      contains a quote or "OR" changes the query and returns issues or pages outside the intended project or space, so a
+      project allow-list added to the same string can be bypassed. Escape backslashes and quotes and put the value in
+      quotes, check project and space keys against a strict pattern, and check the project of every result as well.
+    metadata: {cwe: "CWE-943", owasp: "A03:2021", confidence: medium, category: injection}
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  def $F(..., $P, ...): ...
+              - pattern-inside: |
+                  def $F(..., $P: $T, ...): ...
+              - pattern-inside: |
+                  def $F(..., $P: $T = $D, ...): ...
+              - pattern-inside: |
+                  def $F(..., $P=$D, ...): ...
+          - pattern-not-inside: |
+              def $F(..., $P: int, ...): ...
+          - pattern-not-inside: |
+              def $F(..., $P: int = $D, ...): ...
+          - pattern-either:
+              - pattern: f"...{$P}..."
+              - pattern: '"..." + $P'
+              - pattern: '"..." % $P'
+              - pattern: '"..." % (..., $P, ...)'
+              - pattern: '"...".format(..., $P, ...)'
+              - pattern: '"...".format(..., $K=$P, ...)'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $C.jql($Q, ...)
+              - pattern: $C.cql($Q, ...)
+              - pattern: $C.enhanced_jql($Q, ...)
+              - pattern: $C.search_issues($Q, ...)
+              - pattern: $C.enhanced_search_issues($Q, ...)
+              - pattern: $C.$M(..., jql=$Q, ...)
+              - pattern: $C.$M(..., cql=$Q, ...)
+              - pattern: $C.$M(..., jql_str=$Q, ...)
+              - pattern: '{..., "jql": $Q, ...}'
+              - pattern: '{..., "cql": $Q, ...}'
+          - focus-metavariable: $Q
