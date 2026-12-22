@@ -32,6 +32,18 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\start-lite.ps1 -Stop
 
 This stops the Light Core project without removing its database, evidence or CA volumes. Do not use `down -v` to repair an identity mount.
 
+## Existing database password mismatch (Windows)
+
+If a previous installation retained the PostgreSQL volume but its configured passwords changed, a healthy PostgreSQL server can still reject migrations with `password authentication failed for user "myelin_owner"`. The launcher checks both database logins over the container network before migration. It never rotates credentials automatically.
+
+For a dedicated local Light Core installation, explicitly synchronize only rejected account passwords to the existing configured values:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\start-lite.ps1 -LocalAuth -RepairDbAuth -TrustLocalCA
+```
+
+This stops Light Core database clients, uses existing local owner access and PostgreSQL's password-change command, verifies both logins, and resumes the installation. It does not generate new secrets, remove volumes, create/drop roles, or change permissions or authentication rules. The two configured database passwords remain inside the container. If you have other clients using these accounts, coordinate downtime and ensure their credentials are synchronized first. If the preflight reports a non-password error, the local owner is unavailable, or expected roles are missing, the launcher refuses repair; restore the original secret file or investigate the database manually. Use the command without `-RepairDbAuth` for subsequent normal startups.
+
 ## External OIDC and reverse proxy
 
 ```bash
