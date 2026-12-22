@@ -18,6 +18,7 @@ For each trusted issuer, verification enforces:
 import time
 from dataclasses import dataclass, field
 from typing import Callable
+from pathlib import Path
 
 import httpx
 import jwt
@@ -81,7 +82,16 @@ class IdP:
 
 
 def load_idps(path: str) -> dict[str, IdP]:
-    doc = yaml.safe_load(open(path)) or {}
+    config = Path(path)
+    if not config.is_file():
+        raise ValueError(f"Identity provider configuration must be a YAML file, not a directory or missing path: {config}. "
+                         "Check the host bind mount (MYELIN_IDP_FILE for Docker Compose light core).")
+    with config.open(encoding="utf-8") as source:
+        doc = yaml.safe_load(source)
+    if doc is None:
+        doc = {}
+    if not isinstance(doc, dict) or not isinstance(doc.get("providers", []), list):
+        raise ValueError(f"Invalid identity provider configuration at {config}: expected a mapping with a providers list")
     out = {}
     for d in doc.get("providers", []):
         idp = IdP(**d)
