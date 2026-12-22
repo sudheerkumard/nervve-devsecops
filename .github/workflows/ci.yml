@@ -57,6 +57,7 @@ jobs:
           ! grep -q 'nm_demo_9f2c41e7b8' console/index.html
           ! grep -q 'Orion Financial Group' console/index.html
           grep -q 'Orion Financial Group' demo/offline/RAT-Flea-DevSec-Demo-Console.html
+          node scripts/ops/test-console-navigation.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with: { name: test-results, path: test-results.xml }

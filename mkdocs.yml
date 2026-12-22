@@ -104,6 +104,7 @@ nav:
       - Light-core install: LITE-INSTALL.md
       - Upgrading: getting-started/upgrading.md
   - Use:
+      - Console user guide: CONSOLE-GUIDE.md
       - Code & pipelines:
           - Add to your pipeline: CI-INTEGRATION.md
           - Scan a repository: SCAN-A-REPOSITORY.md

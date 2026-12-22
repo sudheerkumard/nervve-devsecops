@@ -18,6 +18,7 @@ an attacker would actually use it, gated by one policy, routed to its owner and 
 [Get started](getting-started/quick-start.md){ .md-button .md-button--primary } [Evaluate it](getting-started/evaluate.md){ .md-button }
 [Architecture](getting-started/architecture.md){ .md-button }
 [Data flow](getting-started/data-flow.md){ .md-button }
+[Console user guide](CONSOLE-GUIDE.md){ .md-button }
 
 </div>
 

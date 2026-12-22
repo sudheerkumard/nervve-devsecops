@@ -440,6 +440,108 @@ svg text{fill:var(--tx3);font-size:10.5px;font-family:inherit}
 #productDemo footer{display:flex;justify-content:space-between;gap:8px;margin-top:20px;flex-wrap:wrap}
 #productDemo .btn{color:#f3faf8;background:#223b4d;border-color:#38566a}
 #productDemo .btn.pri{color:#101e2b;background:#59e3c2;border-color:#59e3c2}
+
+/* Compact, accessible navigation shared by all themes and editions. */
+nav{padding:12px 10px 20px;min-width:0;scrollbar-width:thin}
+nav .nav-tools{margin:0 2px 13px;padding:0 2px 11px;border-bottom:1px solid var(--side-line)}
+nav .nav-search-label{display:block;color:var(--side-tx);font-size:11px;font-weight:700;margin:0 0 6px 2px}
+nav .nav-search-wrap{display:flex;align-items:center;gap:7px;padding:0 9px;border:1px solid var(--side-line);border-radius:9px;background:rgba(255,255,255,.07);color:var(--side-tx)}
+nav .nav-search-wrap svg{width:15px;height:15px}
+nav .nav-search-wrap input{border:0!important;background:transparent!important;color:var(--side-on)!important;box-shadow:none!important;border-radius:0!important;min-width:0;width:100%;padding:9px 0!important;font-size:12px}
+nav .nav-search-wrap input::placeholder{color:var(--side-tx3);opacity:1}
+nav .nav-search-wrap:focus-within{outline:2px solid #59e3c2;outline-offset:2px}
+nav .nav-controls{display:flex;justify-content:space-between;gap:5px;margin-top:9px}
+nav .nav-controls button{border:0;background:none;color:var(--side-tx);font-size:11px;padding:4px 3px;font-weight:600}
+nav .nav-controls button:hover:not(:disabled){color:var(--side-on);text-decoration:underline}
+nav .nav-controls button:disabled{opacity:.5;cursor:default}
+nav .nav-section{margin:0 0 6px;border:1px solid transparent;border-radius:9px}
+nav .nav-section[open]{border-color:var(--side-line);background:rgba(255,255,255,.026)}
+nav .nav-section summary{display:flex;align-items:center;justify-content:space-between;gap:6px;list-style:none;cursor:pointer;min-height:38px;padding:8px 10px;font-size:12px;font-weight:700;color:var(--side-tx);border-radius:8px}
+nav .nav-section summary::-webkit-details-marker{display:none}
+nav .nav-section summary:hover,nav .nav-section.has-active>summary{color:var(--side-on);background:var(--side-hov)}
+nav .nav-section summary span{min-width:0;overflow-wrap:anywhere}
+nav .nav-chevron{width:14px;height:14px;transition:transform .16s}
+nav .nav-section[open]>summary .nav-chevron{transform:rotate(90deg)}
+nav .nav-children{padding:2px 4px 5px}
+nav .nav-subsection{margin:3px 0;border:0!important;background:none!important}
+nav .nav-subsection summary{font-size:11.5px;min-height:34px;padding:7px 8px;color:var(--side-tx3);font-weight:600}
+nav .nav-subsection .nav-children{margin-left:7px;border-left:1px solid var(--side-line);padding:1px 0 1px 6px}
+nav .nav-children a{margin:1px 0;padding:7px 8px;min-height:35px;font-size:12.5px;line-height:1.35;gap:8px;transform:none}
+nav .nav-label{min-width:0;flex:1;white-space:normal;overflow-wrap:anywhere}
+nav .nav-children a .ct{flex:none;margin-left:0;padding:1px 6px;font-size:10px}
+nav .nav-guide{display:flex;justify-content:space-between;margin:13px 3px 0;padding:10px 9px;border-top:1px solid var(--side-line);font-size:12px;font-weight:600;color:var(--side-tx)}
+nav .nav-empty{color:var(--side-tx);padding:8px 10px;font-size:12px;margin:0}
+nav :is(a,summary,button):focus-visible{outline:2px solid #59e3c2;outline-offset:2px}
+@media(min-width:861px){.app{grid-template-columns:264px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){nav .nav-chevron{transition:none}}
+
+/* Bright theme: navy and mint brand palette with restrained surfaces and semantic risk colours. */
+[data-theme=bright]{
+  --bg:#f2f6f9;--bg2:#fff;--panel:#fff;--panel2:#edf4f6;--line:#dce6eb;--line2:#c6d5df;
+  --tx:#102638;--tx2:#40576a;--tx3:#5c7182;
+  --acc:#087b79;--acc2:#066967;--blue:#2459b3;--teal:#087b79;--violet:#6955b3;
+  --crit:#c52a41;--high:#b45309;--med:#956800;--low:#036d9c;--ok:#077851;--info:#5c7182;
+  --side:linear-gradient(180deg,#102639,#142e42 65%,#0f2533);--side-tx:#d0e1eb;--side-tx3:#a8c1d0;--side-on:#fff;
+  --side-hov:rgba(103,211,192,.11);--side-line:rgba(203,229,239,.15);--navon:rgba(89,227,194,.15);
+  --hdr:rgba(255,255,255,.96);--hero-a:rgba(16,123,121,.09);--hero-b:rgba(36,89,179,.05);--shadow:0 2px 6px rgba(16,38,56,.045),0 8px 24px rgba(16,38,56,.055);--r:13px;
+}
+[data-theme=bright] body{background:var(--bg)}
+[data-theme=bright] aside{box-shadow:2px 0 16px rgba(16,38,56,.13)}
+[data-theme=bright] .brand{padding:18px 15px}
+[data-theme=bright] nav a.on{background:#c9f5ec;color:#093d3c;box-shadow:inset 3px 0 0 #0b8c83;font-weight:700;transform:none}
+[data-theme=bright] nav a.on svg{color:#087b79}
+[data-theme=bright] nav a.on .ct:not(.ent){background:#b1e7db;color:#124b48}
+[data-theme=bright] nav a:hover{transform:none}
+[data-theme=bright] header.top{box-shadow:0 1px 0 var(--line),0 4px 14px rgba(16,38,56,.05)}
+[data-theme=bright] header.top::after{height:2px;background:linear-gradient(90deg,#0b8c83,#3271ba)}
+[data-theme=bright] header.top h1{background:none;color:var(--tx);font-size:21px;font-weight:750;letter-spacing:-.025em}
+[data-theme=bright] .card,[data-theme=bright] .hero{border-color:var(--line);box-shadow:var(--shadow)}
+[data-theme=bright] .card:hover{box-shadow:var(--shadow);border-color:var(--line)}
+[data-theme=bright] .card h3{letter-spacing:.01em;text-transform:none;font-size:13px;font-weight:700}
+[data-theme=bright] .card h3::before{background:linear-gradient(180deg,#087b79,#3a88b9);width:3px;height:13px}
+[data-theme=bright] .btn.pri,[data-theme=bright] .dtab.on{background:#087b79;color:#fff;border-color:#087b79;box-shadow:0 3px 9px rgba(8,123,121,.16)}
+[data-theme=bright] .btn.pri:hover,[data-theme=bright] .dtab.on:hover{background:#066967}
+[data-theme=bright] .btn:hover{transform:none;box-shadow:0 2px 6px rgba(16,38,56,.09)}
+[data-theme=bright] .dtabs .dtab{border-radius:9px}
+[data-theme=bright] input:focus,[data-theme=bright] select:focus,[data-theme=bright] textarea:focus{box-shadow:0 0 0 3px rgba(8,123,121,.14)}
+[data-theme=bright] .cc{--bg:#f2f6f9;--bg2:#fff;--panel:#fff;--panel2:#edf4f6;--line:#dce6eb;--line2:#c6d5df;--tx:#102638;--tx2:#40576a;--tx3:#5c7182;--acc:#087b79;--acc2:#066967;--acctx:#fff;--blue:#2459b3;--teal:#087b79;--violet:#6955b3;--crit:#c52a41;--high:#b45309;--med:#956800;--low:#036d9c;--ok:#077851;--info:#5c7182;--shadow:0 2px 6px rgba(16,38,56,.045);background:transparent;padding:0;margin:0;overflow:visible}
+[data-theme=bright] .cc:before{display:none}
+[data-theme=bright] .cc-hero,[data-theme=bright] .ri-hero{background:linear-gradient(120deg,#112c40,#154557 67%,#11645f);border:1px solid #1c5161;box-shadow:0 8px 24px rgba(16,38,56,.15)}
+[data-theme=bright] .cc-hero{--tx:#fff;--tx2:#e2f0f2;--tx3:#b8d4de;--line:rgba(255,255,255,.19);--crit:#ffb3c1;--high:#ffc58c;--med:#ffe394;--low:#a4ddf8;--ok:#8ff1d2;--acc:#8ff1d2}
+[data-theme=bright] .cc-k{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18);backdrop-filter:none}
+[data-theme=bright] .cc .dtab.on{background:#087b79;color:#fff;box-shadow:0 2px 6px rgba(8,123,121,.16)}
+[data-theme=bright] .cc .tile2,.tile2{min-width:0}
+[data-theme=bright] .cc .tile2,[data-theme=bright] .tile2{background:#fff;border-color:var(--line);box-shadow:var(--shadow)}
+[data-theme=bright] .tile2::before,[data-theme=bright] .cc .tile2::before{height:3px;background:var(--tc)}
+[data-theme=bright] .tile2 .t-i{background:color-mix(in srgb,var(--tc) 12%,#fff);color:var(--tc);box-shadow:none}
+[data-theme=bright] .tile2 .t-v{color:var(--tx);font-variant-numeric:tabular-nums}
+[data-theme=bright] .tile2 .t-l{font-size:11px;letter-spacing:.015em}
+[data-theme=bright] a.tl:hover .tile2,[data-theme=bright] .tile2:hover{transform:none;box-shadow:0 3px 10px rgba(16,38,56,.08)}
+[data-theme=bright] table tr:hover td{background:#f5f9fa}
+[data-theme=bright] ::-webkit-scrollbar-thumb{background:#bdcdd7}
+[data-theme=bright] #view>*{animation:none}
+
+/* A practical onboarding dashboard: verified steps only, no fabricated security score. */
+.setup-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding:23px 25px;border-radius:15px;border:1px solid var(--line);background:linear-gradient(115deg,var(--hero-a),var(--panel));margin-bottom:18px}
+.setup-hero h2{font-size:24px;letter-spacing:-.025em;margin:0 0 7px;max-width:34ch}
+.setup-hero p{color:var(--tx2);margin:0;max-width:62ch;font-size:13px}
+.setup-progress{min-width:176px;max-width:240px;flex:1}
+.setup-progress label{display:flex;justify-content:space-between;gap:8px;color:var(--tx2);font-size:12px;margin-bottom:8px}
+.setup-progress progress{display:block;width:100%;height:8px;accent-color:var(--ok)}
+.setup-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.setup-card{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;padding:17px}
+.setup-card .step-icon{width:33px;height:33px;display:grid;place-items:center;border-radius:9px;background:var(--panel2);color:var(--acc);font-weight:800;flex:none}
+.setup-card .step-icon.done{background:color-mix(in srgb,var(--ok) 14%,var(--panel));color:var(--ok)}
+.setup-card .step-main{flex:1;min-width:150px}
+.setup-card .step-main b{display:block;font-size:14px;line-height:1.4}
+.setup-card .step-main p{margin:4px 0 12px;color:var(--tx2);font-size:12.5px}
+.setup-card .step-status{display:block;font-size:11px;font-weight:700;margin-bottom:4px;color:var(--tx3)}
+.setup-card .step-status.done{color:var(--ok)}
+.setup-foot{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px}
+.setup-foot code{display:inline-block;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:1050px){.setup-steps{grid-template-columns:1fr}}
+@media(max-width:760px){.setup-hero{padding:17px}.setup-hero h2{font-size:21px}.setup-progress{max-width:none;min-width:100%}}
+
 </style>
 </head>
 <body>
@@ -456,7 +558,7 @@ svg text{fill:var(--tx3);font-size:10.5px;font-family:inherit}
   <circle cx="85" cy="56" r="8" fill="#59E3C2"/>
 </g></svg><div><b>RAT Flea DevSec</b><small>RAT Flea Cyber</small></div>
   </div>
-  <nav id="nav"></nav>
+  <nav id="nav" aria-label="Main navigation"></nav>
 </aside>
 <main id="main">
   <div class="banner" id="modeBanner"></div>
@@ -665,11 +767,103 @@ const NAV = [
 /* Enterprise pages a Community console shows as previews; an Enterprise build replaces them with the working pages. */
 const ENT_LOCKED = new Set(["eecc", "eeunits", "eeai", "eereports", "eechange", "eesync", "eescim", "eedrift", "eefit", "eerequest"]);
 const TITLES = {eefit:["Your numbers with Enterprise","Enterprise edition — what the extra automation would do with your own counts"],eerequest:["Request Enterprise","Tell us about your organisation and we will set up a trial or a quote"],eesync:["Ticket sync","Enterprise edition — ticket state and owner read back onto every finding; a closed ticket is never taken as a fix"],eescim:["User provisioning","Enterprise edition — people and groups follow Entra ID or Okta, and leavers lose access at once"],eedrift:["Drift & break-glass alerts","Enterprise edition — instant alerts when something runs that nobody approved"],integrity:["Release integrity","Sealed manifests, per-target rollout, drift and unauthorised changes, classification and break-glass"],eecc:["Command centre","Enterprise edition — one page for leadership across every business unit"],eeunits:["Business units","Enterprise edition — repositories grouped by unit, with delegated administrators and SLA goals"],eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],teams:["Team fix rates","How quickly each team closes findings, so effort goes where it is needed"],mcpguard:["MCP governance","Check the tools an AI assistant may use for hidden instructions, and pin them so a later change is noticed"],india:["Indian regulation","CERT-In bill of materials guidelines, RBI, SEBI CSCRF and the DPDP Act: what scanning supports and what needs your own evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],users:["Users & access","Built-in local accounts: invite, roles, disable/enable and the MFA policy"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
+
+/* Navigation uses the existing NAV registry, including Enterprise's injected routes.
+   Disclosure and search affect presentation only, never authorization. */
+const NAV_SUBGROUPS = {
+  Security: [
+    ["Overview & findings", ["overview", "findings", "graph", "intel", "campaigns", "vex"]],
+    ["Repository & application", ["repos", "apptest", "scanners", "posture"]],
+    ["Delivery & release", ["pipelines", "releases", "integrity", "baseline"]],
+    ["Software supply chain", ["defence", "supply", "licenses", "sboms", "crypto"]]
+  ],
+  Governance: [
+    ["Compliance & assurance", ["compliance", "cra", "india", "teams", "audit"]],
+    ["Policies & exceptions", ["policies", "policyLifecycle", "exceptions", "memory", "mcpguard"]],
+    ["Access & integrations", ["users", "tokens", "integrations"]]
+  ],
+  Enterprise: [
+    ["Operations & reporting", ["eecc", "eeunits", "eereports", "eefit", "entcc", "entunits", "entnotify"]],
+    ["Workflow & identity", ["eechange", "eesync", "eescim", "eedrift", "eeai", "entchange", "entsync", "entscim", "entmcp"]],
+    ["Edition comparison", ["eeedition", "eerequest"]]
+  ]
+};
+const NAV_STATE_KEY = "myelin.nav.open.v1";
+let navOpen = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(NAV_STATE_KEY) || "[]");
+  if (Array.isArray(saved)) navOpen = new Set(saved.filter(x => typeof x === "string"));
+} catch (e) {}
+function saveNavState() {
+  try { localStorage.setItem(NAV_STATE_KEY, JSON.stringify([...navOpen])); } catch (e) {}
+}
+function navStructure(groups) {
+  return groups.map(([group, items]) => {
+    const assigned = new Set();
+    const sections = (NAV_SUBGROUPS[group] || []).map(([name, ids]) => {
+      const links = ids.map(id => items.find(([key]) => key === id)).filter(Boolean);
+      links.forEach(([id]) => assigned.add(id));
+      return {name, key: group + "/" + name, links};
+    }).filter(s => s.links.length);
+    const other = items.filter(([id]) => !assigned.has(id));
+    if (other.length && sections.length) sections.push({name: "More", key: group + "/More", links: other});
+    return {name: group, key: group, links: sections.length ? [] : items, sections};
+  });
+}
 function renderNav(cur) {
   const NAVX = NAV.filter(([g]) => !(MODE === "live" && g === "Demo")).map(([g, items]) => [g, g === "Start" && MODE === "live" ? [["welcome", "Getting started"]] : items]);
-  const ct = {findings: S.api["/api/summary"].kpis.open_findings, pipelines: S.api["/api/summary"].kpis.blocked_24h};
-  $("#nav").innerHTML = NAVX.map(([g, items]) => `<div class="grp">${g}</div>` + items.map(([id, l]) =>
-    `<a href="#${id}" class="${id === cur ? "on" : ""}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[id] || ICON.audit}</svg>${l}${ct[id] ? `<span class="ct">${ct[id]}</span>` : ""}${ENT_LOCKED.has(id) ? '<span class="ct ent">ENT</span>' : ""}</a>`).join("")).join("");
+  const ct = {findings: S.api?.["/api/summary"]?.kpis?.open_findings, pipelines: S.api?.["/api/summary"]?.kpis?.blocked_24h};
+  const groups = navStructure(NAVX);
+  const nav = $("#nav");
+  nav.setAttribute("aria-label", "Main navigation");
+  const contains = (links, id) => links.some(([key]) => key === id);
+  for (const group of groups) {
+    if (contains(group.links, cur) || group.sections.some(s => contains(s.links, cur))) {
+      navOpen.add(group.key);
+      group.sections.filter(s => contains(s.links, cur)).forEach(s => navOpen.add(s.key));
+    }
+  }
+  saveNavState();
+  nav.innerHTML = '<div class="nav-tools"><label class="nav-search-label" for="navSearch">Find a feature</label><div class="nav-search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="navSearch" type="search" placeholder="Search features" autocomplete="off" aria-label="Filter navigation features"></div><div class="nav-controls"><button type="button" id="navExpand">Expand all</button><button type="button" id="navCollapse">Collapse all</button></div></div><div id="navSections"></div><a class="nav-guide" href="https://github.com/sudheerkumard/nervve-devsecops/blob/main/docs/CONSOLE-GUIDE.md" target="_blank" rel="noopener">User guide <span aria-hidden="true">↗</span></a>';
+  const search = $("#navSearch"), list = $("#navSections");
+  const chevron = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+  const link = ([id, label]) => '<a href="#' + esc(id) + '" class="' + (id === cur ? "on" : "") + '"' +
+    (id === cur ? ' aria-current="page"' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    (ICON[id] || ICON.audit) + '</svg><span class="nav-label">' + esc(label) + '</span>' +
+    (ct[id] ? '<span class="ct">' + esc(ct[id]) + '</span>' : '') + (ENT_LOCKED.has(id) ? '<span class="ct ent">ENT</span>' : '') + '</a>';
+  function paint() {
+    const q = search.value.trim().toLowerCase();
+    const matches = (item, ...parents) => !q || [item[0], item[1], ...parents].some(v => String(v).toLowerCase().includes(q));
+    const detail = (name, key, content, active, isSub) => '<details class="nav-section' + (isSub ? ' nav-subsection' : '') +
+      (active ? ' has-active' : '') + '" data-nav-key="' + esc(key) + '"' + (q || navOpen.has(key) ? ' open' : '') +
+      '><summary><span>' + esc(name) + '</span>' + chevron + '</summary><div class="nav-children">' + content + '</div></details>';
+    list.innerHTML = groups.map(g => {
+      const links = g.links.filter(item => matches(item, g.name));
+      const subsections = g.sections.map(s => {
+        const filtered = s.links.filter(item => matches(item, g.name, s.name));
+        return filtered.length ? detail(s.name, s.key, filtered.map(link).join(""), contains(s.links, cur), true) : "";
+      }).join("");
+      const content = links.map(link).join("") + subsections;
+      return content ? detail(g.name, g.key, content, contains(g.links, cur) || g.sections.some(s => contains(s.links, cur)), false) : "";
+    }).join("") || '<p class="nav-empty" role="status">No matching features.</p>';
+    list.querySelectorAll("details[data-nav-key]").forEach(d => d.addEventListener("toggle", () => {
+      if (!d.isConnected || search.value.trim()) return;
+      if (d.open) navOpen.add(d.dataset.navKey); else navOpen.delete(d.dataset.navKey);
+      saveNavState();
+    }));
+    $("#navExpand").disabled = $("#navCollapse").disabled = !!q;
+  }
+  function setAll(open) {
+    list.querySelectorAll("details[data-nav-key]").forEach(d => {
+      d.open = open;
+      if (open) navOpen.add(d.dataset.navKey); else navOpen.delete(d.dataset.navKey);
+    });
+    saveNavState();
+  }
+  search.addEventListener("input", paint);
+  $("#navExpand").onclick = () => setAll(true);
+  $("#navCollapse").onclick = () => setAll(false);
+  paint();
 }
 function go(v) { location.hash = v; }
 window.addEventListener("hashchange", route);
@@ -677,7 +871,7 @@ async function route() {
   const v = (location.hash || "#" + (window.ENT_HOME && MODE === "live" ? window.ENT_HOME : "welcome")).slice(1).split("?")[0];
   renderNav(v); closeAll(); document.body.classList.remove("nav-open");
   if (v !== TOUR.view) clearHL();
-  const [t, s] = TITLES[v] || TITLES.overview; $("#title").textContent = t; $("#subtitle").textContent = s;
+  const [t, s] = v === "welcome" && MODE === "live" ? ["Getting started", "Set up your workspace and run your first assessment"] : (TITLES[v] || TITLES.overview); $("#title").textContent = t; $("#subtitle").textContent = s;
   $("#view").innerHTML = '<div class="muted">Loading…</div>';
   try { await (VIEWS[v] || VIEWS.overview)(); } catch (e) { $("#view").innerHTML = `<div class="card">Error: ${esc(e.message)}</div>`; }
   $("#main").scrollTop = 0;
@@ -3037,18 +3231,21 @@ async function gettingStarted(s) {
   const steps = [
     ["Connect a repository", "Paste a GitHub, GitLab, Azure DevOps or CodeCommit address, or import a whole organisation. A read-only token is enough.", real.length > 0, "repos", "Add a repository"],
     ["Run the first scan", "The scan covers code, open-source packages, secrets, infrastructure files and pipelines. It takes a few minutes for a typical repository.", scanned, "repos", "Open Repositories"],
-    ["Put the gate in your pipeline", "One step in CI stops a release that breaks policy, and records the decision. Needs an API key from Access tokens.", (s.runs_30d || k.pipelines_24h) > 0, "tokens", "Create an API key"],
+    ["Put the gate in your pipeline", "One step in CI stops a release that breaks policy, and records the decision. Needs a scoped API key from Integrations.", (s.runs_30d || k.pipelines_24h) > 0, "integrations", "Create an API key"],
     ["Connect your tickets and alerts", "Findings can open tickets in Jira or ServiceNow, and notify Teams, Slack or email.", false, "integrations", "Open Integrations"],
-    ["Set who must approve releases", "Choose the policy and the approvers for production, so approvals are recorded against what ships.", false, "policies", "Open Policy as code"],
+    ["Set who must approve releases", "Choose the policy and the approvers for production, so approvals are recorded against what ships.", false, "releases", "Open Releases & approvals"],
   ];
-  const done = steps.filter(x => x[2]).length;
-  $("#view").innerHTML = `<div class="hero"><h2 style="margin:0 0 6px">${done ? "You are " + done + " of " + steps.length + " steps in" : "Welcome. Let's get your first results."}</h2>
-    <div class="muted">Nothing is shown here until your own scans arrive, so every number you see later is real. This page tracks what is set up.</div></div>
-    <div class="grid" style="margin-top:14px;gap:10px">${steps.map(([t, d, ok, to, label], i) => `<div class="card" style="display:flex;gap:14px;align-items:flex-start">
-      <div style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex:none;${ok ? "background:var(--ok);color:#fff" : "border:2px solid var(--line)"}">${ok ? "✓" : i + 1}</div>
-      <div style="flex:1"><b>${esc(t)}</b><div class="muted small" style="margin-top:2px">${esc(d)}</div></div>
-      <button class="btn ${ok ? "" : "pri"} sm" onclick="go('${to}')">${esc(ok ? "Review" : label)}</button></div>`).join("")}</div>
-    <div class="card" style="margin-top:14px"><b>Prefer the command line?</b><div class="muted small" style="margin-top:4px">Run <span class="mono">myelin scan . --server &lt;your server&gt;</span> from any repository. Guides: Scan a repository and CI integration, in the documentation.</div></div>`;
+
+  const verified = steps.slice(0, 3).filter(x => x[2]).length;
+  $("#view").innerHTML = '<section class="setup-hero"><div><h2>' + (scanned ? 'Continue setting up your workspace' : 'Run your first security assessment') +
+    '</h2><p>' + (scanned ? 'Your repository scans are available. Set up delivery gates and integrations when you need them.' : 'Start with a repository scan. Your dashboard will show actual risks and coverage after results arrive.') +
+    '</p></div><div class="setup-progress"><label for="setupProgress">Verified setup steps <strong>' + verified + ' of 3</strong></label><progress id="setupProgress" max="3" value="' + verified + '">' + verified + ' of 3</progress></div></section>' +
+    '<div class="setup-steps">' + steps.map(([t, d, ok, to, label], i) => '<div class="card setup-card"><div class="step-icon' + (ok ? ' done' : '') +
+      '" aria-hidden="true">' + (ok ? '✓' : i + 1) + '</div><div class="step-main"><span class="step-status' + (ok ? ' done' : '') + '">' +
+      (ok ? 'Complete' : i >= 3 ? 'Optional setup' : 'Not yet verified') + '</span><b>' + esc(t) + '</b><p>' + esc(d) +
+      '</p><button class="btn ' + (ok || i >= 3 ? '' : 'pri') + ' sm" data-setup-route="' + esc(to) + '">' + esc(ok ? 'Review' : label) + '</button></div></div>').join("") +
+    '</div><div class="card setup-foot"><div><b>Prefer the command line?</b><div class="muted small" style="margin-top:4px">Run <code class="mono">myelin scan . --server &lt;your server&gt;</code> from a repository.</div></div><a class="btn sm" href="https://github.com/sudheerkumard/nervve-devsecops/blob/main/docs/CONSOLE-GUIDE.md" target="_blank" rel="noopener">Read the user guide ↗</a></div>';
+  $("#view").querySelectorAll("[data-setup-route]").forEach(b => b.onclick = () => go(b.dataset.setupRoute));
 }
 VIEWS.welcome = async () => {
   const s = await api("/api/summary"), k = s.kpis, C = CUST;
