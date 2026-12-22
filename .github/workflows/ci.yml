@@ -116,6 +116,10 @@ jobs:
           tags: ${{ env.IMAGE }}:${{ github.sha }}
           provenance: mode=max
           sbom: true
+      - name: Smoke-test the built Light Core image with PostgreSQL and local authentication
+        env:
+          MYELIN_LITE_IMAGE: ${{ env.IMAGE }}:${{ github.sha }}
+        run: bash scripts/ops/test-lite-image.sh
       - name: Container vulnerability scan (Trivy) — fail on fixable critical/high
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0  # v0.28.0
         with:
