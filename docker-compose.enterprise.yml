@@ -132,7 +132,12 @@ services:
       MYELIN_ZAP_API_KEY: ${MYELIN_ZAP_API_KEY:-}
       VAULT_TOKEN_FILE: /run/vault/api-token         # read-only token, re-issued by start-enterprise.ps1
     volumes:
-      - ./deploy/compose/identity-providers.compose.yaml:/etc/myelin/identity-providers.yaml:ro
+      - type: bind
+        source: ./deploy/compose/identity-providers.compose.yaml
+        target: /etc/myelin/identity-providers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
       - evidence:/var/lib/myelin/evidence
       - scancache:/var/lib/myelin/cache            # scanner unpack + vulnerability databases (kept between restarts)
       - cabundle:/etc/myelin/ca:ro
