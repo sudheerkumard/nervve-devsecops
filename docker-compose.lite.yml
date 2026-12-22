@@ -4,9 +4,9 @@
 # RAT Flea DevSec — light core (single host, about 4 GB of memory at rest):
 #   PostgreSQL 16 (RLS)  ·  migrations  ·  API  ·  worker
 #
-# Sign-in uses the customer's own OIDC provider (Entra ID, Okta, Google, Keycloak …) from config/backend/identity-providers.yaml,
-# and the customer's reverse proxy provides TLS in front of 127.0.0.1:8080. Nothing else starts: no bundled identity server, secret
-# vault, edge proxy or dynamic-scan daemon. Add them only when they are needed:
+# Sign-in uses the customer's OIDC provider and TLS proxy, or built-in email/password sign-in with the optional
+# local-https profile (Windows: scripts/windows/start-lite.ps1 -LocalAuth). Nothing else starts by default.
+# Add optional services only when they are needed:
 #   --profile vault   OpenBao, for private-repository tokens and live-scan test accounts
 #   --profile dast    OWASP ZAP for deep dynamic scans (start it for a scan, stop it afterwards)
 #
@@ -61,7 +61,7 @@ services:
   myelin-api:
     image: *image
     command: ["api"]
-    ports: ["127.0.0.1:8080:8080"]           # put your TLS reverse proxy in front of this port
+    ports: ["127.0.0.1:${MYELIN_LITE_API_PORT:-8080}:8080"]  # put your TLS reverse proxy in front of this port
     environment:
       MYELIN_MODE: enterprise
       MYELIN_WORKERS: ${MYELIN_WORKERS:-1}   # one API process is enough for a pilot; raise with the number of concurrent users
@@ -70,6 +70,9 @@ services:
       MYELIN_PUBLIC_URL: ${MYELIN_PUBLIC_URL:?https URL users open, set in enterprise.env}
       MYELIN_CORS: ${MYELIN_PUBLIC_URL}
       MYELIN_DEMO_OPEN: "false"
+      MYELIN_LOCAL_AUTH: ${MYELIN_LOCAL_AUTH:-1}
+      MYELIN_ALLOW_REGISTRATION: ${MYELIN_ALLOW_REGISTRATION:-1}
+      MYELIN_REQUIRE_EMAIL_VERIFICATION: ${MYELIN_REQUIRE_EMAIL_VERIFICATION:-0}
       MYELIN_TRUSTED_PROXIES: ${MYELIN_TRUSTED_PROXIES:-*}
       MYELIN_SESSION_SECRET: ${MYELIN_SESSION_SECRET:?}
       MYELIN_API_KEY_PEPPER: ${MYELIN_API_KEY_PEPPER:?}
@@ -82,7 +85,13 @@ services:
       VAULT_ADDR: ${VAULT_ADDR:-}
       VAULT_TOKEN_FILE: ${VAULT_TOKEN_FILE:-}
     volumes:
-      - ${MYELIN_IDP_FILE:-./config/backend/identity-providers.yaml}:/etc/myelin/identity-providers.yaml:ro
+      # The short bind syntax silently creates a directory if the source YAML is missing. Fail before starting instead.
+      - type: bind
+        source: ${MYELIN_IDP_FILE:-./config/backend/identity-providers.yaml}
+        target: /etc/myelin/identity-providers.yaml
+        read_only: true
+        bind:
+          create_host_path: false
       - ./config/certs:/usr/local/share/ca-certificates/company:ro
       - evidence:/var/lib/myelin/evidence
       - scancache:/var/lib/myelin/cache
@@ -92,6 +101,26 @@ services:
     <<: *hardening
     tmpfs: [/tmp]
     networks: [data, edge]
+
+  edge-local:  # optional, loopback-only HTTPS for built-in authentication; no bundled Keycloak
+    image: caddy:2-alpine
+    profiles: ["local-https"]
+    ports: ["127.0.0.1:8445:8445"]
+    volumes:
+      - type: bind
+        source: ./deploy/compose/Caddyfile.lite
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - lite_caddy_data:/data
+      - lite_caddy_config:/config
+    depends_on: [myelin-api]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    restart: unless-stopped
+    networks: [edge]
 
   myelin-worker:
     image: *image
@@ -141,7 +170,7 @@ services:
     restart: "no"
     networks: [edge]
 
-volumes: { pgdata: {}, evidence: {}, scancache: {}, openbao_data: {}, vault_token: {} }
+volumes: { pgdata: {}, evidence: {}, scancache: {}, openbao_data: {}, vault_token: {}, lite_caddy_data: {}, lite_caddy_config: {} }
 networks:
   data: { internal: true }
   edge: {}
