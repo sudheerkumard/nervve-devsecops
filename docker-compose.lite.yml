@@ -40,12 +40,6 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./deploy/compose/postgres-init-lite.sh:/myelin-init/10-myelin.sh:ro
-      - type: bind
-        source: ./deploy/compose/postgres-db-auth.sh
-        target: /myelin-init/postgres-db-auth.sh
-        read_only: true
-        bind:
-          create_host_path: false
     entrypoint: ["sh", "-c", "mkdir -p /docker-entrypoint-initdb.d && tr -d '\\r' < /myelin-init/10-myelin.sh > /docker-entrypoint-initdb.d/10-myelin.sh && exec docker-entrypoint.sh \"$$@\"", "--"]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U myelin_owner -d myelin"], interval: 5s, retries: 30, start_period: 20s }
     deploy: { resources: { limits: { memory: 1g } } }
