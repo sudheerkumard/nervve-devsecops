@@ -2,15 +2,18 @@
 # SPDX-License-Identifier: AGPL-3.0-only. See LICENSE.
 # Built-in sign-in (loopback HTTPS): start-lite.ps1 -LocalAuth -TrustLocalCA
 # External OIDC/reverse proxy: configure enterprise.env, then start-lite.ps1
+# Existing local database password mismatch: start-lite.ps1 -LocalAuth -RepairDbAuth -TrustLocalCA
 # Stops only this Compose project and preserves volumes: start-lite.ps1 -Stop
 param(
   [switch]$LocalAuth,
   [switch]$TrustLocalCA,
+  [switch]$RepairDbAuth,
   [switch]$Stop,
   [ValidateRange(0,65535)][int]$ApiPort = 0
 )
 $ErrorActionPreference = "Stop"
 if ($TrustLocalCA -and -not $LocalAuth) { throw "-TrustLocalCA requires -LocalAuth." }
+if ($RepairDbAuth -and (-not $LocalAuth -or $Stop)) { throw "-RepairDbAuth is only for explicit local Light Core startup with -LocalAuth, not -Stop." }
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $EnvFile = Join-Path $Root "config\backend\enterprise.env"
 $Compose = @("compose", "-f", (Join-Path $Root "docker-compose.lite.yml"), "--env-file", $EnvFile)
@@ -40,6 +43,7 @@ try {
 
   if (-not (Test-Path -LiteralPath $EnvFile -PathType Leaf)) {
     if (Test-Path -LiteralPath $EnvFile) { throw "Expected an environment file, not a directory: $EnvFile" }
+    if ($RepairDbAuth) { throw "Database repair requires the existing enterprise.env. Restore the original secret file; no new secrets were generated." }
     if (-not $LocalAuth) { throw "First installation: use -LocalAuth or configure $EnvFile for your OIDC provider." }
     $volumes = @(docker volume ls --format '{{.Name}}')
     Assert-DockerExit "Could not check existing database volumes."
@@ -94,8 +98,26 @@ try {
   $port = @($config.services.'myelin-api'.ports | Where-Object { $_.target -eq 8080 })[0].published
   if (-not $port) { throw "Could not resolve the API's loopback port." }
 
+  # Start and authenticate PostgreSQL before launching migrations. Health alone does not verify credentials.
+  Write-Host "Starting PostgreSQL and checking database accounts..."
+  & docker @Compose up -d --wait --wait-timeout 600 postgres
+  Assert-DockerExit "PostgreSQL did not become healthy. Review postgres logs; no password changes attempted."
+  & docker @Compose exec -T postgres sh /myelin-init/postgres-db-auth.sh check
+  $dbStatus = $LASTEXITCODE
+  if ($dbStatus -eq 10) {
+    if (-not $RepairDbAuth) {
+      throw "Existing database passwords do not match enterprise.env. Restore the original credentials, or for a dedicated local installation rerun with -LocalAuth -RepairDbAuth -TrustLocalCA. No database changes made."
+    }
+    Write-Host "Explicit database credential repair selected. Stopping Light Core API/worker before synchronizing only mismatched passwords."
+    & docker @Compose --profile worker stop myelin-api myelin-worker
+    Assert-DockerExit "Could not stop the database clients; no password changes attempted."
+    & docker @Compose exec -T postgres sh /myelin-init/postgres-db-auth.sh repair
+    Assert-DockerExit "Database credential repair did not complete. Inspect the message above; do not delete volumes. No roles or permissions were changed."
+  } elseif ($dbStatus -ne 0) {
+    throw "Database preflight failed for a reason other than a password mismatch. Review postgres logs; no repair attempted."
+  }
   & docker @Compose up -d
-  Assert-DockerExit "Light Core failed to start. Review postgres/migrate/myelin-api logs, or use -ApiPort 8081 if port 8080 is occupied."
+  Assert-DockerExit "Light Core failed to start. Review migrate and myelin-api logs; database authentication preflight succeeded."
   # A changed mount/profile causes Compose to recreate the API; never reset data or rebuild the image.
   Write-Host "Waiting for API health on localhost:$port..."
   $ready = $false
