@@ -1,19 +1,38 @@
 # Light-core install
 
 The light core runs the platform's own engines with the smallest set of services: PostgreSQL, the API and, when
-you want queued scans, the worker. It starts in minutes and idles at a few gigabytes of memory.
+you want queued scans, the worker. It starts in minutes and idles at a few gigabytes of memory. You can use your own OIDC provider or built-in local account authentication over loopback HTTPS.
 
 | Always on | Started only when needed |
 |---|---|
 | PostgreSQL 16, database migration (runs once), API | Worker (`--profile worker`) |
 | | Secret vault (`--profile vault`): private-repository tokens and live-scan test accounts |
 | | OWASP ZAP (`--profile dast`): deep dynamic scans |
+| | Caddy (`--profile local-https`): local HTTPS, without Keycloak |
 
 Nothing is removed from scanning. The built-in secret, git-history, SAST, taint, licence and version engines run
 inside the API. The image also carries Trivy, Checkov and Opengrep; each starts only while a scan that
 needs it is running, then exits and frees its memory.
 
-## Install
+## Windows: built-in sign-in (no Keycloak)
+
+From the repository root, with Docker Desktop running:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\start-lite.ps1 -LocalAuth -TrustLocalCA
+```
+
+Open `https://localhost:8445`, choose **Create a workspace** (if registration is enabled), and sign in with your own email and password. The local HTTPS proxy is loopback-only. The script generates secrets only for a new deployment, reuses `config/backend/enterprise.env` if present, and selects a tracked YAML containing `providers: []` so no external OIDC issuer is trusted. Authentication and secure cookies stay enabled. `-TrustLocalCA` explicitly imports the proxy's public development CA into the current Windows user's trust store; omit it to trust the CA yourself. The API stays on localhost:8080; use `-ApiPort 8081` if that port is already occupied. Port 8445 must be free.
+
+If you previously encountered `IsADirectoryError` for `/etc/myelin/identity-providers.yaml`, rerun the command above after updating the repository. The script overrides the broken custom mount for this explicitly selected local-account deployment; it does **not** remove your old directories, overwrite an external identity configuration, rotate existing secrets, rebuild images or delete database volumes. Keep using `-LocalAuth` for subsequent local starts. For external OIDC, omit `-LocalAuth` and correct the configured YAML source instead. A compatible image supporting local accounts is required; the launcher checks its authentication endpoint before reporting success.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\start-lite.ps1 -Stop
+```
+
+This stops the Light Core project without removing its database, evidence or CA volumes. Do not use `down -v` to repair an identity mount.
+
+## External OIDC and reverse proxy
 
 ```bash
 cp config/backend/enterprise.env.example config/backend/enterprise.env     # fill the secrets: scripts/ops/gen-secrets.sh
@@ -24,9 +43,9 @@ echo 'MYELIN_PUBLIC_URL=https://devsec.example.com' >> config/backend/enterprise
 docker compose -f docker-compose.lite.yml --env-file config/backend/enterprise.env up -d
 ```
 
-The API listens on `127.0.0.1:8080`. Put your own TLS reverse proxy in front of it and publish the HTTPS address
+The API listens on `127.0.0.1:8080` by default. Put your own TLS reverse proxy in front of it and publish the HTTPS address
 as `MYELIN_PUBLIC_URL`; sign-in cookies require HTTPS. Sign-in uses your identity provider (Entra ID, Okta,
-Google, Keycloak or any OIDC provider), so no identity server is installed.
+Google, Keycloak or any OIDC provider), so no identity server is installed. Set `MYELIN_LOCAL_AUTH=0` for SSO-only deployments or retain the built-in account option. `MYELIN_IDP_FILE` must name an existing YAML file, not a directory. Short bind syntax previously created a directory when that file was absent; strict bind mounts now prevent that, and the Windows launcher checks the resolved source before startup. If the old path is already a directory, preserve it and point `MYELIN_IDP_FILE` to a valid configured YAML. Do not silently replace a custom issuer configuration with an empty file.
 
 Add the optional services when you need them:
 
