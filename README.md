@@ -1,5 +1,7 @@
 # RAT Flea DevSec — Community edition
 
+**[Console user guide: how to use every section](docs/CONSOLE-GUIDE.md)** — navigation, scanning, reports, cloud/runtime, governance, and Enterprise workflows.
+
 **Secure the code, the pipeline that builds it, and the artifact that ships.**
 
 > Free and open source under the [GNU AGPL-3.0](LICENSE). © 2026 Sudheer Kumar.
