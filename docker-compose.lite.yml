@@ -24,7 +24,9 @@ x-hardening: &hardening
   cap_drop: [ALL]
   restart: unless-stopped
 
-x-image: &image ghcr.io/sudheerkumard/nerve-myelin:1.10.0
+# Pin to a successfully built, scanned and signed main-branch image that includes local accounts.
+# Override with a compatible published image; API, worker and migrations must use the same version.
+x-image: &image ${MYELIN_LITE_IMAGE:-ghcr.io/sudheerkumard/nerve-myelin:d263d10c2277d1c5e8865d51496400cca8ec1600}
 
 services:
   postgres:
