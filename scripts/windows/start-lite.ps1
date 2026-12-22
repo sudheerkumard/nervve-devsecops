@@ -116,11 +116,22 @@ try {
     }
   }
 
+  # Read the current repository helper on the host instead of binding a single file
+  # into a long-lived container. Git checkout/pull can replace the host inode on
+  # Windows and leave Docker Desktop with a stale file handle.
+  $dbAuthPath = Join-Path $Root "deploy/compose/postgres-db-auth.sh"
+  if (-not (Test-Path -LiteralPath $dbAuthPath -PathType Leaf)) {
+    throw "Database authentication helper missing: $dbAuthPath. Update the repository."
+  }
+  $dbAuthBody = [IO.File]::ReadAllText($dbAuthPath)
+  if ([string]::IsNullOrWhiteSpace($dbAuthBody)) { throw "Database authentication helper is empty: $dbAuthPath." }
+
   # Start and authenticate PostgreSQL before launching migrations. Health alone does not verify credentials.
   Write-Host "Starting PostgreSQL and checking database accounts..."
   & docker @Compose up -d --wait --wait-timeout 600 postgres
   Assert-DockerExit "PostgreSQL did not become healthy. Review postgres logs; no password changes attempted."
-  & docker @Compose exec -T postgres sh /myelin-init/postgres-db-auth.sh check
+  # Use stdin, strip Windows CRLF, and retain the helper's original exit status.
+  $dbAuthBody | & docker @Compose exec -T postgres sh -c "tr -d '\r' | sh -s -- check"
   $dbStatus = $LASTEXITCODE
   if ($dbStatus -eq 10) {
     if (-not $RepairDbAuth) {
@@ -129,10 +140,10 @@ try {
     Write-Host "Explicit database credential repair selected. Stopping Light Core API/worker before synchronizing only mismatched passwords."
     & docker @Compose --profile worker stop myelin-api myelin-worker
     Assert-DockerExit "Could not stop the database clients; no password changes attempted."
-    & docker @Compose exec -T postgres sh /myelin-init/postgres-db-auth.sh repair
+    $dbAuthBody | & docker @Compose exec -T postgres sh -c "tr -d '\r' | sh -s -- repair"
     Assert-DockerExit "Database credential repair did not complete. Inspect the message above; do not delete volumes. No roles or permissions were changed."
   } elseif ($dbStatus -ne 0) {
-    throw "Database preflight failed for a reason other than a password mismatch. Review postgres logs; no repair attempted."
+    throw "Database preflight failed for a reason other than a password mismatch. If Docker reports a stale mount, run start-lite.ps1 -Stop, then start again. Review postgres logs; no repair attempted."
   }
   & docker @Compose up -d
   Assert-DockerExit "Light Core failed to start. Review migrate and myelin-api logs; database authentication preflight succeeded."
