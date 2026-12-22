@@ -24,9 +24,9 @@ x-hardening: &hardening
   cap_drop: [ALL]
   restart: unless-stopped
 
-# Pin to a successfully built, scanned and signed main-branch image that includes local accounts.
-# Override with a compatible published image; API, worker and migrations must use the same version.
-x-image: &image ${MYELIN_LITE_IMAGE:-ghcr.io/sudheerkumard/nerve-myelin:d263d10c2277d1c5e8865d51496400cca8ec1600}
+# Stable channel moves only after this edition passes CI; explicitly pin an immutable digest for controlled/offline upgrades.
+x-image: &image ${MYELIN_LITE_IMAGE:-ghcr.io/sudheerkumard/nerve-myelin:stable-community}
+x-pull: &pull ${MYELIN_PLATFORM_PULL_POLICY:-always}
 
 services:
   postgres:
@@ -49,6 +49,7 @@ services:
 
   migrate:
     image: *image
+    pull_policy: *pull
     command: ["migrate"]
     environment:
       MYELIN_MIGRATIONS_DATABASE_URL: postgresql+psycopg://myelin_owner:${MYELIN_DB_OWNER_PASSWORD}@postgres:5432/myelin
@@ -62,6 +63,7 @@ services:
 
   myelin-api:
     image: *image
+    pull_policy: *pull
     command: ["api"]
     ports: ["127.0.0.1:${MYELIN_LITE_API_PORT:-8080}:8080"]  # put your TLS reverse proxy in front of this port
     environment:
@@ -126,6 +128,7 @@ services:
 
   myelin-worker:
     image: *image
+    pull_policy: *pull
     command: ["worker"]
     environment:
       MYELIN_MODE: enterprise

@@ -18,6 +18,9 @@ x-hardening: &hardening
   cap_drop: [ALL]
   restart: unless-stopped
 
+x-image: &image ${MYELIN_ENTERPRISE_IMAGE:-ghcr.io/sudheerkumard/nerve-myelin:stable-community}
+x-pull: &pull ${MYELIN_PLATFORM_PULL_POLICY:-always}
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -74,7 +77,8 @@ services:
     networks: [data]          # no host port: only the API (and `docker compose exec`) can reach it
 
   migrate:
-    image: ghcr.io/sudheerkumard/nerve-myelin:1.10.0
+    image: *image
+    pull_policy: *pull
     command: ["migrate"]
     environment:
       MYELIN_MIGRATIONS_DATABASE_URL: postgresql+psycopg://myelin_owner:${MYELIN_DB_OWNER_PASSWORD}@postgres:5432/myelin
@@ -87,7 +91,8 @@ services:
     networks: [data]
 
   myelin-worker:
-    image: ghcr.io/sudheerkumard/nerve-myelin:1.10.0
+    image: *image
+    pull_policy: *pull
     command: ["worker"]
     profiles: ["worker"]       # enable after MYELIN_WORKER_TENANT_IDS is populated with provisioned tenant UUIDs
     environment:
@@ -106,11 +111,12 @@ services:
     networks: [data, edge]
 
   myelin-api:
-    # Runs the published image. `docker compose up` therefore pulls it (or uses one loaded from an offline bundle) and
+    # Runs the published image. `docker compose up` checks the stable channel by default; offline deployments explicitly pin a local image and
     # never starts a surprise source build. Building from source is a separate, explicit step that compiles the bundled
     # scanners and takes 30-60 minutes the first time:
     #   docker compose -f docker-compose.enterprise.yml -f docker-compose.build.yml build
-    image: ghcr.io/sudheerkumard/nerve-myelin:1.10.0
+    image: *image
+    pull_policy: *pull
     command: ["api"]
     environment:
       MYELIN_MODE: enterprise

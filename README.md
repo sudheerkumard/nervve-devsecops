@@ -151,3 +151,7 @@ RAT Flea DevSec Community edition is licensed under the GNU Affero General Publi
 to the users of that service. Commercial licences (for use without AGPL obligations), support and customisation are
 available from the author through <https://github.com/sudheerkumard/nervve-devsecops>. Third-party components are
 listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); see [NOTICE.md](NOTICE.md) for names and trademarks.
+
+### Staying current
+
+Online Compose installs follow the gated `stable-community` release channel. The Windows launchers pull on every startup; the latest tested and signed image is selected automatically after CI promotion. Existing running containers are upgraded during the next controlled startup. See [upgrade and offline pinning](docs/getting-started/upgrading.md).

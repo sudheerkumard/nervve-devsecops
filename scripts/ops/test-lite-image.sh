@@ -11,6 +11,9 @@ project="myelin-lite-image-ci-$$"
 export MYELIN_IDP_FILE=./config/backend/identity-providers.lite-local.yaml
 export MYELIN_PUBLIC_URL=https://localhost:8445
 export MYELIN_LOCAL_AUTH=1
+export MYELIN_ALLOW_REGISTRATION=1
+export MYELIN_REQUIRE_EMAIL_VERIFICATION=0
+export MYELIN_PLATFORM_PULL_POLICY=missing # CI PR image is local, not published
 export MYELIN_LITE_API_PORT=18080
 # Generate isolated credentials, never print them or read the user's enterprise.env.
 python - "$env_file" <<'PY'
@@ -25,7 +28,7 @@ with open(sys.argv[1], "w") as f:
 PY
 compose=(docker compose -p "$project" -f docker-compose.lite.yml --env-file "$env_file")
 cleanup() {
-    "${compose[@]}" down -v >/dev/null 2>&1 || true
+    "${compose[@]}" --profile local-https down -v >/dev/null 2>&1 || true
     rm -f "$env_file"
 }
 trap cleanup EXIT
@@ -34,6 +37,14 @@ for attempt in $(seq 1 60); do
     if curl -fsS --max-time 3 "http://127.0.0.1:18080/auth/local/config" |
         python -c 'import json,sys; d=json.load(sys.stdin); assert d["enabled"] and d["registration"]'; then
         echo "Built image supports local account registration after database migrations."
+        if [[ "${MYELIN_BROWSER_SMOKE:-0}" == 1 ]]; then
+            "${compose[@]}" --profile local-https up -d edge-local
+            for tls_attempt in $(seq 1 30); do
+                if curl -kfsS --max-time 3 https://localhost:8445/api/health >/dev/null; then break; fi
+                sleep 2
+            done
+            python scripts/ops/test-console-browser.py --live-url https://localhost:8445
+        fi
         exit 0
     fi
     sleep 2

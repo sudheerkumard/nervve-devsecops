@@ -170,7 +170,7 @@ Useful guides: [scan a repository](SCAN-A-REPOSITORY.md), [import repositories](
 
 ## 4. Cloud & runtime
 
-All following pages need an actual collected inventory or telemetry. Start with [cloud security](CLOUD-SECURITY.md) and [connector architecture](enterprise/CONNECTORS.md). For live credentials, configure the vault and least-privileged collectors. Verify scope and collection time; an empty result without inventory is not a clean scan.
+All following pages need an actual collected inventory or telemetry. Start with [cloud security](CLOUD-SECURITY.md). For live credentials, configure the vault and least-privileged collectors. Verify scope and collection time; an empty result without inventory is not a clean scan.
 
 <!-- route:cnapp -->
 ### Cloud overview
@@ -394,20 +394,29 @@ Read the product overview and evidence/coverage descriptions. Use it alongside y
 
 ## 9. Upgrade to the updated console
 
-The console is built into the platform image, not loaded from your Git checkout while a container is running. A Git pull alone does not update a running container. Both editions generate their console from the shared template, and the offline build also uses that template. Follow [upgrading](getting-started/upgrading.md).
+The console is bundled in the platform image. A Git pull alone cannot replace a running container.
+This repository now follows the `stable-community` image channel. On main, CI builds and signs the
+commit image, runs unit and security checks, browser tests, the built-image database and authentication
+smoke test, and Helm validation before promoting its digest. PRs never advance the channel.
 
-For Windows Light Core, stop the stack before pulling changes to avoid stale bind mounts:
+For Windows Light Core, finish scans and back up the database/evidence before updating. Stop the stack
+before switching Git branches to avoid Docker Desktop stale bind mounts:
 
 ~~~powershell
 powershell -ExecutionPolicy Bypass -File scripts\windows\start-lite.ps1 -Stop
 git switch main
 git pull --ff-only origin main
+powershell -ExecutionPolicy Bypass -File scripts\windows\start-lite.ps1 -LocalAuth -TrustLocalCA
 ~~~
 
-After merging a new console release, use a compatible **published** image tag from the successfully completed main-branch CI image job for your edition. Do not use an unpublished commit SHA, and do not change the known-good image pin until a replacement is verified. Substitute the actual CI-published tag:
+The launcher checks the registry every startup and pins the selected channel digest for the API, migrations
+and worker. Only changed image layers are downloaded. The full Windows stack uses the same mechanism
+via `start-enterprise.ps1`. A failed pull stops the upgrade before migrations; an old cached image is
+never silently substituted. The first channel is available only after the new main CI succeeds.
 
-~~~powershell
-powershell -ExecutionPolicy Bypass -File scripts\windows\start-lite.ps1 -LocalAuth -TrustLocalCA -Image "ghcr.io/sudheerkumard/nerve-myelin:YOUR_PUBLISHED_TAG"
-~~~
-
-Reuse the existing environment file and volumes. Check health, login, repository results and coverage, and keep using the same explicit compatible image on subsequent starts until the deployment pin is updated. For the full stack, follow its documented image-upgrade procedure. Never run a volume-deleting reset simply to upgrade the console.
+For deliberate offline startup/rollback, select a tested immutable image or already loaded source-build tag
+with `-Image <reference> -Offline`. For raw Compose, set the appropriate image override and
+`MYELIN_PLATFORM_PULL_POLICY=missing` for a cached image or leave the default `always` for registry
+checking. This is controlled startup update enforcement, not background container replacement.
+Keep your existing environment file, evidence, and database volumes; never use a volume-deleting reset
+to update the console. See [upgrading](getting-started/upgrading.md) for details.
