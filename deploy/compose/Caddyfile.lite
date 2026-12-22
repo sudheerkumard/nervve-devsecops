@@ -1,0 +1,8 @@
+# HTTPS for the optional loopback-only Light Core console.
+{
+    auto_https disable_redirects
+}
+https://localhost:8445 {
+    tls internal
+    reverse_proxy myelin-api:8080
+}
