@@ -17,7 +17,6 @@ docker run -d --name "$name" --network "$network" --network-alias postgres \
     -e POSTGRES_USER=myelin_owner -e POSTGRES_DB=myelin \
     -e POSTGRES_PASSWORD -e MYELIN_DB_APP_PASSWORD -e STALE_PW \
     -v "$ROOT/deploy/compose/postgres-init-lite.sh:/docker-entrypoint-initdb.d/10-myelin.sh:ro" \
-    -v "$ROOT/deploy/compose/postgres-db-auth.sh:/myelin-init/postgres-db-auth.sh:ro" \
     postgres:16-alpine >/dev/null
 ready=false
 for i in $(seq 1 60); do
@@ -28,7 +27,10 @@ for i in $(seq 1 60); do
     sleep 2
 done
 [ "$ready" = true ] || { docker logs "$name"; exit 1; }
-auth() { docker exec "$name" sh /myelin-init/postgres-db-auth.sh "$1"; }
+# Mirror the Windows launcher: transfer current host-side script over stdin, not a persistent bind.
+auth() {
+    docker exec -i "$name" sh -c 'tr -d "\r" | sh -s -- "$1"' -- "$1" < "$ROOT/deploy/compose/postgres-db-auth.sh"
+}
 sql() { docker exec -i "$name" psql -X -w -U myelin_owner -d myelin -v ON_ERROR_STOP=1 "$@"; }
 
 auth check
