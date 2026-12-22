@@ -65,15 +65,19 @@ jobs:
         with: { name: test-results, path: test-results.xml }
 
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with: { python-version: "3.12" }
+      - name: Verify documentation links and strict site build
+        run: |
+          python -m pip install -r docs/requirements.txt
+          mkdocs build --strict -d /tmp/myelin-doc-site
       - name: Build clean console and run Chromium UI regression tests
         run: |
           python scripts/build_enterprise_console.py
-          python -m pip install playwright==1.51.0
+          python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
           python scripts/ops/test-console-browser.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
@@ -113,7 +117,7 @@ jobs:
     needs: [test, security, lite-db-recovery, browser]
     outputs:
       digest: ${{ steps.build.outputs.digest }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions: { contents: read, packages: write, id-token: write, attestations: write }
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/nerve-myelin
@@ -139,7 +143,7 @@ jobs:
           sbom: true
       - name: Install Chromium for authenticated built-image smoke test
         run: |
-          python -m pip install playwright==1.51.0
+          python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
       - name: Smoke-test the built Light Core image with PostgreSQL, HTTPS and browser registration
         env:
