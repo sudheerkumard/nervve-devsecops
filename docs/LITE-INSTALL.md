@@ -14,6 +14,8 @@ Nothing is removed from scanning. The built-in secret, git-history, SAST, taint,
 inside the API. The image also carries Trivy, Checkov and Opengrep; each starts only while a scan that
 needs it is running, then exits and frees its memory.
 
+See the [console user guide](CONSOLE-GUIDE.md) for every navigation section, supported scan/report workflow, and how to upgrade to a newly published console image.
+
 ## Windows: built-in sign-in (no Keycloak)
 
 From the repository root, with Docker Desktop running:
