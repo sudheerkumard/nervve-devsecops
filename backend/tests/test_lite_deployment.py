@@ -63,19 +63,20 @@ def test_existing_oidc_config_still_loads():
     assert provider.client_id == "myelin-console"
 
 
-def test_db_recovery_script_mounted_read_only_and_explicit():
+def test_db_recovery_script_streamed_from_host_and_explicit():
     compose = yaml.safe_load((ROOT / "docker-compose.lite.yml").read_text(encoding="utf-8"))
     target = "/myelin-init/postgres-db-auth.sh"
     mounts = [v for v in compose["services"]["postgres"]["volumes"]
               if isinstance(v, dict) and v.get("target") == target]
-    assert len(mounts) == 1 and mounts[0]["read_only"] is True
-    assert mounts[0]["bind"]["create_host_path"] is False
+    assert not mounts  # avoid stale Windows file handles after a Git checkout
     assert (ROOT / "deploy/compose/postgres-db-auth.sh").is_file()
     launcher = (ROOT / "scripts/windows/start-lite.ps1").read_text(encoding="utf-8")
     assert "[switch]$RepairDbAuth" in launcher
-    assert "postgres-db-auth.sh check" in launcher
+    assert "[IO.File]::ReadAllText($dbAuthPath)" in launcher
+    assert '$dbAuthBody | & docker @Compose exec -T postgres' in launcher
+    assert "sh -s -- check" in launcher
     assert "if (-not $RepairDbAuth)" in launcher
-    assert "postgres-db-auth.sh repair" in launcher
+    assert "sh -s -- repair" in launcher
 
 
 def test_lite_platform_image_is_overridable_and_consistent():
