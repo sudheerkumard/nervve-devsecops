@@ -1,0 +1,3 @@
+# Explicit local-account-only configuration for a loopback evaluation.
+# Authentication remains enabled; no external OIDC issuers are trusted.
+providers: []
