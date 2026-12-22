@@ -76,3 +76,17 @@ def test_db_recovery_script_mounted_read_only_and_explicit():
     assert "postgres-db-auth.sh check" in launcher
     assert "if (-not $RepairDbAuth)" in launcher
     assert "postgres-db-auth.sh repair" in launcher
+
+
+def test_lite_platform_image_is_overridable_and_consistent():
+    compose = yaml.safe_load((ROOT / "docker-compose.lite.yml").read_text(encoding="utf-8"))
+    image = compose["x-image"]
+    assert image.startswith("${MYELIN_LITE_IMAGE:-ghcr.io/sudheerkumard/nerve-myelin:")
+    assert not image.endswith(":1.10.0}")
+    assert all(compose["services"][name]["image"] == image
+               for name in ("migrate", "myelin-api", "myelin-worker"))
+    launcher = (ROOT / "scripts/windows/start-lite.ps1").read_text(encoding="utf-8")
+    assert "[string]$Image" in launcher
+    assert "MYELIN_LITE_IMAGE" in launcher
+    assert launcher.index("Checking local sign-in support") < launcher.index("Starting PostgreSQL")
+    assert all(route in launcher for route in ("/local/config", "/local/login", "/local/register"))
