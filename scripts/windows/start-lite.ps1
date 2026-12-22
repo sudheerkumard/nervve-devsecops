@@ -9,6 +9,7 @@ param(
   [switch]$TrustLocalCA,
   [switch]$RepairDbAuth,
   [switch]$Stop,
+  [string]$Image,
   [ValidateRange(0,65535)][int]$ApiPort = 0
 )
 $ErrorActionPreference = "Stop"
@@ -20,7 +21,7 @@ $Compose = @("compose", "-f", (Join-Path $Root "docker-compose.lite.yml"), "--en
 $LocalIdP = Join-Path $Root "config\backend\identity-providers.lite-local.yaml"
 $LocalUrl = "https://localhost:8445"
 $Original = @{}
-foreach ($name in @("MYELIN_IDP_FILE", "MYELIN_PUBLIC_URL", "MYELIN_LOCAL_AUTH", "MYELIN_LITE_API_PORT")) {
+foreach ($name in @("MYELIN_IDP_FILE", "MYELIN_PUBLIC_URL", "MYELIN_LOCAL_AUTH", "MYELIN_LITE_API_PORT", "MYELIN_LITE_IMAGE")) {
   $Original[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
 }
 function Assert-DockerExit([string]$Message) {
@@ -81,6 +82,7 @@ try {
     $Compose += @("--profile", "local-https")
     Write-Host "Local account sign-in selected; any old OIDC mount is ignored for this startup, not changed."
   }
+  if (-not [string]::IsNullOrWhiteSpace($Image)) { $env:MYELIN_LITE_IMAGE = $Image }
   if ($ApiPort -gt 0) { $env:MYELIN_LITE_API_PORT = "$ApiPort" }
 
   # Validate the effective bind source before Compose starts any container.
@@ -97,6 +99,22 @@ try {
   if ($publicUrl -notmatch '^https://') { throw "MYELIN_PUBLIC_URL must be an HTTPS URL for secure sign-in cookies. Use -LocalAuth for local HTTPS or configure your TLS proxy." }
   $port = @($config.services.'myelin-api'.ports | Where-Object { $_.target -eq 8080 })[0].published
   if (-not $port) { throw "Could not resolve the API's loopback port." }
+
+  # Verify the exact platform image before touching the database or starting migrations.
+  # This inspects the bundled backend without launching the application or passing any secrets.
+  $platformImage = $config.services.'myelin-api'.image
+  if (-not $platformImage -or $config.services.migrate.image -ne $platformImage) {
+    throw "API and migrations must use the same platform image."
+  }
+  Write-Host "Light Core platform image: $platformImage"
+  if ($LocalAuth) {
+    Write-Host "Checking local sign-in support (pulling the prebuilt image only if missing)..."
+    $probe = "from pathlib import Path; import sys; s = Path('/opt/myelin/backend/app/auth/service.py').read_text(); sys.exit(0 if all(p in s for p in ('/local/config','/local/login','/local/register')) else 2)"
+    & docker run --rm --pull missing --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python $platformImage -c $probe
+    if ($LASTEXITCODE -ne 0) {
+      throw "The selected prebuilt image could not be pulled or does not include local account support: $platformImage. Check registry access or use -Image with a compatible published tag. No database changes attempted."
+    }
+  }
 
   # Start and authenticate PostgreSQL before launching migrations. Health alone does not verify credentials.
   Write-Host "Starting PostgreSQL and checking database accounts..."
@@ -133,7 +151,11 @@ try {
     throw "Light Core API did not become healthy."
   }
   if ($LocalAuth) {
-    $authConfig = Invoke-RestMethod -Uri "http://127.0.0.1:$port/auth/local/config" -TimeoutSec 5
+    try {
+      $authConfig = Invoke-RestMethod -Uri "http://127.0.0.1:$port/auth/local/config" -TimeoutSec 5
+    } catch {
+      throw "The API is healthy, but the local-authentication endpoint failed on image $platformImage. Check myelin-api logs and the API port. The database and evidence volumes are preserved. Original error: $($_.Exception.Message)"
+    }
     if (-not $authConfig.enabled) { throw "The running image does not enable built-in local authentication. Update to a supported published image, or use configured OIDC." }
     if (-not $authConfig.registration) { Write-Warning "Workspace registration is disabled in this deployment; use an existing account." }
     # Copy only the public Caddy CA certificate, never its private key. Trust is an explicit opt-in.
