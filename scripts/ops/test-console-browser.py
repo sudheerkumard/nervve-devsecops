@@ -21,7 +21,7 @@ def summary(populated=False):
     return dict(kpis=k, by_severity={"critical": 2, "high": 3, "medium": 3, "low": 0} if populated else {},
                 by_engine={"sca": 4, "sast": 2, "secrets": 2} if populated else {},
                 funnel=dict(raw_alerts=12, deduplicated=10, open=8, reachable_or_exposed=5, p0_p1=5),
-                top_risks=[], trend=[dict(date=f"2026-12-{x:02d}", open=12-x, introduced=1, fixed=1)
+                top_risks=[], trend=[dict(date=f"2026-12-{x:02d}", open=12-x, introduced=1, fixed=int(x > 1))
                     for x in range(1,5)] if populated else [], frameworks=[], by_bu={}, by_repo=[],
                 gates_30d=[], sla={"compliance_pct": 85, "breached": 1} if populated else {},
                 runs_30d=5 if populated else 0, gate_pass_rate=80 if populated else None, kev_open=1 if populated else 0)
@@ -29,7 +29,7 @@ def summary(populated=False):
 
 def shot(page, name):
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    page.screenshot(path=str(ARTIFACTS / (name + ".png")))
+    page.screenshot(path=str(ARTIFACTS / (name + ".png")), animations="disabled")
 
 
 def navigation(page, enterprise):
@@ -117,11 +117,17 @@ def fixture_test(browser, enterprise):
     page.get_by_role("button", name="☾ Theme").click()
     expect(page.locator("html")).to_have_attribute("data-theme", "bright")
     page.set_viewport_size({"width": 390, "height": 844})
+    shot(page, "mobile-dashboard")
     page.get_by_role("button", name="Open menu").click()
-    expect(page.locator("#navSearch")).to_be_visible()
+    expect(page.locator("aside")).to_be_in_viewport(ratio=0.95)
+    expect(page.locator("#navSearch")).to_be_in_viewport(ratio=0.95)
     page.locator("#navSearch").fill("SBOM")
     expect(page.locator('#navSections a[href="#sboms"]')).to_be_visible()
     shot(page, "mobile")
+    page.locator("#navSearch").fill("Repositories")
+    page.locator('#navSections a[href="#repos"]').click()
+    expect(page.get_by_role("heading", name="Scan a repository")).to_be_visible()
+    expect(page.locator("aside")).not_to_be_in_viewport()
     assert not errors, errors
     context.close()
 
