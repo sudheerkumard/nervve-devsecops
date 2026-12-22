@@ -1129,10 +1129,11 @@ VIEWS.overview = async () => {
      ${s.by_repo.map(r => `<tr><td><b>${esc(r.repo)}</b>${r.business_unit ? `<div class="muted small">${esc(r.business_unit)}</div>` : ""}</td><td>${gateChip(r.gate)}</td>
        <td><b style="color:${r.p0 ? "var(--crit)" : "var(--tx3)"}">${r.p0}</b></td><td>${r.p1}</td><td>${sevBar({critical: r.critical, high: r.high, medium: r.medium, low: r.low})}</td><td>${r.open}</td><td class="small muted">${r.last_scan ? ago(r.last_scan) : "—"}</td></tr>`).join("")}</table>` : '<p class="muted small">No repositories scanned yet — add one under Repositories.</p>'}</div>`;
   $("#view").innerHTML = `<div class="cc">${ccHero(s)}${head}${body}</div>`;
-  if ($("#ovSup")) api("/api/v1/supply-chain/defence").then(d => { const c = d.counts;
-    $("#ovSup").innerHTML = hstack([{label: "Known malicious releases", v: c.malicious}, {label: "Possible typosquats / hallucinated names", v: c.typosquats + c.hallucinated},
+  const overviewSupply = $("#ovSup");
+  if (overviewSupply) api("/api/v1/supply-chain/defence").then(d => { const c = d.counts;
+    overviewSupply.innerHTML = hstack([{label: "Known malicious releases", v: c.malicious}, {label: "Possible typosquats / hallucinated names", v: c.typosquats + c.hallucinated},
       {label: "Worm / exfiltration indicators", v: c.indicators}, {label: "CI jobs exposing secrets to packages", v: c.secret_exposure_in_ci}, {label: "Unlocked manifests", v: c.unlocked},
-      {label: "No dependency cooldown", v: c.no_cooldown}], ["v"], ["var(--violet)"]); }).catch(e => { $("#ovSup").textContent = e.message; });
+      {label: "No dependency cooldown", v: c.no_cooldown}], ["v"], ["var(--violet)"]); }).catch(e => { overviewSupply.textContent = e.message; });
   if ($("#brGo")) $("#brGo").onclick = async () => {
     $("#brOut").innerHTML = "✦ Writing…";
     try { const r = await api("/api/v1/ai/briefing"); $("#brOut").innerHTML = r.paragraphs.map(p => `<p style="margin:6px 0;color:var(--tx)">${esc(p)}</p>`).join("") + `<div class="muted small">${esc(r.source === "llm" ? "Written by " + r.model + " from stored figures" : "Built-in briefing from stored figures")}</div>`; }
@@ -3302,7 +3303,7 @@ function applyCustomer() {
     $("#cobrand").innerHTML = `<span class="lg">${esc(oi)}</span><div>Organisation<br><b>${esc(org)}</b></div>`
       + (can("settings:manage") ? '<button class="btn sm org-edit" id="orgEdit" title="Rename organisation" aria-label="Rename organisation">✎</button>' : "");
     if ($("#orgEdit")) $("#orgEdit").onclick = renameOrg;
-    $("#tenantBox").innerHTML = `<b>${esc(org)}</b> · ${esc(t.plan_detail.name)} plan${t.region ? " · " + esc(t.region) : ""} · Single sign-on · MFA enforced`;
+    $("#tenantBox").innerHTML = `<b>${esc(org)}</b> · ${esc(t.plan_detail.name)} plan${t.region ? " · " + esc(t.region) : ""} · ${USER.method === "local" ? "Local account" : "Authenticated session"} · ${USER.mfa === true ? "MFA verified" : "MFA not verified"}`;
     $("#modeBanner").textContent = `RAT Flea DevSec · ${org} · signed in as ${USER.email || USER.subject}`;
   } else {
     $("#cobrand").innerHTML = `<span class="lg">${esc(ini)}</span><div>Prepared for<br><b>${esc(CUST.customer)}</b></div>`;
@@ -3711,7 +3712,7 @@ function renderUser() {
     S.api["/api/sbom/payments-web"] = await api("/api/sbom/payments-web").catch(() => null);   // demo repository; absent in new tenants
   } else snapshotHelpers();
   if (MODE === "live" && $("#demoBtn")) $("#demoBtn").style.display = "none";
-  $("#modePill").textContent = AUTHMODE === "session" ? "Secure session · MFA" : MODE === "live" ? "Connected · live API" : "Demo environment";
+  $("#modePill").textContent = AUTHMODE === "session" ? (USER.mfa === true ? "Secure session · MFA" : "Secure session") : MODE === "live" ? "Connected · live API" : "Demo environment";
   renderUser();
   applyCustomer();
   route();

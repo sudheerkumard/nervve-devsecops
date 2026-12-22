@@ -10,8 +10,11 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\start-enterprise.ps1 -Reset   # delete all data
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\start-enterprise.ps1 -Dast    # also run OWASP ZAP for deep DAST
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\start-enterprise.ps1 -FullPack # source build only: include the offline advisory pack (about an hour)
-param([switch]$Stop, [switch]$Reset, [switch]$NoBrowser, [switch]$Dast, [switch]$Build, [switch]$FullPack)
+param([switch]$Stop, [switch]$Reset, [switch]$NoBrowser, [switch]$Dast, [switch]$Build, [switch]$FullPack, [string]$Image, [switch]$Offline)
 $ErrorActionPreference = "Stop"
+if ($Offline -and (-not $Image -or $Build -or $Stop -or $Reset)) { throw "-Offline requires an explicit -Image with a known-good loaded image, without -Build/-Stop/-Reset." }
+if ($Build -and $Image) { throw "Use -Build or -Image, not both." }
+. (Join-Path $PSScriptRoot "platform-image.ps1")
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $Root
 $EnvFile = Join-Path $Root (Join-Path "config" (Join-Path "backend" "enterprise.env"))
@@ -33,7 +36,7 @@ function Dc {   # simple function on purpose: $args passes flags such as -d thro
 
 if ($Stop -or $Reset) {
   Step ($(if ($Reset) { "Stopping and DELETING all data" } else { "Stopping" }))
-  $Compose += @("--profile", "dast")     # include the optional ZAP service
+  $Compose += @("--profile", "dast", "--profile", "worker")     # include optional services
   if ($Reset) { Dc down -v | Out-Null } else { Dc down | Out-Null }
   Ok "stopped"; exit 0
 }
@@ -159,37 +162,28 @@ if (-not (Test-Path $LicTool)) {
 Step "Network certificates"
 Save-NetworkCA $Root
 
-# The published image is used as-is. It is pulled only when it is not already on this machine, so a restart never waits
-# on the registry. Building from source is opt-in (-Build) because it compiles the bundled scanners and takes 30-60
-# minutes the first time; -FullPack also bundles the offline advisory pack for air-gapped use.
-$Image = "ghcr.io/sudheerkumard/nerve-myelin:1.10.0"
-function Test-LocalImage { $ErrorActionPreference = "Continue"; docker image inspect $Image *> $null; $ok = ($LASTEXITCODE -eq 0); $ErrorActionPreference = "Stop"; return $ok }
-
+# Pull the release channel before migrations; source builds use a separate local tag.
 if ($Build) {
+  $env:MYELIN_ENTERPRISE_IMAGE = "myelin-platform:local-community"
+  $env:MYELIN_PLATFORM_PULL_POLICY = "missing"
   if ($FullPack) { $env:MYELIN_ADVISORY_PACK = "1" } else { $env:MYELIN_ADVISORY_PACK = "0" }
-  Step ($(if ($FullPack) { "Building the platform image from source with the offline advisory pack (first build: about an hour)" } else { "Building the platform image from source (first build: several minutes)" }))
-  if (-not $FullPack) { Warn "built without the offline advisory pack: advisories come from the online service; run with -FullPack, or 'myelin advisories download', for air-gapped use" }
+  Step "Building the platform image from source"
   $buildCompose = $Compose + @("-f", (Join-Path $Root "docker-compose.build.yml"))
   $ErrorActionPreference = "Continue"; & docker @buildCompose build myelin-api 2>&1 | ForEach-Object { "$_" } | Out-Host; $bc = $LASTEXITCODE; $ErrorActionPreference = "Stop"
   if ($bc -ne 0) { throw "image build failed - see the output above" }
   Ok "platform image built"
+} else {
+  if ($Image) { $env:MYELIN_ENTERPRISE_IMAGE = $Image }
+  $config = (& docker @Compose config --format json) -join [Environment]::NewLine | ConvertFrom-Json
+  if ($LASTEXITCODE -ne 0) { throw "Invalid Compose configuration." }
+  $selected = $config.services.'myelin-api'.image
+  if (-not $selected -or $config.services.migrate.image -ne $selected) { throw "API and migrations must use the same platform image." }
+  $env:MYELIN_ENTERPRISE_IMAGE = Resolve-PlatformImage -Reference $selected -Offline:$Offline
+  $env:MYELIN_PLATFORM_PULL_POLICY = "missing"
 }
-elseif (Test-LocalImage) {
-  Step "Platform image"
-  Ok "using the image already on this machine (no download)"
-}
-else {
-  Step "Downloading the platform image"
-  Dc pull myelin-api | Out-Null
-  if (-not (Test-LocalImage)) {
-    Warn "the platform image is not on this machine and could not be downloaded. Do ONE of these, then run this again:"
-    Warn "  - sign in so it can be pulled:   docker login ghcr.io -u sudheerkumard"
-    Warn "  - load an offline image bundle:  docker load -i rat-flea-devsec-images.tar"
-    Warn "  - build it from source here:     start-enterprise.ps1 -Build   (first build 30-60 min)"
-    throw "platform image unavailable"
-  }
-  Ok "platform image downloaded"
-}
+$runningWorker = @(& docker @Compose --profile worker ps --status running --services)
+if ($LASTEXITCODE -ne 0) { throw "Could not inspect existing services." }
+if ($runningWorker -contains "myelin-worker") { $Compose += @("--profile", "worker") }
 Step "Starting"
 if ((Dc up -d) -ne 0) {
   Write-Host "`n--- logs of the services that did not start (paste these when asking for help) ---" -ForegroundColor Yellow

@@ -10,9 +10,12 @@ param(
   [switch]$RepairDbAuth,
   [switch]$Stop,
   [string]$Image,
+  [switch]$Offline,
   [ValidateRange(0,65535)][int]$ApiPort = 0
 )
 $ErrorActionPreference = "Stop"
+if ($Offline -and (-not $Image -or $Stop)) { throw "-Offline requires -Image with a known-good loaded image; omit it on -Stop." }
+. (Join-Path $PSScriptRoot "platform-image.ps1")
 if ($TrustLocalCA -and -not $LocalAuth) { throw "-TrustLocalCA requires -LocalAuth." }
 if ($RepairDbAuth -and (-not $LocalAuth -or $Stop)) { throw "-RepairDbAuth is only for explicit local Light Core startup with -LocalAuth, not -Stop." }
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -21,7 +24,7 @@ $Compose = @("compose", "-f", (Join-Path $Root "docker-compose.lite.yml"), "--en
 $LocalIdP = Join-Path $Root "config\backend\identity-providers.lite-local.yaml"
 $LocalUrl = "https://localhost:8445"
 $Original = @{}
-foreach ($name in @("MYELIN_IDP_FILE", "MYELIN_PUBLIC_URL", "MYELIN_LOCAL_AUTH", "MYELIN_LITE_API_PORT", "MYELIN_LITE_IMAGE")) {
+foreach ($name in @("MYELIN_IDP_FILE", "MYELIN_PUBLIC_URL", "MYELIN_LOCAL_AUTH", "MYELIN_LITE_API_PORT", "MYELIN_LITE_IMAGE", "MYELIN_PLATFORM_PULL_POLICY")) {
   $Original[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
 }
 function Assert-DockerExit([string]$Message) {
@@ -106,11 +109,14 @@ try {
   if (-not $platformImage -or $config.services.migrate.image -ne $platformImage) {
     throw "API and migrations must use the same platform image."
   }
+  $platformImage = Resolve-PlatformImage -Reference $platformImage -Offline:$Offline
+  $env:MYELIN_LITE_IMAGE = $platformImage
+  $env:MYELIN_PLATFORM_PULL_POLICY = "missing" # pulled once above; all platform services use that same reference
   Write-Host "Light Core platform image: $platformImage"
   if ($LocalAuth) {
-    Write-Host "Checking local sign-in support (pulling the prebuilt image only if missing)..."
+    Write-Host "Checking local sign-in support in the selected image..."
     $probe = "from pathlib import Path; import sys; s = Path('/opt/myelin/backend/app/auth/service.py').read_text(); sys.exit(0 if all(p in s for p in ('/local/config','/local/login','/local/register')) else 2)"
-    & docker run --rm --pull missing --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python $platformImage -c $probe
+    & docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint python $platformImage -c $probe
     if ($LASTEXITCODE -ne 0) {
       throw "The selected prebuilt image could not be pulled or does not include local account support: $platformImage. Check registry access or use -Image with a compatible published tag. No database changes attempted."
     }
@@ -125,6 +131,11 @@ try {
   }
   $dbAuthBody = [IO.File]::ReadAllText($dbAuthPath)
   if ([string]::IsNullOrWhiteSpace($dbAuthBody)) { throw "Database authentication helper is empty: $dbAuthPath." }
+
+  # Preserve an active worker across migrations or explicit database credential repair.
+  $runningWorker = @(& docker @Compose --profile worker ps --status running --services)
+  Assert-DockerExit "Could not inspect existing Light Core services."
+  if ($runningWorker -contains "myelin-worker" -and $env:COMPOSE_PROFILES -notmatch "(^|,)worker(,|$)") { $Compose += @("--profile", "worker") }
 
   # Start and authenticate PostgreSQL before launching migrations. Health alone does not verify credentials.
   Write-Host "Starting PostgreSQL and checking database accounts..."
