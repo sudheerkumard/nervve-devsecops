@@ -34,6 +34,8 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\start-lite.ps1 -Stop
 
 This stops the Light Core project without removing its database, evidence or CA volumes. Do not use `down -v` to repair an identity mount.
 
+**Windows upgrades:** stop Light Core before a Git pull or branch switch, then start it again. Docker Desktop may retain stale references to individual files after Git replaces them; if an existing mount reports `Stale file handle`, the stop/start sequence safely refreshes the mounts without removing volumes. The database-authentication helper is now streamed from the current host checkout to PostgreSQL over stdin rather than mounted as a long-lived individual file. It continues to validate credentials and permits repair only on explicit request.
+
 ## Existing database password mismatch (Windows)
 
 If a previous installation retained the PostgreSQL volume but its configured passwords changed, a healthy PostgreSQL server can still reject migrations with `password authentication failed for user "myelin_owner"`. The launcher checks both database logins over the container network before migration. It never rotates credentials automatically.
