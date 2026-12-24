@@ -8,7 +8,7 @@ files that render offline, print sharply and need no image hosting.
 PRODUCT = "RAT Flea DevSec"
 COMPANY = "RAT Flea Cyber"
 REPO_URL = "https://github.com/sudheerkumard/nervve-devsecops"
-ATTRIBUTION = "RAT Flea DevSec Product designed and developed by RAT Flea Cyber"
+ATTRIBUTION = "RAT Flea DevSec — by RAT Flea Cyber"
 
 _PATHS = ('<path d="M56 77 74 98H95" fill="none" stroke="{fg}" stroke-width="10" stroke-linecap="round" '
           'stroke-linejoin="round"/><path fill="{fg}" fill-rule="evenodd" d="M8 59C23 41 44 29 68 29c22 0 41 10 55 28'

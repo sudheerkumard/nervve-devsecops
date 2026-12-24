@@ -103,8 +103,8 @@ def _stack(parts, total):
     return f'<div class="stack">{segs}</div>'
 
 
-from .brand import PRODUCT, REPO_URL, logo_svg  # noqa: E402
-VENDOR = PRODUCT                                 # "Prepared by"
+from .brand import PRODUCT, COMPANY, REPO_URL, logo_svg  # noqa: E402
+VENDOR = COMPANY                                 # "Prepared by" — the firm; the assessment platform is named separately
 SITE = REPO_URL.split("://", 1)[1]
 
 
@@ -708,7 +708,8 @@ def render(result, *, issuer="", prepared_for="", source_url="", classification=
 <style>
 :root{{--ink:#0b0b0b;--ink2:#52514e;--mute:#898781;--line:#e1e0d9;--base:#c3c2b7;--surf:#fcfcfb;--brand:#0b2a4a;--accent:#2a78d6}}
 *{{box-sizing:border-box}}
-body{{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);margin:0;background:#ecebe6;font-size:13px;line-height:1.5}}
+body{{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);margin:0;background:#eef1f5;font-size:13px;line-height:1.52}}
+.serif{{font-family:Georgia,"Times New Roman",serif}}
 .sheet{{max-width:860px;margin:18px auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12);padding:46px 56px}}
 .cover{{max-width:860px;margin:18px auto 0;background:var(--brand);color:#fff;min-height:1080px;padding:56px;position:relative;display:flex;flex-direction:column}}
 .cover .brand{{display:flex;align-items:center;gap:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:13px}}
@@ -718,7 +719,7 @@ a.ext{{color:#1c5cab;text-decoration:underline;text-underline-offset:2px}}
 .cover .product-mark{{flex:none}}.endmark .product-mark{{vertical-align:middle;margin-right:6px}}
 .cover .wm{{position:absolute;right:48px;bottom:120px;opacity:.07}}
 .cover .kind{{margin-top:170px;color:#9ec5f4;letter-spacing:.2em;font-size:12px;font-weight:700;text-transform:uppercase}}
-.cover h1{{font-size:38px;line-height:1.15;margin:10px 0 12px;font-weight:700}}
+.cover h1{{font-family:Georgia,"Times New Roman",serif;font-size:38px;line-height:1.15;margin:10px 0 12px;font-weight:700}}
 .cover .sub{{font-size:18px;color:#cde2fb;margin:0}}
 .cover .meta{{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:16px 40px;border-top:1px solid rgba(255,255,255,.25);padding-top:22px}}
 .cover .meta i{{display:block;font-style:normal;color:#86b6ef;font-size:11px;text-transform:uppercase;letter-spacing:.08em}}
@@ -727,8 +728,8 @@ a.ext{{color:#1c5cab;text-decoration:underline;text-underline-offset:2px}}
 .cover .rating i{{display:block;font-style:normal;font-size:11px;color:#86b6ef;text-transform:uppercase;letter-spacing:.08em}}
 .cover .rating span{{display:inline-block;margin-top:6px;padding:6px 16px;border-radius:6px;font-weight:700;font-size:16px}}
 .cover .cls{{position:absolute;bottom:20px;left:56px;right:56px;font-size:11px;color:#86b6ef;display:flex;justify-content:space-between}}
-h2{{font-size:21px;margin:0 0 4px;color:var(--brand);padding-top:6px}}
-h2 .no{{color:var(--accent);margin-right:10px}}
+h2{{font-family:Georgia,"Times New Roman",serif;font-size:21px;margin:0 0 4px;color:var(--brand);padding-top:6px}}
+h2 .no{{color:var(--accent);margin-right:10px;font-family:system-ui,sans-serif}}
 .lede{{color:var(--ink2);margin:0 0 16px}}
 h3{{font-size:15px;margin:22px 0 8px;color:var(--brand)}}
 section{{margin-bottom:34px}} section.pb{{break-before:page}}
@@ -824,7 +825,7 @@ a{{color:#1c5cab}}
 <div class="bar-print"><span>{_e(aud)}</span><button onclick="window.print()">Download PDF / print</button></div>
 
 <div class="cover">
-  <div class="brand">{logo_svg(56)}<div><div>{_e(PRODUCT)}</div><div class="by">{SITE}</div></div></div>
+  <div class="brand">{logo_svg(56)}<div><div>{_e(PRODUCT)}</div><div class="by">by {_e(COMPANY)}</div></div></div>
   <div class="rating"><i>Overall risk rating</i><span style="background:{rcol};color:{rink}">{risk}</span></div>
   <div class="kind">{_e(title)}</div>
   <h1>{f'<span class="cust">{_e(customer)}</span>' if customer else ""}{_e(repo)}</h1>
@@ -954,7 +955,7 @@ bears on a control; they do not constitute a certification or an auditor's opini
 team as part of the standard delivery process. That team validates each finding in the context of its environment, prioritises remediation
 according to the targets in section 7 and records accepted risks or false positives in RAT Flea DevSec, where every decision is audited.
 Product information: <a class="ext" href="{REPO_URL}" target="_blank" rel="noopener">{SITE}</a>.</p></div>
-<div class="endmark"><div>{logo_svg(26, fg="#0b2a4a", eye="#18a689")}<b>{_e(PRODUCT)}</b> · product designed and developed by <a href="https://ratfleacyber.com">RAT Flea Cyber</a></div><div><a class="ext" href="{REPO_URL}" target="_blank" rel="noopener">{SITE}</a></div>
+<div class="endmark"><div>{logo_svg(26, fg="#0b2a4a", eye="#18a689")}<b>{_e(PRODUCT)}</b> · by <a href="https://ratfleacyber.com">RAT Flea Cyber</a> · ratfleacyber.com</div><div><a class="ext" href="{REPO_URL}" target="_blank" rel="noopener">{SITE}</a></div>
 <div class="muted">{footer_class} · {rid}</div></div>
 </section>
 </div></body></html>"""
