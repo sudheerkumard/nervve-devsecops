@@ -374,10 +374,9 @@ Compare actual supported engines and automation against your needs. Community an
 
 In demo mode select **Live scan → Start scan** to run the supplied intentionally vulnerable sample where a demo API is configured. Inspect findings and the gate as a learning example. Offline snapshots are illustrative, and the live authenticated console hides the Demo group; scan your own repository from **Repositories**.
 
-<!-- route:pricing -->
-### Plans & pricing
+### Editions
 
-If present in the Enterprise build, review the plan comparison and current commercial terms with the publisher. Select the edition according to the features and deployment/support needs; the screen is informational, not an automatic subscription.
+If present in the Enterprise build, review the edition comparison with the publisher and choose the edition that matches your feature, deployment and support needs; the screen is informational.
 
 <!-- route:why -->
 ### Why RAT Flea DevSec
@@ -395,7 +394,7 @@ Read the product overview and evidence/coverage descriptions. Use it alongside y
 ## 9. Upgrade to the updated console
 
 The console is bundled in the platform image. A Git pull alone cannot replace a running container.
-This repository now follows the `stable-community` image channel. On main, CI builds and signs the
+This repository now follows the `stable-enterprise` image channel. On main, CI builds and signs the
 commit image, runs unit and security checks, browser tests, the built-image database and authentication
 smoke test, and Helm validation before promoting its digest. PRs never advance the channel.
 

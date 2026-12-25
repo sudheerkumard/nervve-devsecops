@@ -25,7 +25,7 @@ x-hardening: &hardening
   restart: unless-stopped
 
 # Stable channel moves only after this edition passes CI; explicitly pin an immutable digest for controlled/offline upgrades.
-x-image: &image ${MYELIN_LITE_IMAGE:-ghcr.io/sudheerkumard/nerve-myelin:stable-community}
+x-image: &image ${MYELIN_LITE_IMAGE:-ghcr.io/sudheerkumard/nerve-myelin:stable-enterprise}
 x-pull: &pull ${MYELIN_PLATFORM_PULL_POLICY:-always}
 
 services:

@@ -1,0 +1,28 @@
+# RAT Flea DevSec — deploy config for `myelin apply` / `myelin rollback`.
+# Commit this as .myelin/deploy.yaml. Each environment declares the real deploy and rollback commands; the rollback
+# command restores the version `myelin rollback` resolves from the platform's last-good deployment (or --to).
+# Placeholders substituted at run time: {artifact} {commit} {repo} {environment} and any key under `vars` or --var.
+vars:
+  namespace: production
+  chart: ./chart
+environments:
+
+  # Kubernetes / Helm — deploy by digest, roll back to the previous Helm release.
+  # `weight` is used by `myelin canary` to shift traffic step by step (needs a canary-capable chart/mesh).
+  prod-k8s:
+    deploy:   "helm upgrade --install {repo} {chart} --namespace {namespace} --set image.digest={artifact} --wait --atomic"
+    weight:   "helm upgrade --install {repo} {chart} --namespace {namespace} --set image.digest={artifact} --set canary.enabled=true --set canary.weight={weight} --wait"
+    rollback: "helm rollback {repo} --namespace {namespace} --wait"
+    health:   "https://{repo}.example.com/health"
+
+  # Azure App Service — deploy to the staging slot then swap; roll back by swapping back
+  prod-azure:
+    deploy:   "az webapp deploy -g {namespace} -n {repo} --src-path {artifact} --slot staging && az webapp deployment slot swap -g {namespace} -n {repo} --slot staging"
+    rollback: "az webapp deployment slot swap -g {namespace} -n {repo} --slot staging"
+    health:   "https://{repo}.azurewebsites.net/health"
+
+  # Kubernetes (kubectl) — simple image set, roll back with the Deployment's own history
+  prod-kubectl:
+    deploy:   "kubectl set image deploy/{repo} {repo}={artifact} -n {namespace} && kubectl rollout status deploy/{repo} -n {namespace}"
+    rollback: "kubectl rollout undo deploy/{repo} -n {namespace}"
+    health:   "https://{repo}.example.com/healthz"

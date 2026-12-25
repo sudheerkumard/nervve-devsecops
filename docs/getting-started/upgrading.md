@@ -2,7 +2,7 @@
 
 ## Automatic published-image updates (Compose)
 
-This repository uses `ghcr.io/sudheerkumard/nerve-myelin:stable-community`. The other edition has its own release channel.
+This repository uses `ghcr.io/sudheerkumard/nerve-myelin:stable-enterprise`. The other edition has its own release channel.
 On a successful main-branch CI run, the exact scanned and signed commit digest is promoted only after
 the test, security, browser, image smoke-test and Helm jobs succeed. PRs and failed CI runs cannot
 advance the stable channel. Until the first successful promotion, use the previously validated explicit

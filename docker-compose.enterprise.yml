@@ -18,7 +18,7 @@ x-hardening: &hardening
   cap_drop: [ALL]
   restart: unless-stopped
 
-x-image: &image ${MYELIN_ENTERPRISE_IMAGE:-ghcr.io/sudheerkumard/nerve-myelin:stable-community}
+x-image: &image ${MYELIN_ENTERPRISE_IMAGE:-ghcr.io/sudheerkumard/nerve-myelin:stable-enterprise}
 x-pull: &pull ${MYELIN_PLATFORM_PULL_POLICY:-always}
 
 services:

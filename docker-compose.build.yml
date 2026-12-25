@@ -6,7 +6,7 @@
 # first build takes 30-60 minutes. Normal operation never needs it: the enterprise and lite compose files run the
 # published image, which pulls in minutes, so an ordinary `up` can never start a surprise compile.
 #
-##   Set MYELIN_ENTERPRISE_IMAGE=myelin-platform:local-community and MYELIN_PLATFORM_PULL_POLICY=missing before building.
+##   Set MYELIN_ENTERPRISE_IMAGE=myelin-platform:local-enterprise and MYELIN_PLATFORM_PULL_POLICY=missing before building.
 #   docker compose -f docker-compose.enterprise.yml -f docker-compose.build.yml build myelin-api
 #   docker compose -f docker-compose.enterprise.yml --env-file config/backend/enterprise.env up -d
 #

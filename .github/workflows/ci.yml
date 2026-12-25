@@ -224,7 +224,7 @@ jobs:
 
   promote-stable:
     # Never promote PRs, untested builds, release-tag workflows or the other edition.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'sudheerkumard/nervve-devsecops'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'sudheerkumard/nerve-myelin'
     needs: [image, helm]
     runs-on: ubuntu-latest
     permissions: { contents: read, packages: write }
@@ -235,9 +235,9 @@ jobs:
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9  # v3
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
-      - name: Promote the tested and signed digest to stable-community
+      - name: Promote the tested and signed digest to stable-enterprise
         run: |
           set -euo pipefail
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
-          docker buildx imagetools create --prefer-index=false --tag "$IMAGE:stable-community" "$IMAGE@$DIGEST"
-          echo "Published $IMAGE:stable-community from $DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          docker buildx imagetools create --prefer-index=false --tag "$IMAGE:stable-enterprise" "$IMAGE@$DIGEST"
+          echo "Published $IMAGE:stable-enterprise from $DIGEST" >> "$GITHUB_STEP_SUMMARY"

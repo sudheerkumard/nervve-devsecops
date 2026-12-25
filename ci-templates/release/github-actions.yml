@@ -141,28 +141,22 @@ jobs:
         run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}" && myelin artifact verify --repo "$APP" --file "dist/*.zip" --file "out/*.nupkg" --file "out/*.dacpac" --require-signed
       - name: Check what is about to be deployed is exactly the approved manifest
         run: myelin manifest verify --repo "$APP" --item "dist/*.zip" --item "out/*.nupkg" --item "out/*.dacpac"
-      - run: echo "deploy ${{ needs.image.outputs.digest }} to production"
-      # post-deploy verification: probe the health endpoint for two minutes; a failing probe makes the outcome
-      # "failure" and the step exit 3, which starts the rollback job below
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+      # deploy with the real command from .myelin/deploy.yaml, verify health for two minutes, and auto-roll-back to the
+      # platform's last-good version on a failed deploy or health check. The outcome is recorded (DORA, change closure).
       - run: |
-          myelin deployed --repo "$APP" --stage production --environment production \
+          myelin apply --repo "$APP" --stage production --environment production \
             --artifact "${{ needs.image.outputs.digest }}" \
-            --probe "${{ vars.PRODUCTION_HEALTH_URL }}" --watch-seconds 120 --interval 10 --max-failures 2
+            --watch-seconds 120 --interval 10 --max-failures 2 --auto-rollback --exclude "$GITHUB_SHA"
 
+  # a safety net if the job above is cancelled/killed before its own auto-rollback can run
   rollback-production:
     needs: deploy-production
     if: failure()
     runs-on: ubuntu-latest
     environment: production
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
-      - run: |
-          GOOD=$(myelin last-good --repo "$APP" --stage production --exclude "$GITHUB_SHA" --format artifact)
-          echo "roll back to $GOOD (helm rollback / az webapp deployment slot swap / kubectl rollout undo …)"
-          myelin deployed --repo "$APP" --stage production --environment production --outcome rolled_back \
-            --rolled-back-to "$(myelin last-good --repo "$APP" --stage production --exclude "$GITHUB_SHA" --format commit)"
+      - run: myelin rollback --repo "$APP" --stage production --environment production --exclude "$GITHUB_SHA"

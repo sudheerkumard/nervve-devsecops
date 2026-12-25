@@ -131,13 +131,38 @@ def print_report(res, decision):
     print()
 
 
+def _scan_progress(a):
+    """Return (callback, clear) for live scan progress on stderr. Auto-on at a terminal; off in pipes/CI unless forced."""
+    want = getattr(a, "progress", None)
+    quiet = getattr(a, "quiet", False)
+    on = want if want is not None else (sys.stderr.isatty() and not quiet)
+    if not on:
+        return None, (lambda: None)
+    labels = {"inventory": "building the inventory", "advisories": "matching advisories", "score": "scoring and reporting"}
+
+    def clear():
+        sys.stderr.write("\r\033[2K"); sys.stderr.flush()
+
+    def cb(phase, **kw):
+        if phase == "done":
+            clear(); return
+        if phase == "analyze":
+            msg = f"analysing  {kw.get('done', 0)}/{kw.get('total', 0)} analyzers"
+        else:
+            msg = labels.get(phase, phase)
+        sys.stderr.write(f"\r\033[2K  [myelin] {msg} \u2026"); sys.stderr.flush()
+    return cb, clear
+
+
 def cmd_scan(a):
     from . import coverage
+    quiet = getattr(a, "quiet", False)
     engines = a.engines.split(",") if a.engines else None
     if a.image:
         res = orchestrator.scan_image(a.image)
         decision = policy.evaluate(res["findings"], policy.load(a.policy))
-        print_report(res, decision)
+        if not quiet:
+            print_report(res, decision)
         if a.report:
             if "coverage" not in res:
                 print("--report needs the built-in image scan (an image archive: docker save -o image.tar IMAGE).",
@@ -152,10 +177,15 @@ def cmd_scan(a):
             json.dump({**res, "decision": decision}, open(a.json, "w"), indent=2)
         return 1 if decision["decision"] == "block" and a.fail_on != "never" else 0
     if not os.path.isdir(a.path):
-        print(f"Repository folder does not exist: {a.path}", file=sys.stderr)
+        if os.path.isfile(a.path):
+            print(f"'{a.path}' is a file, not a folder. Point myelin scan at a repository folder, or use --image to scan a container image.", file=sys.stderr)
+        else:
+            print(f"Repository folder not found: {a.path}  (scan a folder, or use --image for a container image)", file=sys.stderr)
         return 2
+    prog, clear = _scan_progress(a)
     res = orchestrator.scan(a.path, repo=a.repo or os.path.basename(os.path.abspath(a.path)), engines=engines,
-                            use_external=not a.builtin_only)
+                            use_external=not a.builtin_only, progress=prog)
+    clear()
     from . import telemetry
     telemetry.record_scan(res)                                  # does nothing unless a person ran: myelin telemetry enable
     if a.ai_verify:
@@ -165,7 +195,8 @@ def cmd_scan(a):
         print(f"  AI review: {r['reviewed']} uncertain finding(s) reviewed" + (f" with {r['provider']} · {r.get('model')}" if r["reviewed"] else f" — {r.get('skipped', 'no answer from the model')}"))
     pol = policy.load(a.policy)
     decision = policy.evaluate(res["findings"], pol)
-    print_report(res, decision)
+    if not quiet:
+        print_report(res, decision)
     if a.report:
         from . import report_enterprise
         with open(a.report, "w", encoding="utf-8") as report_file:
@@ -595,8 +626,12 @@ def main():
     _safe_console()
     p = argparse.ArgumentParser(prog="myelin", description="RAT Flea DevSec CLI")
     sub = p.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("scan")
+    s = sub.add_parser("scan", epilog="Exit codes: 0 = passed policy · 1 = blocked by policy (or warn with --fail-on warn) · 2 = error (e.g. folder not found).",
+                       formatter_class=argparse.RawDescriptionHelpFormatter)
     s.add_argument("path", nargs="?", default=".")
+    s.add_argument("--quiet", "-q", action="store_true", help="print no summary on stdout; write output files and set the exit code only")
+    s.add_argument("--progress", dest="progress", action="store_true", default=None, help="show live scan progress on stderr (default: on when stderr is a terminal)")
+    s.add_argument("--no-progress", dest="progress", action="store_false", help="never show live progress")
     s.add_argument("--image", help="scan a container image (requires trivy or grype on PATH)")
     s.add_argument("--repo"); s.add_argument("--engines"); s.add_argument("--policy"); s.add_argument("--server")
     s.add_argument("--sarif"); s.add_argument("--sbom"); s.add_argument("--json")

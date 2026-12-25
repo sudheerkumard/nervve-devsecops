@@ -26,5 +26,14 @@ jobs:
             --certificate-oidc-issuer https://token.actions.githubusercontent.com
         env:
           IMAGE: ghcr.io/${{ github.repository }}@${{ needs.build.outputs.digest || vars.IMAGE_DIGEST }}
-      - name: Deploy
-        run: helm upgrade --install app ./chart --namespace production --set image.digest="${{ vars.IMAGE_DIGEST }}" --wait
+      - name: Deploy, verify health, and auto-roll-back on failure
+        # the deploy and rollback commands live in .myelin/deploy.yaml (see deploy.example.yaml); on a failed deploy or
+        # health check this restores the platform's last-good version and records the outcome (DORA, change closure).
+        run: |
+          pip install "${{ vars.MYELIN_CLI_PACKAGE }}"
+          myelin apply --repo "${{ github.event.repository.name }}" --stage production --environment prod-k8s \
+            --artifact "${{ needs.build.outputs.digest || vars.IMAGE_DIGEST }}" --commit "${{ github.sha }}" \
+            --watch-seconds 120 --interval 10 --max-failures 2 --auto-rollback --exclude "${{ github.sha }}"
+        env:
+          MYELIN_SERVER: ${{ vars.MYELIN_SERVER }}
+          MYELIN_API_KEY: ${{ secrets.MYELIN_API_KEY }}

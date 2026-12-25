@@ -44,7 +44,9 @@ DEFAULT_STAGES = [
      "pentest": {"required": False, "same_commit": False, "max_age_days": 365, "max_open": {"critical": 0, "high": 0}},
      "artifacts": {"required": False, "require_signature": False},
      "classification": {"required": False, "threat_model_for": ["high", "critical"], "max_age_days": 365},
-     "manifest": {"required": False}, "window": {"required": False, "max_hours": 24},
+     "manifest": {"required": False}, "database": {"required": False, "require_rollback": True, "require_tested": True},
+     "rollout": {"type": "rolling", "steps": [], "analysis": {"provider": "none", "interval_seconds": 60, "queries": []}},
+     "window": {"required": False, "max_hours": 24},
      "approvals": {"count": 1, "roles": list(APPROVER_ROLES), "mfa": False, "valid_days": 7, "mode": "people"},
      "hotfix": {"enabled": False, "approvals": {"count": 1, "roles": list(APPROVER_ROLES), "mfa": False, "valid_days": 1, "mode": "people"}}},
     {"name": "production", "label": "Production", "after": ["qa"],
@@ -55,7 +57,9 @@ DEFAULT_STAGES = [
      "pentest": {"required": True, "same_commit": False, "max_age_days": 365, "max_open": {"critical": 0, "high": 0}},
      "artifacts": {"required": False, "require_signature": False},
      "classification": {"required": False, "threat_model_for": ["high", "critical"], "max_age_days": 365},
-     "manifest": {"required": False}, "window": {"required": False, "max_hours": 24},
+     "manifest": {"required": False}, "database": {"required": False, "require_rollback": True, "require_tested": True},
+     "rollout": {"type": "rolling", "steps": [], "analysis": {"provider": "none", "interval_seconds": 60, "queries": []}},
+     "window": {"required": False, "max_hours": 24},
      "approvals": {"count": 2, "roles": ["security_lead", "policy_approver", "tenant_admin"], "mfa": True, "valid_days": 3,
                    "mode": "people"},
      "hotfix": {"enabled": False, "approvals": {"count": 1, "roles": ["security_lead", "policy_approver", "tenant_admin"],
@@ -119,7 +123,7 @@ def validate_stages(stages) -> list[dict]:
             raise ReleaseError(f"stage '{name}' is listed twice")
         base = copy.deepcopy(next((s for s in DEFAULT_STAGES if s["name"] == name), DEFAULT_STAGES[0]))
         s = {"name": name, "label": str(raw.get("label") or name.title())[:60], "after": list(raw.get("after") or [])}
-        for part in ("security", "quality", "dast", "pentest", "artifacts", "classification", "manifest", "window", "approvals", "hotfix"):
+        for part in ("security", "quality", "dast", "pentest", "artifacts", "classification", "manifest", "database", "rollout", "window", "approvals", "hotfix"):
             merged = {**base[part], **(raw.get(part) or {})}
             if "max_open" in merged:
                 mo = merged["max_open"] or {}
@@ -146,6 +150,7 @@ def validate_stages(stages) -> list[dict]:
         q = s["quality"]
         if q.get("min_coverage") is not None and not 0 <= float(q["min_coverage"]) <= 100:
             raise ReleaseError(f"{name}.quality.min_coverage must be 0–100")
+        s["rollout"] = validate_rollout(s["rollout"], name)
         names.append(name)
         out.append(s)
     return out
@@ -574,6 +579,10 @@ def evaluate(store, repo: str, commit: str, st: dict, *, security_gate, dast_tar
             roles = sorted({i["role"] for i in m["items"]})
             out.append(_check("manifest", "Release manifest sealed", True,
                               f"{m.get('version') or 'unversioned'} · {len(m['items'])} items ({', '.join(roles)}) · hash {m['hash'][:12]}"))
+    # database migrations are reversible
+    dbc = _db_check(store, repo, commit, st)
+    if dbc:
+        out.append(dbc)
     # penetration test
     pt = st["pentest"]
     if pt.get("required"):
@@ -653,6 +662,360 @@ def in_window(p, st) -> tuple[bool, str]:
     return True, ""
 
 
+# --------------------------------------------------------------------------- freeze / blackout calendar (organisation-wide)
+FREEZE_ID = "freeze"                     # singleton release record holding the organisation's freeze windows
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+_HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def freeze_windows(store) -> list[dict]:
+    """The organisation's change-freeze (blackout) windows. Deploys are blocked while one is in effect, except hotfixes
+    and break-glass. Two kinds: a fixed date range (start/end, UTC ISO) or a weekly recurrence (days + from/to, UTC)."""
+    rec = next((r for r in store.release_records("freeze") if r["id"] == FREEZE_ID), None)
+    return (rec or {}).get("windows", [])
+
+
+def validate_freeze(windows) -> list[dict]:
+    if not isinstance(windows, list):
+        raise ReleaseError("freeze windows must be a list")
+    if len(windows) > 100:
+        raise ReleaseError("at most 100 freeze windows")
+    out = []
+    for raw in windows:
+        if not isinstance(raw, dict):
+            raise ReleaseError("each freeze window is an object")
+        name = str(raw.get("name") or "").strip()[:120]
+        reason = str(raw.get("reason") or "").strip()[:300]
+        stages_only = [str(s).strip().lower()[:40] for s in (raw.get("stages") or []) if str(s).strip()][:20]
+        w = {"name": name or "Change freeze", "reason": reason, "stages": stages_only}
+        if raw.get("days") or raw.get("from") or raw.get("to"):      # weekly recurrence
+            days = [str(d).strip().lower()[:3] for d in (raw.get("days") or [])]
+            if not days or set(days) - set(WEEKDAYS):
+                raise ReleaseError(f"freeze window '{w['name']}': days must be any of {', '.join(WEEKDAYS)}")
+            if not (_HHMM.match(str(raw.get("from") or "")) and _HHMM.match(str(raw.get("to") or ""))):
+                raise ReleaseError(f"freeze window '{w['name']}': from and to must be HH:MM (UTC, 24h)")
+            w.update(kind="weekly", days=sorted(set(days), key=WEEKDAYS.index), **{"from": raw["from"], "to": raw["to"]})
+        else:                                                        # fixed date range
+            a, b = _dt(raw.get("start")), _dt(raw.get("end"))
+            if not a or not b:
+                raise ReleaseError(f"freeze window '{w['name']}': give start and end (UTC) or days + from/to")
+            if b <= a:
+                raise ReleaseError(f"freeze window '{w['name']}': end must be after start")
+            w.update(kind="range", start=_iso(a), end=_iso(b))
+        out.append(w)
+    return out
+
+
+def save_freeze(store, windows, actor: str) -> dict:
+    rec = {"id": FREEZE_ID, "windows": validate_freeze(windows)}
+    saved = store.save_release_record("freeze", rec, actor, "release.freeze.set")
+    return {"windows": saved["windows"]}
+
+
+def _window_active(w: dict, t: datetime) -> bool:
+    if w.get("kind") == "range":
+        return (_dt(w["start"]) or t) <= t <= (_dt(w["end"]) or t)
+    if w.get("kind") == "weekly":
+        if WEEKDAYS[t.weekday()] not in (w.get("days") or []):
+            return False
+        hhmm = t.strftime("%H:%M")
+        lo, hi = w["from"], w["to"]
+        return lo <= hhmm < hi if lo <= hi else (hhmm >= lo or hhmm < hi)   # hi<lo means the window crosses midnight
+    return False
+
+
+def active_freeze(store, stage_name: str = "", at: datetime | None = None) -> dict | None:
+    """The freeze window in effect now (for this stage, if named), or None."""
+    t = at or now()
+    for w in freeze_windows(store):
+        if w.get("stages") and stage_name and stage_name not in w["stages"]:
+            continue
+        if _window_active(w, t):
+            return w
+    return None
+
+
+def _freeze_check(store, p, st):
+    """A fail here blocks the promotion while a freeze is on; hotfixes bypass it and break-glass waives it."""
+    if p.get("hotfix"):
+        return None
+    w = active_freeze(store, st["name"])
+    if not w:
+        return None
+    when = (f"until {w['end'][:16]} UTC" if w.get("kind") == "range"
+            else f"{', '.join(d.title() for d in w['days'])} {w['from']}–{w['to']} UTC")
+    detail = f"'{w['name']}' in effect ({when})" + (f": {w['reason']}" if w.get("reason") else "")
+    return _check("freeze", "Change freeze", False, detail + " · use the hotfix route or break-glass for an incident")
+
+
+# --------------------------------------------------------------------------- standard (pre-approved) changes
+STD_CHANGE_ID = "standard_change"        # singleton release record holding the pre-approved standard-change catalogue
+
+
+def standard_changes(store) -> list[dict]:
+    """Pre-approved standard-change templates. A promotion that matches one, and whose every automated check passes,
+    is approved without going to the CAB — the ITIL 'standard change' for low-risk, well-understood deployments."""
+    rec = next((r for r in store.release_records("standard_change") if r["id"] == STD_CHANGE_ID), None)
+    return (rec or {}).get("templates", [])
+
+
+def validate_standard_changes(templates) -> list[dict]:
+    if not isinstance(templates, list):
+        raise ReleaseError("standard-change templates must be a list")
+    if len(templates) > 100:
+        raise ReleaseError("at most 100 standard-change templates")
+    out, names = [], set()
+    for raw in templates:
+        if not isinstance(raw, dict):
+            raise ReleaseError("each standard-change template is an object")
+        name = str(raw.get("name") or "").strip()[:120]
+        if not name:
+            raise ReleaseError("every standard-change template needs a name")
+        if name.lower() in names:
+            raise ReleaseError(f"standard-change template '{name}' is listed twice")
+        names.add(name.lower())
+        repos = [str(x).strip()[:200] for x in (raw.get("repos") or []) if str(x).strip()][:100]
+        stages_ = [str(x).strip().lower()[:40] for x in (raw.get("stages") or []) if str(x).strip()][:20]
+        mo = raw.get("max_open") or {}
+        if set(mo) - set(SEVERITIES) or any(v is not None and (not isinstance(v, int) or v < 0) for v in mo.values()):
+            raise ReleaseError(f"standard-change '{name}': max_open takes critical/high/medium/low with whole numbers")
+        out.append({"name": name, "repos": repos, "stages": stages_, "max_open": mo,
+                    "environments": [str(x).strip()[:100] for x in (raw.get("environments") or []) if str(x).strip()][:50],
+                    "note": str(raw.get("note") or "").strip()[:300]})
+    return out
+
+
+def save_standard_changes(store, templates, actor: str) -> dict:
+    rec = {"id": STD_CHANGE_ID, "templates": validate_standard_changes(templates)}
+    saved = store.save_release_record("standard_change", rec, actor, "release.standard_change.set")
+    return {"templates": saved["templates"]}
+
+
+def _glob_match(patterns, value) -> bool:
+    import fnmatch
+    return (not patterns) or any(fnmatch.fnmatch(value, p) for p in patterns)
+
+
+def match_standard_change(store, p, st, non_approval_checks) -> dict | None:
+    """The standard-change template that pre-approves this promotion, or None. A match requires: the stage takes CAB
+    approval, it is not a hotfix, the repo and stage match the template, every automated check passes, and the repo's
+    open findings are within the template's limits."""
+    mode = (approval_rules(p, st).get("mode") or "people")
+    if mode == "people" or p.get("hotfix"):
+        return None
+    if any(c["status"] != "pass" for c in non_approval_checks):
+        return None
+    for tpl in standard_changes(store):
+        if not _glob_match(tpl.get("repos"), p["repo"]):
+            continue
+        if tpl.get("stages") and st["name"] not in tpl["stages"]:
+            continue
+        if tpl.get("max_open"):
+            counts = {k: 0 for k in SEVERITIES}
+            for f in store.findings():
+                if f.get("repo") == p["repo"] and f.get("status") == "open" and f.get("engine") != "meta" and f.get("severity") in counts:
+                    counts[f["severity"]] += 1
+            if _over(counts, tpl["max_open"]):
+                continue
+        return tpl
+    return None
+
+
+def _auto_standard_change(store, p, st, non_approval_checks) -> None:
+    """If a standard-change template pre-approves this promotion, record the CAB-equivalent approval so it is approved
+    without the change advisory board. Idempotent: it refreshes the approval when the release changes (new binding)."""
+    cur = p.get("binding")
+    fresh = [a for a in p.get("approvals") or [] if a.get("source") == "change" and a.get("standard")
+             and (not a.get("binding") or a["binding"] == cur)]
+    if fresh:
+        p["standard_change"] = {"name": fresh[0].get("by", "").removeprefix("standard-change:"), "at": fresh[0]["at"]}
+        return
+    tpl = match_standard_change(store, p, st, non_approval_checks)
+    if not tpl:
+        p.pop("standard_change", None)
+        return
+    p.setdefault("approvals", []).append({"decision": "approved", "source": "change", "standard": True,
+                                          "by": "standard-change:" + tpl["name"], "change_id": "STD:" + tpl["name"],
+                                          "at": _iso(now()), "binding": cur, "note": tpl.get("note") or "pre-approved standard change"})
+    p["standard_change"] = {"name": tpl["name"], "at": _iso(now())}
+
+
+# --------------------------------------------------------------------------- database migrations (expand-contract rollback)
+MIGRATION_PHASES = ("expand", "contract", "")
+
+
+def _migration_id(repo: str, commit: str) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"migration:{repo}:{commit.lower()}"))
+
+
+def record_migrations(store, body: dict, actor: str) -> dict:
+    """Register the database migrations in a build and, for each, its rollback (down) migration and whether that
+    rollback has been tested. This is what lets a failed release's schema changes be reverted automatically."""
+    repo, commit = str(body.get("repo") or "").strip(), str(body.get("commit") or "").strip()
+    if not repo or len(commit) < 7:
+        raise ReleaseError("repo and the full commit SHA are required")
+    raw_items = body.get("items") or body.get("migrations") or []
+    if not isinstance(raw_items, list) or not raw_items:
+        raise ReleaseError("at least one migration is required")
+    items = []
+    for i, raw in enumerate(raw_items[:200]):
+        if not isinstance(raw, dict) or not str(raw.get("name") or "").strip():
+            raise ReleaseError("every migration needs a name")
+        phase = str(raw.get("phase") or "").strip().lower()
+        if phase not in MIGRATION_PHASES:
+            raise ReleaseError(f"{raw['name']}: phase must be expand, contract or empty")
+        down = str(raw.get("down") or "").strip()
+        items.append({"order": i, "name": str(raw["name"]).strip()[:200], "up": str(raw.get("up") or "").strip()[:300],
+                      "down": down[:500], "reversible": bool(down) or bool(raw.get("reversible")),
+                      "tested": bool(raw.get("tested")), "phase": phase})
+    rec = {"id": _migration_id(repo, commit), "repo": repo, "commit": commit, "items": items,
+           "registered_by": actor, "registered_at": _iso(now())}
+    saved = store.save_release_record("migration", rec, actor, "release.migrations.registered")
+    return saved
+
+
+def migrations_for(store, repo: str, commit: str) -> dict | None:
+    mid = _migration_id(repo, commit)
+    return next((m for m in store.release_records("migration") if m["id"] == mid), None)
+
+
+def db_rollback_plan(store, repo: str, commit: str) -> dict:
+    """The ordered steps to revert a build's database changes: its down-migrations in reverse order (contract before
+    expand). Fails if any migration has no registered rollback."""
+    m = migrations_for(store, repo, commit)
+    if not m or not m["items"]:
+        raise ReleaseError(f"no database migrations registered for {repo}@{commit[:12]}: nothing to roll back", 404)
+    missing = [i["name"] for i in m["items"] if not i["down"]]
+    if missing:
+        raise ReleaseError("these migrations have no registered rollback (down) and cannot be auto-reverted: "
+                           + ", ".join(missing[:10]), 409)
+    steps = sorted(m["items"], key=lambda i: i["order"], reverse=True)   # reverse of apply order
+    return {"repo": repo, "commit": commit, "steps": [{"name": s["name"], "down": s["down"], "phase": s["phase"],
+                                                       "tested": s["tested"]} for s in steps],
+            "untested": [s["name"] for s in steps if not s["tested"]]}
+
+
+def _db_check(store, repo: str, commit: str, st: dict):
+    """When a stage requires it, every database change in the build must have a rollback (down) migration registered,
+    and — if require_tested — that rollback must have been tested in a lower environment."""
+    cfg = st.get("database") or {}
+    if not cfg.get("required"):
+        return None
+    m = migrations_for(store, repo, commit)
+    manifest = current_manifest(store, repo, commit)
+    db_items = [i for i in (manifest or {}).get("items", []) if i.get("role") == "database"] if manifest else []
+    if not m or not m["items"]:
+        if db_items:
+            return _check("database", "Database changes are reversible", False,
+                          f"the manifest lists {len(db_items)} database item(s) but no migrations are registered: "
+                          "run `myelin db register` with each migration's rollback")
+        return _check("database", "Database changes are reversible", True, "no database migrations in this build")
+    no_down = [i["name"] for i in m["items"] if not i["down"]]
+    untested = [i["name"] for i in m["items"] if cfg.get("require_tested") and i["down"] and not i["tested"]]
+    ok = not no_down and not untested
+    detail = f"{len(m['items'])} migration(s)"
+    if ok:
+        detail += " · all reversible" + (" and tested" if cfg.get("require_tested") else "")
+    else:
+        if no_down:
+            detail += " · no rollback: " + ", ".join(no_down[:5])
+        if untested:
+            detail += " · rollback not tested: " + ", ".join(untested[:5])
+    return _check("database", "Database changes are reversible", ok, detail)
+
+
+# --------------------------------------------------------------------------- progressive delivery (canary / blue-green)
+ROLLOUT_TYPES = ("rolling", "canary", "bluegreen")
+METRIC_PROVIDERS = ("none", "prometheus")
+
+
+def validate_rollout(r, stage_name: str = "") -> dict:
+    """Normalise a stage's rollout strategy: canary steps (weight + pause) and the metric analysis that aborts a bad
+    rollout automatically."""
+    r = r if isinstance(r, dict) else {}
+    typ = str(r.get("type") or "rolling").lower()
+    if typ not in ROLLOUT_TYPES:
+        raise ReleaseError(f"{stage_name}.rollout.type must be one of {', '.join(ROLLOUT_TYPES)}")
+    steps = []
+    last_w = 0
+    for raw in (r.get("steps") or [])[:20]:
+        if not isinstance(raw, dict):
+            raise ReleaseError(f"{stage_name}.rollout.steps items are objects with weight and pause_seconds")
+        w = raw.get("weight")
+        if not isinstance(w, int) or isinstance(w, bool) or not 1 <= w <= 100:
+            raise ReleaseError(f"{stage_name}.rollout step weight must be a whole number 1–100")
+        if w <= last_w:
+            raise ReleaseError(f"{stage_name}.rollout step weights must increase (got {w} after {last_w})")
+        ps = raw.get("pause_seconds", 60)
+        if not isinstance(ps, int) or isinstance(ps, bool) or not 0 <= ps <= 86400:
+            raise ReleaseError(f"{stage_name}.rollout step pause_seconds must be 0–86400")
+        steps.append({"weight": w, "pause_seconds": ps})
+        last_w = w
+    if typ == "canary" and not steps:
+        raise ReleaseError(f"{stage_name}.rollout: a canary needs at least one step (weight + pause_seconds)")
+    an = r.get("analysis") if isinstance(r.get("analysis"), dict) else {}
+    provider = str(an.get("provider") or "none").lower()
+    if provider not in METRIC_PROVIDERS:
+        raise ReleaseError(f"{stage_name}.rollout.analysis.provider must be one of {', '.join(METRIC_PROVIDERS)}")
+    interval = an.get("interval_seconds", 60)
+    if not isinstance(interval, int) or isinstance(interval, bool) or not 5 <= interval <= 3600:
+        raise ReleaseError(f"{stage_name}.rollout.analysis.interval_seconds must be 5–3600")
+    queries = []
+    for raw in (an.get("queries") or [])[:20]:
+        name = str((raw or {}).get("name") or "").strip()[:80]
+        query = str((raw or {}).get("query") or "").strip()[:2000]
+        if not name or not query:
+            raise ReleaseError(f"{stage_name}.rollout.analysis.queries need a name and a query")
+        has_max, has_min = "max" in raw and raw["max"] is not None, "min" in raw and raw["min"] is not None
+        if not (has_max or has_min):
+            raise ReleaseError(f"analysis query '{name}' needs a max (ceiling) or min (floor) threshold")
+        q = {"name": name, "query": query}
+        if has_max:
+            q["max"] = float(raw["max"])
+        if has_min:
+            q["min"] = float(raw["min"])
+        queries.append(q)
+    if provider == "prometheus" and not queries:
+        raise ReleaseError(f"{stage_name}.rollout.analysis: prometheus needs at least one query")
+    return {"type": typ, "steps": steps, "analysis": {"provider": provider, "interval_seconds": interval,
+                                                      "address": str(an.get("address") or "")[:300], "queries": queries}}
+
+
+def rollout_plan(store, stage_name: str) -> dict:
+    """The rollout strategy for a stage, with the canary steps a deploy should walk through."""
+    st = stage(store, stage_name)
+    r = st.get("rollout") or {}
+    return {"stage": st["name"], "type": r.get("type", "rolling"), "steps": r.get("steps", []),
+            "analysis": r.get("analysis", {"provider": "none", "queries": []})}
+
+
+def analyze_rollout(analysis: dict, measured: dict) -> dict:
+    """Compare measured metric values against the analysis thresholds. Fails closed: a metric with no measurement is a
+    fail, so a scrape error aborts the rollout rather than letting a bad version through."""
+    checks = []
+    for q in (analysis or {}).get("queries", []):
+        name = q["name"]
+        val = measured.get(name)
+        if val is None:
+            checks.append({"name": name, "ok": False, "value": None, "detail": "no measurement (failing closed)"})
+            continue
+        try:
+            v = float(val)
+        except (TypeError, ValueError):
+            checks.append({"name": name, "ok": False, "value": val, "detail": "measurement is not a number"})
+            continue
+        ok, why = True, []
+        if "max" in q and v > q["max"]:
+            ok = False
+            why.append(f"{v:g} > max {q['max']:g}")
+        if "min" in q and v < q["min"]:
+            ok = False
+            why.append(f"{v:g} < min {q['min']:g}")
+        bound = (f"max {q['max']:g}" if "max" in q else "") + (" / " if "max" in q and "min" in q else "") + (f"min {q['min']:g}" if "min" in q else "")
+        checks.append({"name": name, "ok": ok, "value": v, "detail": "; ".join(why) or f"{v:g} within {bound}"})
+    return {"ok": all(c["ok"] for c in checks), "checks": checks}
+
+
 def _status(p, checks, st):
     if p["status"] in ("rejected", "promoted"):
         return p["status"]
@@ -703,6 +1066,10 @@ def refresh(store, p: dict, actor: str, *, security_gate, event="release.promoti
     wc = _window_check(p, st)
     if wc:
         checks.append(wc)
+    fc = _freeze_check(store, p, st)
+    if fc:
+        checks.append(fc)
+    _auto_standard_change(store, p, st, checks)
     checks.append(_approvals_check(p, st))
     p["checks"], p["evaluated_at"] = checks, _iso(now())
     p["status"] = _status(p, checks, st)
@@ -843,7 +1210,7 @@ def gate(store, repo: str, commit: str, stage_name: str, actor: str, *, security
 
 
 # --------------------------------------------------------------------------- emergency (break-glass) release
-EMERGENCY_WAIVES = ("approvals", "window", "classification")     # everything about people and timing; never the security evidence
+EMERGENCY_WAIVES = ("approvals", "window", "freeze", "classification")  # everything about people and timing; never the security evidence
 EMERGENCY_MAX_HOURS = 4
 
 

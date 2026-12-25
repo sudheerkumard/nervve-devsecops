@@ -164,7 +164,7 @@ Save-NetworkCA $Root
 
 # Pull the release channel before migrations; source builds use a separate local tag.
 if ($Build) {
-  $env:MYELIN_ENTERPRISE_IMAGE = "myelin-platform:local-community"
+  $env:MYELIN_ENTERPRISE_IMAGE = "myelin-platform:local-enterprise"
   $env:MYELIN_PLATFORM_PULL_POLICY = "missing"
   if ($FullPack) { $env:MYELIN_ADVISORY_PACK = "1" } else { $env:MYELIN_ADVISORY_PACK = "0" }
   Step "Building the platform image from source"

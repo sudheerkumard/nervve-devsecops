@@ -824,7 +824,7 @@ function renderNav(cur) {
     }
   }
   saveNavState();
-  nav.innerHTML = '<div class="nav-tools"><label class="nav-search-label" for="navSearch">Find a feature</label><div class="nav-search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="navSearch" type="search" placeholder="Search features" autocomplete="off" aria-label="Filter navigation features"></div><div class="nav-controls"><button type="button" id="navExpand">Expand all</button><button type="button" id="navCollapse">Collapse all</button></div></div><div id="navSections"></div><a class="nav-guide" href="https://github.com/sudheerkumard/nervve-devsecops/blob/main/docs/CONSOLE-GUIDE.md" target="_blank" rel="noopener">User guide <span aria-hidden="true">↗</span></a>';
+  nav.innerHTML = '<div class="nav-tools"><label class="nav-search-label" for="navSearch">Find a feature</label><div class="nav-search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="navSearch" type="search" placeholder="Search features" autocomplete="off" aria-label="Filter navigation features"></div><div class="nav-controls"><button type="button" id="navExpand">Expand all</button><button type="button" id="navCollapse">Collapse all</button></div></div><div id="navSections"></div><a class="nav-guide" href="https://github.com/sudheerkumard/nerve-myelin/blob/main/docs/CONSOLE-GUIDE.md" target="_blank" rel="noopener">User guide <span aria-hidden="true">↗</span></a>';
   const search = $("#navSearch"), list = $("#navSections");
   const chevron = '<svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
   const link = ([id, label]) => '<a href="#' + esc(id) + '" class="' + (id === cur ? "on" : "") + '"' +
@@ -3245,7 +3245,7 @@ async function gettingStarted(s) {
       '" aria-hidden="true">' + (ok ? '✓' : i + 1) + '</div><div class="step-main"><span class="step-status' + (ok ? ' done' : '') + '">' +
       (ok ? 'Complete' : i >= 3 ? 'Optional setup' : 'Not yet verified') + '</span><b>' + esc(t) + '</b><p>' + esc(d) +
       '</p><button class="btn ' + (ok || i >= 3 ? '' : 'pri') + ' sm" data-setup-route="' + esc(to) + '">' + esc(ok ? 'Review' : label) + '</button></div></div>').join("") +
-    '</div><div class="card setup-foot"><div><b>Prefer the command line?</b><div class="muted small" style="margin-top:4px">Run <code class="mono">myelin scan . --server &lt;your server&gt;</code> from a repository.</div></div><a class="btn sm" href="https://github.com/sudheerkumard/nervve-devsecops/blob/main/docs/CONSOLE-GUIDE.md" target="_blank" rel="noopener">Read the user guide ↗</a></div>';
+    '</div><div class="card setup-foot"><div><b>Prefer the command line?</b><div class="muted small" style="margin-top:4px">Run <code class="mono">myelin scan . --server &lt;your server&gt;</code> from a repository.</div></div><a class="btn sm" href="https://github.com/sudheerkumard/nerve-myelin/blob/main/docs/CONSOLE-GUIDE.md" target="_blank" rel="noopener">Read the user guide ↗</a></div>';
   $("#view").querySelectorAll("[data-setup-route]").forEach(b => b.onclick = () => go(b.dataset.setupRoute));
 }
 VIEWS.welcome = async () => {

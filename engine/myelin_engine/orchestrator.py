@@ -282,17 +282,20 @@ DEFAULT_ENGINES = ("sca", "license", "sast", "secrets", "iac", "cicd", "aibom", 
 
 
 def scan(path: str, repo: str = "local", engines: list[str] | None = None, use_external: bool = True,
-         criticality: float = 1.0, *, advisory_lookup=None) -> dict:
+         criticality: float = 1.0, *, advisory_lookup=None, progress=None) -> dict:
     with vulndb.scan_intelligence():
-        return _scan(path, repo, engines, use_external, criticality, advisory_lookup)
+        return _scan(path, repo, engines, use_external, criticality, advisory_lookup, progress)
 
 
-def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
+def _scan(path, repo, engines, use_external, criticality, advisory_lookup, progress=None):
+    # progress is an optional callback(phase, **info) for live feedback; it is best-effort and never affects results.
+    emit = progress if callable(progress) else (lambda *a, **k: None)
     t0 = time.time()
     started = datetime.now(timezone.utc)
     engines = engines or list(DEFAULT_ENGINES)
     comps = sbom.inventory(path, use_external) if {"sca", "license"} & set(engines) else sbom.parse_manifests(path)
     inv = coverage.inventory(path)
+    emit("inventory", components=len(comps))
     extras = sbom_coverage.declared_extras(path, comps) if {"sca", "license"} & set(engines) else []
     comps = comps + sbom_coverage.pinned_components(extras)          # packages pinned in Dockerfile pip / npm installs
     findings: list[dict] = []
@@ -342,12 +345,19 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
                     tools_used.append(tool)
                     run_info[tool] = {"domains": _trivy_domains(engines)} if tool == "trivy" else {}
                     jobs.append(ex.submit(_run_external, tool, path, repo, run_info=run_info[tool]))
+        total = len(jobs) + (1 if mobile_job else 0)
+        emit("analyze", done=0, total=total)
+        done = 0
         for j in jobs:
             findings += j.result()
+            done += 1
+            emit("analyze", done=done, total=total)
         mobile_comps = []
         if mobile_job:
             mob, mobile_comps = mobile_job.result()                      # source, build files, APK / AAB / IPA
             findings += mob
+            done += 1
+            emit("analyze", done=done, total=total)
     if "iac" in engines:
         built = [f for f in findings if f.get("engine") == "iac" and str(f.get("rule_id", "")).startswith("NM-IAC-")]
         ext = [f for f in findings if f.get("engine") == "iac" and f.get("source_tool") in ("checkov", "trivy")]
@@ -355,6 +365,7 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
             keep = {id(f) for f in iac_cloud.drop_duplicates(built, ext)}
             findings = [f for f in findings if f.get("source_tool") not in ("checkov", "trivy") or f.get("engine") != "iac" or id(f) in keep]
     if {"sca", "license"} & set(engines):
+        emit("advisories")
         # reachability hint: packages imported in first-party code
         findings += sbom.match_advisories(comps, repo, reachable_hint=_imported_packages(path, comps),
                                            advisory_lookup=advisory_lookup if "sca" in engines else None)
@@ -390,6 +401,7 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
     findings = _merge_duplicates(path, findings)
     merged_count = sum(1 for f in findings if f.get("engine") != "meta")
     findings, ignored = suppress.apply(path, findings)      # .myelinignore + governed inline suppressions
+    emit("score")
     seen, uniq = set(), []
     for f in findings:
         remediation.enrich_finding(f)
@@ -416,6 +428,7 @@ def _scan(path, repo, engines, use_external, criticality, advisory_lookup):
     cov = coverage.build(inv, engines, tools_used, uniq, len(comps), intel,
                          deep_rules=rule_count() if {"opengrep", "semgrep"} & set(tools_used) else 0,
                          run_info=run_info, detected=detected, use_external=use_external)
+    emit("done")
     return {"repo": repo, "path": path, "started_at": started.isoformat(timespec="seconds"),
             "duration_s": round(time.time() - t0, 2), "tools": tools_used,
             "coverage": cov, "engines": coverage.assessed(cov),

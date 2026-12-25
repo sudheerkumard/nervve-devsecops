@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-CHANNEL = "stable-community"
+CHANNEL = "stable-enterprise"
 
 
 def test_compose_platform_channel_and_pull_policy():
@@ -23,7 +23,7 @@ def test_release_channel_promoted_only_after_checked_image_and_helm():
     assert "needs: [test, security, lite-db-recovery, browser]" in ci
     assert "needs: [image, helm]" in ci
     assert "github.ref == 'refs/heads/main'" in ci
-    assert "github.repository == 'sudheerkumard/nervve-devsecops'" in ci
+    assert "github.repository == 'sudheerkumard/nerve-myelin'" in ci
     assert '"$IMAGE@$DIGEST"' in ci
     assert CHANNEL in ci
     assert "test-console-browser.py" in ci

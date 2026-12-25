@@ -293,6 +293,289 @@ def cmd_last_good(a):
     return 0
 
 
+def cmd_freeze(a):
+    server = _server(a)
+    if a.set:
+        try:
+            windows = json.loads(open(a.set, encoding="utf-8").read())
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"myelin: cannot read freeze windows from {a.set}: {e}") from None
+        if not isinstance(windows, list):
+            raise SystemExit("myelin: the freeze file must be a JSON list of windows")
+        r = _api(server, "PUT", "/api/v1/releases/freeze", {"windows": windows})
+        print(f"myelin: {len(r['windows'])} freeze window(s) set")
+        return 0
+    q = urllib.parse.urlencode({k: v for k, v in {"stage": a.stage}.items() if v})
+    r = _api(server, "GET", f"/api/v1/releases/freeze?{q}")
+    if a.format == "json":
+        print(json.dumps(r, indent=2))
+    else:
+        act = r.get("active")
+        print(f"active freeze: {act['name']}" if act else "no freeze window is in effect now")
+        for w in r.get("windows", []):
+            when = (f"{w['start'][:16]}–{w['end'][:16]} UTC" if w.get("kind") == "range"
+                    else f"{','.join(w.get('days', []))} {w.get('from')}–{w.get('to')} UTC")
+            print(f"  - {w['name']}: {when}" + (f" ({w['reason']})" if w.get("reason") else ""))
+    return 0
+
+
+def cmd_db_register(a):
+    commit = _commit(a)
+    try:
+        items = json.loads(open(a.migrations, encoding="utf-8").read())
+    except (OSError, ValueError) as e:
+        raise SystemExit(f"myelin: cannot read migrations from {a.migrations}: {e}") from None
+    if not isinstance(items, list) or not items:
+        raise SystemExit("myelin: the migrations file must be a non-empty JSON list")
+    r = _api(_server(a), "POST", "/api/v1/releases/migrations", {"repo": a.repo, "commit": commit, "items": items})
+    rev = sum(1 for i in r["items"] if i.get("down"))
+    print(f"myelin: registered {len(r['items'])} migration(s) for {a.repo}@{commit[:12]} ({rev} with a rollback)")
+    return 0
+
+
+def cmd_db_rollback(a):
+    commit = a.commit or _commit(a)
+    q = urllib.parse.urlencode({"repo": a.repo, "commit": commit})
+    plan = _api(_server(a), "GET", f"/api/v1/releases/db-rollback?{q}")
+    steps = plan.get("steps", [])
+    print(f"myelin: db rollback plan for {a.repo}@{commit[:12]} — {len(steps)} step(s), reverse order:")
+    for s in steps:
+        print(f"  - {s['name']}" + (f" [{s['phase']}]" if s.get("phase") else "")
+              + (" (rollback not tested)" if not s.get("tested") else "") + f"  ->  {s['down']}")
+    if plan.get("untested") and not a.allow_untested:
+        raise SystemExit(f"myelin: {len(plan['untested'])} rollback(s) are untested; re-run with --allow-untested to proceed")
+    if not a.run:
+        print("myelin: dry run — pass --run (with --command) to execute each down-migration")
+        return 0
+    if not a.command:
+        raise SystemExit("myelin: --run needs --command, e.g. --command 'psql $DB -f {down}'")
+    for s in steps:
+        cmd = a.command.replace("{down}", s["down"]).replace("{name}", s["name"]).replace("{commit}", commit)
+        print(f"myelin: running rollback for {s['name']}")
+        rc = subprocess.call(cmd, shell=True)  # myelin:ignore[NM-SAST-003] -- operator-provided --command template
+        if rc != 0:
+            raise SystemExit(f"myelin: rollback step '{s['name']}' failed (exit {rc}); stopping")
+    print("myelin: database rolled back")
+    return 0
+
+
+def _load_deploy_config(path):
+    import yaml
+    candidates = [path] if path else [".myelin/deploy.yaml", ".myelin/deploy.yml", ".myelin/deploy.json"]
+    for p in candidates:
+        if p and os.path.isfile(p):
+            try:
+                cfg = yaml.safe_load(open(p, encoding="utf-8")) or {}
+            except (OSError, yaml.YAMLError) as e:
+                raise SystemExit(f"myelin: cannot read deploy config {p}: {e}") from None
+            if not isinstance(cfg, dict) or not isinstance(cfg.get("environments"), dict):
+                raise SystemExit(f"myelin: {p} must have an 'environments' map")
+            return cfg, p
+    raise SystemExit("myelin: no deploy config found (.myelin/deploy.yaml) — pass --config")
+
+
+def _deploy_env(cfg, name):
+    env = cfg["environments"].get(name)
+    if not env or not isinstance(env, dict):
+        raise SystemExit(f"myelin: environment '{name}' is not in the deploy config "
+                         f"(have: {', '.join(cfg['environments']) or 'none'})")
+    return env
+
+
+def _subst(tmpl, mapping):
+    out = str(tmpl)
+    for k, v in mapping.items():
+        out = out.replace("{" + k + "}", str(v))
+    return out
+
+
+def _report_deployment(a, server, outcome, commit, *, artifact=None, rolled_back_to=None, health=None, note=""):
+    """Record the outcome on the platform for DORA, change closure and last-good. Best-effort: a reporting failure
+    never changes the deploy result."""
+    if not (a.server or os.getenv("MYELIN_SERVER")):
+        return
+    try:
+        _api(server, "POST", "/api/v1/releases/deployments",
+             {"repo": a.repo, "commit": commit, "stage": a.stage, "outcome": outcome, "environment": a.environment,
+              "artifact": artifact, "rolled_back_to": rolled_back_to, "health": health, "note": note})
+    except SystemExit as e:
+        print(f"myelin: deploy outcome not recorded ({e})", file=sys.stderr)
+
+
+def cmd_apply(a):
+    cfg, path = _load_deploy_config(a.config)
+    env = _deploy_env(cfg, a.environment)
+    if not env.get("deploy"):
+        raise SystemExit(f"myelin: environment '{a.environment}' has no 'deploy' command in {path}")
+    commit = _commit(a)
+    server = a.server or os.getenv("MYELIN_SERVER") or ""
+    mapping = {**(cfg.get("vars") or {}), **dict(kv.split("=", 1) for kv in (a.var or []) if "=" in kv),
+               "artifact": a.artifact or "", "commit": commit, "repo": a.repo, "environment": a.environment}
+    cmd = _subst(env["deploy"], mapping)
+    print(f"myelin apply: deploying {a.repo}@{commit[:12]} to {a.environment}")
+    rc = subprocess.call(cmd, shell=True)  # myelin:ignore[NM-SAST-003] -- operator-provided deploy command
+    if rc == 0 and env.get("health"):
+        urls = [_subst(u, mapping) for u in (env["health"] if isinstance(env["health"], list) else [env["health"]])]
+        checks = watch(urls, a.expect_status, a.watch_seconds, a.interval, a.max_failures)
+        health = {"checks": checks}
+        if any(c["status"] != "pass" for c in checks):
+            print("myelin apply: post-deploy health check failed", file=sys.stderr)
+            _report_deployment(a, server, "failure", commit, artifact=a.artifact, health=health, note="post-deploy health failed")
+            rc = 3
+        else:
+            _report_deployment(a, server, "success", commit, artifact=a.artifact, health=health)
+            print(f"myelin apply: {a.repo}@{commit[:12]} is healthy in {a.environment}")
+            return 0
+    elif rc == 0:
+        _report_deployment(a, server, "success", commit, artifact=a.artifact)
+        print(f"myelin apply: deployed {a.repo}@{commit[:12]} to {a.environment}")
+        return 0
+    else:
+        _report_deployment(a, server, "failure", commit, artifact=a.artifact, note=f"deploy command exited {rc}")
+    # deploy or health failed
+    if a.auto_rollback and env.get("rollback"):
+        print("myelin apply: rolling back automatically", file=sys.stderr)
+        return _do_rollback(a, cfg, env, server)
+    return rc or 3
+
+
+def _do_rollback(a, cfg, env, server):
+    if not env.get("rollback"):
+        raise SystemExit(f"myelin: environment '{a.environment}' has no 'rollback' command")
+    good = None
+    if a.server or os.getenv("MYELIN_SERVER"):
+        q = urllib.parse.urlencode({k: v for k, v in {"repo": a.repo, "stage": a.stage,
+                                                      "exclude": a.exclude or _commit(a), "environment": a.environment}.items() if v})
+        try:
+            good = _api(server, "GET", f"/api/v1/releases/last-good?{q}")
+        except SystemExit as e:
+            print(f"myelin: cannot resolve last-good from the platform ({e}); using --to", file=sys.stderr)
+    to_commit = (good or {}).get("commit") or a.to or ""
+    to_artifact = (good or {}).get("artifact") or a.to_artifact or ""
+    if not (to_commit or to_artifact):
+        raise SystemExit("myelin: nothing to roll back to (no last-good on the platform and no --to/--to-artifact)")
+    mapping = {**(cfg.get("vars") or {}), **dict(kv.split("=", 1) for kv in (a.var or []) if "=" in kv),
+               "artifact": to_artifact, "commit": to_commit, "repo": a.repo, "environment": a.environment}
+    cmd = _subst(env["rollback"], mapping)
+    print(f"myelin rollback: restoring {a.repo} to {(to_commit or to_artifact)[:12]} in {a.environment}")
+    rc = subprocess.call(cmd, shell=True)  # myelin:ignore[NM-SAST-003] -- operator-provided rollback command
+    if rc != 0:
+        print(f"myelin rollback: the rollback command exited {rc}", file=sys.stderr)
+        return rc
+    _report_deployment(a, server, "rolled_back", _commit(a) or to_commit, artifact=to_artifact, rolled_back_to=to_commit,
+                       note="rolled back to last good")
+    print(f"myelin rollback: {a.repo} restored to {(to_commit or to_artifact)[:12]}")
+    return 0
+
+
+def cmd_rollback(a):
+    cfg, _ = _load_deploy_config(a.config)
+    env = _deploy_env(cfg, a.environment)
+    server = a.server or os.getenv("MYELIN_SERVER") or ""
+    return _do_rollback(a, cfg, env, server)
+
+
+def _prom_query(address, query):
+    """One Prometheus instant query -> a float, or None on any error (treated as a failing metric upstream)."""
+    url = address.rstrip("/") + "/api/v1/query?" + urllib.parse.urlencode({"query": query})
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    ctx = ssl.create_default_context()
+    if os.getenv("MYELIN_CA_FILE"):
+        ctx.load_verify_locations(os.environ["MYELIN_CA_FILE"])
+    try:
+        with urllib.request.urlopen(req, timeout=20, context=ctx) as r:  # myelin:ignore[NM-SAST-010] -- operator-configured metrics address
+            data = json.loads(r.read())
+        res = (data.get("data") or {}).get("result") or []
+        if not res:
+            return None
+        return float(res[0]["value"][1])
+    except (urllib.error.URLError, OSError, ValueError, KeyError, IndexError):
+        return None
+
+
+def cmd_canary(a):
+    cfg, _ = _load_deploy_config(a.config)
+    env = _deploy_env(cfg, a.environment)
+    server = a.server or os.getenv("MYELIN_SERVER") or ""
+    if not server:
+        raise SystemExit("myelin canary: set --server or MYELIN_SERVER (the stage's rollout plan lives on the platform)")
+    plan = _api(server, "GET", f"/api/v1/releases/rollout?{urllib.parse.urlencode({'stage': a.stage})}")
+    steps = plan.get("steps") or []
+    analysis = plan.get("analysis") or {"provider": "none", "queries": []}
+    address = a.metrics_address or analysis.get("address") or ""
+    commit = _commit(a)
+    base = {**(cfg.get("vars") or {}), **dict(kv.split("=", 1) for kv in (a.var or []) if "=" in kv),
+            "artifact": a.artifact or "", "commit": commit, "repo": a.repo, "environment": a.environment}
+    if plan.get("type") != "canary" or not steps:
+        print(f"myelin canary: stage '{a.stage}' is '{plan.get('type')}' with no steps — doing a single deploy")
+        return cmd_apply(_as_apply(a))
+    weight_tmpl = env.get("weight")
+    if not weight_tmpl:
+        raise SystemExit(f"myelin canary: environment '{a.environment}' needs a 'weight' command (uses {{weight}}) for canary steps")
+
+    def abort(reason):
+        print(f"myelin canary: ABORT — {reason}; rolling back", file=sys.stderr)
+        _report_deployment(a, server, "failure", commit, artifact=a.artifact, note=f"canary aborted: {reason}")
+        return _do_rollback(a, cfg, env, server)
+
+    for i, step in enumerate(steps, 1):
+        w = step["weight"]
+        print(f"myelin canary: step {i}/{len(steps)} — {w}% traffic")
+        rc = subprocess.call(_subst(weight_tmpl, {**base, "weight": w}), shell=True)  # myelin:ignore[NM-SAST-003] -- operator-provided weight command
+        if rc != 0:
+            return abort(f"weight command exited {rc} at {w}%")
+        pause = 0 if a.no_wait else step.get("pause_seconds", 60)
+        if pause:
+            print(f"myelin canary: observing for {pause}s")
+            time.sleep(pause)
+        queries = analysis.get("queries") or []
+        if queries:
+            if analysis.get("provider") == "prometheus" and not address:
+                return abort("no metrics address configured")
+            measured = {q["name"]: _prom_query(address, q["query"]) for q in queries}
+            verdict = _api(server, "POST", "/api/v1/releases/rollout/analyze", {"analysis": analysis, "measured": measured})
+            for c in verdict["checks"]:
+                print(f"    metric {c['name']}: {'ok' if c['ok'] else 'FAIL'} — {c['detail']}")
+            if not verdict["ok"]:
+                return abort("metric analysis failed at %d%%" % w)
+    print("myelin canary: all steps healthy — promoting to 100%")
+    return cmd_apply(_as_apply(a))
+
+
+def _as_apply(a):
+    """Reuse cmd_apply for the final full-weight deployment of a successful canary."""
+    import argparse
+    return argparse.Namespace(server=a.server, repo=a.repo, stage=a.stage, environment=a.environment, commit=a.commit,
+                              artifact=a.artifact, config=a.config, var=a.var, auto_rollback=True,
+                              watch_seconds=a.watch_seconds, interval=a.interval, expect_status=200, max_failures=a.max_failures,
+                              exclude=a.exclude or _commit(a), to="", to_artifact="")
+
+
+def cmd_standard_change(a):
+    server = _server(a)
+    if a.set:
+        try:
+            templates = json.loads(open(a.set, encoding="utf-8").read())
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"myelin: cannot read standard-change templates from {a.set}: {e}") from None
+        if not isinstance(templates, list):
+            raise SystemExit("myelin: the standard-change file must be a JSON list of templates")
+        r = _api(server, "PUT", "/api/v1/releases/standard-changes", {"templates": templates})
+        print(f"myelin: {len(r['templates'])} standard-change template(s) set")
+        return 0
+    r = _api(server, "GET", "/api/v1/releases/standard-changes")
+    if a.format == "json":
+        print(json.dumps(r, indent=2))
+    else:
+        tpls = r.get("templates", [])
+        print("no standard-change templates" if not tpls else f"{len(tpls)} standard-change template(s):")
+        for t in tpls:
+            scope = (", repos " + ",".join(t["repos"]) if t.get("repos") else ", all repos") + \
+                    (", stages " + ",".join(t["stages"]) if t.get("stages") else ", all stages")
+            print(f"  - {t['name']}{scope}")
+    return 0
+
+
 def _tree_hash(root, excludes=None):
     """One SHA-256 for a directory: every file's relative path and content hash, in order. Used to notice manual changes
     to deployed files (IIS content, scheduled-task definitions, configuration)."""
@@ -589,5 +872,76 @@ def add_arguments(sub):
     g.add_argument("--environment"); g.add_argument("--commit"); g.add_argument("--exclude", help="commit to skip (default: this build's)")
     g.add_argument("--format", choices=["json", "commit", "artifact"], default="json")
 
+    fz = sub.add_parser("freeze", help="show the change-freeze (blackout) calendar, or set it from a JSON file")
+    fz.add_argument("--server")
+    fz.add_argument("--stage", default="", help="only windows that apply to this stage")
+    fz.add_argument("--set", metavar="FILE", help="replace the freeze windows with the JSON list in this file")
+    fz.add_argument("--format", choices=["text", "json"], default="text")
 
-COMMANDS = {"quality": cmd_quality, "pentest": cmd_pentest, "promote": cmd_promote, "deployed": cmd_deployed, "last-good": cmd_last_good, "artifact": cmd_artifact, "manifest": cmd_manifest, "observe": cmd_observe, "classify": cmd_classify, "github-posture": cmd_github_posture, "emergency": cmd_emergency}
+    sc = sub.add_parser("standard-change", help="show or set the pre-approved standard-change catalogue (skips the CAB for low-risk, matching deployments)")
+    sc.add_argument("--server")
+    sc.add_argument("--set", metavar="FILE", help="replace the standard-change templates with the JSON list in this file")
+    sc.add_argument("--format", choices=["text", "json"], default="text")
+
+    dr = sub.add_parser("db-register", help="register a build's database migrations and their rollback (down) migrations")
+    dr.add_argument("--server")
+    dr.add_argument("--repo", required=True)
+    dr.add_argument("--commit", default="")
+    dr.add_argument("--migrations", required=True, metavar="FILE", help="JSON list: [{name, up, down, tested, phase}]")
+
+    db = sub.add_parser("db-rollback", help="revert a build's database changes using the registered down-migrations (reverse order)")
+    db.add_argument("--server")
+    db.add_argument("--repo", required=True)
+    db.add_argument("--commit", default="")
+    db.add_argument("--run", action="store_true", help="execute each down-migration (default: print the plan only)")
+    db.add_argument("--command", help="command to run per migration; {down} {name} {commit} are substituted")
+    db.add_argument("--allow-untested", action="store_true", help="proceed even if some rollbacks were never tested")
+
+    ap = sub.add_parser("apply", help="deploy a build to an environment using the declared deploy command (.myelin/deploy.yaml), verify health, and auto-roll-back on failure")
+    ap.add_argument("--server")
+    ap.add_argument("--repo", required=True)
+    ap.add_argument("--stage", default="production")
+    ap.add_argument("--environment", required=True, help="an environment named in the deploy config")
+    ap.add_argument("--commit", default="")
+    ap.add_argument("--artifact", default="", help="version, image digest or package to deploy ({artifact} in the command)")
+    ap.add_argument("--config", help="path to the deploy config (default .myelin/deploy.yaml)")
+    ap.add_argument("--var", action="append", help="extra key=value substituted into the command (repeatable)")
+    ap.add_argument("--auto-rollback", action="store_true", help="run the rollback command if the deploy or health check fails")
+    ap.add_argument("--watch-seconds", type=int, default=0)
+    ap.add_argument("--interval", type=int, default=15)
+    ap.add_argument("--expect-status", type=int, default=200)
+    ap.add_argument("--max-failures", type=int, default=0)
+    ap.add_argument("--exclude", default="", help="commit to exclude when resolving last-good for an auto-rollback")
+    ap.add_argument("--to", default="")
+    ap.add_argument("--to-artifact", default="")
+
+    rb = sub.add_parser("rollback", help="restore an environment to the last good deployment using the declared rollback command")
+    rb.add_argument("--server")
+    rb.add_argument("--repo", required=True)
+    rb.add_argument("--stage", default="production")
+    rb.add_argument("--environment", required=True)
+    rb.add_argument("--commit", default="")
+    rb.add_argument("--config", help="path to the deploy config (default .myelin/deploy.yaml)")
+    rb.add_argument("--var", action="append", help="extra key=value substituted into the command (repeatable)")
+    rb.add_argument("--exclude", default="", help="commit to exclude (normally the one that just failed)")
+    rb.add_argument("--to", default="", help="roll back to this commit instead of asking the platform for last-good")
+    rb.add_argument("--to-artifact", default="")
+
+    cn = sub.add_parser("canary", help="progressive delivery: shift traffic through the stage's canary steps, analyse metrics, and auto-abort+roll-back on a bad metric")
+    cn.add_argument("--server")
+    cn.add_argument("--repo", required=True)
+    cn.add_argument("--stage", default="production")
+    cn.add_argument("--environment", required=True)
+    cn.add_argument("--commit", default="")
+    cn.add_argument("--artifact", default="")
+    cn.add_argument("--config", help="path to the deploy config (default .myelin/deploy.yaml)")
+    cn.add_argument("--var", action="append")
+    cn.add_argument("--metrics-address", default="", help="Prometheus base URL (overrides the stage's analysis.address)")
+    cn.add_argument("--no-wait", action="store_true", help="skip the per-step pause (for a dry run)")
+    cn.add_argument("--watch-seconds", type=int, default=120)
+    cn.add_argument("--interval", type=int, default=10)
+    cn.add_argument("--max-failures", type=int, default=2)
+    cn.add_argument("--exclude", default="")
+
+
+COMMANDS = {"quality": cmd_quality, "pentest": cmd_pentest, "promote": cmd_promote, "deployed": cmd_deployed, "last-good": cmd_last_good, "artifact": cmd_artifact, "manifest": cmd_manifest, "observe": cmd_observe, "classify": cmd_classify, "github-posture": cmd_github_posture, "emergency": cmd_emergency, "freeze": cmd_freeze, "standard-change": cmd_standard_change, "db-register": cmd_db_register, "db-rollback": cmd_db_rollback, "apply": cmd_apply, "rollback": cmd_rollback, "canary": cmd_canary}

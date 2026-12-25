@@ -1010,6 +1010,83 @@ def set_release_stages(body: ReleaseStagesIn, c: Ctx = Depends(ctx("settings:man
     return _rel_call(lambda R: {"stages": R.save_stages(c.store, body.stages, c.p.actor)})
 
 
+class FreezeIn(BaseModel):
+    windows: list[dict] = Field(default_factory=list, max_length=100)
+
+
+@app.get("/api/v1/releases/freeze")
+def get_freeze(stage: str = Query("", max_length=40), c: Ctx = Depends(ctx("releases:read"))):
+    """The organisation's change-freeze (blackout) windows, and whether one is in effect now."""
+    return _rel_call(lambda R: {"windows": R.freeze_windows(c.store),
+                                "active": R.active_freeze(c.store, stage)})
+
+
+@app.put("/api/v1/releases/freeze")
+def set_freeze(body: FreezeIn, c: Ctx = Depends(ctx("settings:manage"))):
+    """Set the change-freeze windows. A window is a fixed date range (start/end, UTC) or a weekly recurrence
+    (days + from/to, UTC). Deploys are blocked while one is on, except hotfixes and break-glass."""
+    return _rel_call(lambda R: R.save_freeze(c.store, body.windows, c.p.actor))
+
+
+class StandardChangesIn(BaseModel):
+    templates: list[dict] = Field(default_factory=list, max_length=100)
+
+
+@app.get("/api/v1/releases/standard-changes")
+def get_standard_changes(c: Ctx = Depends(ctx("releases:read"))):
+    """Pre-approved standard-change templates. A promotion matching one, with every check green, is approved without
+    the CAB."""
+    return _rel_call(lambda R: {"templates": R.standard_changes(c.store)})
+
+
+@app.put("/api/v1/releases/standard-changes")
+def set_standard_changes(body: StandardChangesIn, c: Ctx = Depends(ctx("settings:manage"))):
+    return _rel_call(lambda R: R.save_standard_changes(c.store, body.templates, c.p.actor))
+
+
+class MigrationsIn(BaseModel):
+    repo: str = Field(min_length=1, max_length=300)
+    commit: str = Field(min_length=7, max_length=64)
+    items: list[dict] = Field(min_length=1, max_length=200)
+
+
+@app.post("/api/v1/releases/migrations")
+def record_migrations(body: MigrationsIn, c: Ctx = Depends(ctx("releases:attest"))):
+    """Register a build's database migrations, each with its rollback (down) migration and whether it was tested."""
+    return _rel_call(lambda R: R.record_migrations(c.store, body.model_dump(), c.p.actor))
+
+
+@app.get("/api/v1/releases/migrations")
+def get_migrations(repo: str = Query(min_length=1, max_length=300), commit: str = Query(min_length=7, max_length=64),
+                   c: Ctx = Depends(ctx("releases:read"))):
+    return _rel_call(lambda R: R.migrations_for(c.store, repo, commit) or {"repo": repo, "commit": commit, "items": []})
+
+
+@app.get("/api/v1/releases/db-rollback")
+def db_rollback(repo: str = Query(min_length=1, max_length=300), commit: str = Query(min_length=7, max_length=64),
+                c: Ctx = Depends(ctx("releases:read"))):
+    """The ordered down-migrations to revert this build's database changes (reverse apply order)."""
+    return _rel_call(lambda R: R.db_rollback_plan(c.store, repo, commit))
+
+
+@app.get("/api/v1/releases/rollout")
+def rollout_plan(stage: str = Query(min_length=1, max_length=40), c: Ctx = Depends(ctx("releases:read"))):
+    """A stage's progressive-delivery strategy: canary steps (weight + pause) and the metric analysis that aborts a
+    bad rollout."""
+    return _rel_call(lambda R: R.rollout_plan(c.store, stage))
+
+
+class RolloutAnalyzeIn(BaseModel):
+    analysis: dict = Field(default_factory=dict)
+    measured: dict = Field(default_factory=dict)        # {query name: measured value}
+
+
+@app.post("/api/v1/releases/rollout/analyze")
+def rollout_analyze(body: RolloutAnalyzeIn, c: Ctx = Depends(ctx("releases:request"))):
+    """Judge measured canary metrics against the analysis thresholds (fails closed on a missing metric)."""
+    return _rel_call(lambda R: R.analyze_rollout(body.analysis, body.measured))
+
+
 class QualityIn(BaseModel):
     repo: str = Field(min_length=1, max_length=300)
     commit: str = Field(min_length=7, max_length=64)
