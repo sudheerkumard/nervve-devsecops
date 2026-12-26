@@ -33,7 +33,7 @@ def test_mcp_handshake_tools_and_errors(monkeypatch):
               {"jsonrpc": "2.0", "id": 7, "method": "nope"}], monkeypatch)
     assert len(r) == 7                                              # the notification gets no response
     assert r[0]["result"]["serverInfo"]["name"] == "nerve-myelin" and "tools" in r[0]["result"]["capabilities"]
-    assert {t["name"] for t in r[1]["result"]["tools"]} == {"scan_path", "scan_snippet", "check_package", "explain_rule", "gate"}
+    assert {t["name"] for t in r[1]["result"]["tools"]} == {"scan_path", "scan_snippet", "check_package", "explain_rule", "gate", "threat_model"}
     scan = r[2]["result"]["structuredContent"]
     assert scan["total"] > 20 and len(scan["findings"]) == 5 and scan["findings"][0]["priority"] in ("P0", "P1")
     assert r[3]["result"]["structuredContent"] == {"verdict": "review", "malicious": None, "lookalike_of": "axios",

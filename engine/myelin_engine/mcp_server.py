@@ -38,6 +38,10 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"rule_id": {"type": "string"}}, "required": ["rule_id"]}},
     {"name": "gate", "description": "Policy decision (pass / warn / block) for a folder.",
      "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "policy": {"type": "string"}}, "required": ["path"]}},
+    {"name": "threat_model", "description": "Build a STRIDE threat model for a local folder, grounded in its scan: the "
+     "components, data flows and trust boundaries found in the code, and the threats — each citing real evidence (a "
+     "finding id or a flow). Deterministic and offline; advisory only.",
+     "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
 ]
 
 
@@ -111,6 +115,12 @@ def call(name: str, args: dict) -> dict:
         pol = policy.load(args["policy"]) if args.get("policy") else policy.DEFAULT_POLICY
         d = policy.evaluate([f for f in res["findings"] if f.get("engine") != "meta"], pol)
         return {"decision": d["decision"], "blocking": d.get("blocking", 0), "warnings": d.get("warnings", 0)}
+    if name == "threat_model":
+        from . import threat_model as TM
+        p = _allowed(args["path"])
+        repo = os.path.basename(p.rstrip("/")) or "local"
+        res = orchestrator.scan(p, repo=repo, use_external=False)
+        return TM.build(p, [f for f in res["findings"] if f.get("engine") != "meta"], repo=repo)
     raise ValueError(f"unknown tool {name}")
 
 

@@ -172,6 +172,10 @@ a.tl{display:block;color:inherit;text-decoration:none}a.tl .tile2{height:100%}a.
 .cc-eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(52,211,153,.7);animation:cc-pulse 2s infinite}
 @keyframes cc-pulse{70%{box-shadow:0 0 0 10px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
 .cc-hl h2{margin:8px 0 6px;font-size:26px;line-height:1.2;letter-spacing:-.01em;color:#fff}.cc-hl p{margin:0 0 12px;color:var(--tx2);font-size:13.5px;line-height:1.55}
+.tmheat{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;text-align:center}
+.tmheat .tmcell{display:flex;flex-direction:column;align-items:center;gap:5px}
+.tmheat .tmbar{width:100%;height:56px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:18px}
+.tmheat .tmcell span{font-size:11px;color:var(--tx2);font-weight:600}
 .cc-threat{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--tx2)}.cc-threat .segs{display:flex;gap:4px}
 .cc-threat .segs i{width:26px;height:8px;border-radius:3px;background:rgba(255,255,255,.08)}.cc-threat b{letter-spacing:.12em}
 .cc-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -659,6 +663,7 @@ function snap(path, opt) {
   if (p === "/api/scans/live") return S.live;
   if (p === "/api/v1/dast/targets" && (opt.method || "GET") === "GET") return S.dast ? S.dast.targets : [];
   if (p.startsWith("/api/v1/dast/")) throw new Error("Available in the live console — this offline demo shows a recorded assessment");
+  if (p === "/api/v1/threat-model") return snapshotThreatModel(q.repo);
   if (p === "/api/supply-chain/graph") return snapshotSupplyGraph();
   if (p === "/api/v1/intelligence/vulnerabilities") return snapshotVulnerabilityIntelligence();
   if (p === "/api/v1/licenses/report") { const sb=S.api["/api/sbom/payments-web"], items=(sb?.components||[]).map(c=>({repo:"payments-web",package:c.name,version:c.version,expression:(c.licenses?.[0]?.license?.id)||c.licenses?.[0]?.expression||"unknown",decision:"not_evaluated",reason:"Offline demo snapshot does not run tenant policy evaluation."})); return {policy_version:"not_evaluated",legal_advice:false,repositories:["payments-web"],components_evaluated:0,counts:{allow:0,review:0,deny:0},missing_sbom_repositories:sb?[]:["payments-web"],items,note:"Sample SBOM evidence only. Connect a live API to evaluate licence policy."}; }
@@ -757,7 +762,7 @@ const ICON = {eecc: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14"
 };
 const NAV = [
   ["Start", [["welcome", "Welcome"]]],
-  ["Security", [["overview", "Executive overview"], ["findings", "Findings"], ["pipelines", "Pipelines & posture"], ["releases", "Releases & approvals"], ["integrity", "Release integrity"], ["defence", "Supply-chain defence"], ["supply", "Artifact integrity"], ["posture", "Repository posture"], ["crypto", "Cryptography & PQC"], ["graph", "Risk graph"], ["intel", "Vulnerability intelligence"], ["licenses", "Licence governance"], ["sboms", "SBOM analysis"], ["campaigns", "Remediation campaigns"], ["vex", "VEX / CSAF intelligence"], ["scanners", "Scanner intake"], ["baseline", "Baseline gate"], ["repos", "Repositories"], ["apptest", "Live app testing"]]],
+  ["Security", [["overview", "Executive overview"], ["findings", "Findings"], ["pipelines", "Pipelines & posture"], ["releases", "Releases & approvals"], ["integrity", "Release integrity"], ["defence", "Supply-chain defence"], ["supply", "Artifact integrity"], ["posture", "Repository posture"], ["crypto", "Cryptography & PQC"], ["graph", "Risk graph"], ["threatmodel", "Threat model"], ["intel", "Vulnerability intelligence"], ["licenses", "Licence governance"], ["sboms", "SBOM analysis"], ["campaigns", "Remediation campaigns"], ["vex", "VEX / CSAF intelligence"], ["scanners", "Scanner intake"], ["baseline", "Baseline gate"], ["repos", "Repositories"], ["apptest", "Live app testing"]]],
   ["Cloud & runtime", [["cnapp", "Cloud overview"], ["cloud", "Cloud posture"], ["kubernetes", "Kubernetes posture"], ["identities", "Identities & entitlements"], ["runtime", "Runtime protection"]]],
   ["Demo", [["live", "Live scan"]]],
   ["Governance", [["compliance", "Compliance"], ["cra", "EU CRA readiness"], ["india", "Indian regulation"], ["teams", "Team fix rates"], ["mcpguard", "MCP governance"], ["policies", "Policy as code"], ["policyLifecycle", "Policy lifecycle"], ["exceptions", "Exception register"], ["memory", "Triage memory"], ["audit", "Audit log"], ["users", "Users & access"], ["tokens", "Access tokens"], ["integrations", "Integrations"]]],
@@ -766,7 +771,7 @@ const NAV = [
 ];
 /* Enterprise pages a Community console shows as previews; an Enterprise build replaces them with the working pages. */
 const ENT_LOCKED = new Set(["eecc", "eeunits", "eeai", "eereports", "eechange", "eesync", "eescim", "eedrift", "eefit", "eerequest"]);
-const TITLES = {eefit:["Your numbers with Enterprise","Enterprise edition — what the extra automation would do with your own counts"],eerequest:["Request Enterprise","Tell us about your organisation and we will set up a trial or a quote"],eesync:["Ticket sync","Enterprise edition — ticket state and owner read back onto every finding; a closed ticket is never taken as a fix"],eescim:["User provisioning","Enterprise edition — people and groups follow Entra ID or Okta, and leavers lose access at once"],eedrift:["Drift & break-glass alerts","Enterprise edition — instant alerts when something runs that nobody approved"],integrity:["Release integrity","Sealed manifests, per-target rollout, drift and unauthorised changes, classification and break-glass"],eecc:["Command centre","Enterprise edition — one page for leadership across every business unit"],eeunits:["Business units","Enterprise edition — repositories grouped by unit, with delegated administrators and SLA goals"],eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],teams:["Team fix rates","How quickly each team closes findings, so effort goes where it is needed"],mcpguard:["MCP governance","Check the tools an AI assistant may use for hidden instructions, and pin them so a later change is noticed"],india:["Indian regulation","CERT-In bill of materials guidelines, RBI, SEBI CSCRF and the DPDP Act: what scanning supports and what needs your own evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],users:["Users & access","Built-in local accounts: invite, roles, disable/enable and the MFA policy"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
+const TITLES = {eefit:["Your numbers with Enterprise","Enterprise edition — what the extra automation would do with your own counts"],eerequest:["Request Enterprise","Tell us about your organisation and we will set up a trial or a quote"],eesync:["Ticket sync","Enterprise edition — ticket state and owner read back onto every finding; a closed ticket is never taken as a fix"],eescim:["User provisioning","Enterprise edition — people and groups follow Entra ID or Okta, and leavers lose access at once"],eedrift:["Drift & break-glass alerts","Enterprise edition — instant alerts when something runs that nobody approved"],integrity:["Release integrity","Sealed manifests, per-target rollout, drift and unauthorised changes, classification and break-glass"],eecc:["Command centre","Enterprise edition — one page for leadership across every business unit"],eeunits:["Business units","Enterprise edition — repositories grouped by unit, with delegated administrators and SLA goals"],eeai:["AI assistant access","Enterprise edition — use RAT Flea DevSec from Claude, GitHub Copilot, Cursor and other AI assistants"],eereports:["Scheduled reports & SLA escalation","Enterprise edition — the right report to the right people, and overdue findings chased automatically"],eechange:["Change control","Enterprise edition — GitHub deployments held by the release gate, change requests in your ITSM, the CAB as the production approval"],eeedition:["Community vs Enterprise","Same engines and results; Enterprise adds automation, AI access, a commercial licence and support"],cnapp:["Cloud overview","Attack paths, cloud and cluster posture, identities and runtime in one place"],cloud:["Cloud posture","Azure, AWS and Google Cloud configuration against the CIS foundations benchmarks"],kubernetes:["Kubernetes posture","Pod Security Standards, RBAC, exposure and isolation"],identities:["Identities & entitlements","Who can do what across cloud accounts and clusters"],runtime:["Runtime protection","Falco and Tetragon detections mapped to MITRE ATT&CK"],defence:["Supply-chain defence","Malicious packages, typosquats, worms and CI token theft"],posture:["Repository posture","19 practice checks mapped to the OSPS Baseline"],crypto:["Cryptography & PQC","CBOM inventory and post-quantum migration"],cra:["EU CRA readiness","Article 14 reporting clocks and Annex I evidence"],teams:["Team fix rates","How quickly each team closes findings, so effort goes where it is needed"],mcpguard:["MCP governance","Check the tools an AI assistant may use for hidden instructions, and pin them so a later change is noticed"],india:["Indian regulation","CERT-In bill of materials guidelines, RBI, SEBI CSCRF and the DPDP Act: what scanning supports and what needs your own evidence"],welcome:["Welcome","Customer briefing"],overview:["Executive overview","Risk posture across every repository, pipeline and artifact"],findings:["Findings","One prioritized queue across 15 engines, from code to cloud to runtime, ranked by exploitability"],pipelines:["Pipelines & posture","Every run gated by policy, every pipeline hardened against OWASP CI/CD Top 10"],supply:["Artifact integrity","SBOM, build metadata and verified deployment evidence"],graph:["Supply-chain risk graph","Evidence-backed relationships across repositories, builds, components and findings"],threatmodel:["Threat model","A STRIDE threat model built from the repository scan — components, data flows and threats, each grounded in real evidence"],intel:["Vulnerability intelligence","Advisory-oriented view across stored CVEs and exploit signals"],licenses:["Licence governance","SPDX expression policy evaluation against tenant SBOM evidence"],sboms:["SBOM analysis","Upload SBOM files or a ZIP of them for a licence and vulnerability report per project"],campaigns:["Remediation campaigns","Grouped, accountable and verifiable remediation work"],vex:["VEX / CSAF intelligence","Preview and validate vulnerability exploitability statements"],scanners:["Scanner intake","Normalize external scanner reports into MYELIN findings"],baseline:["Baseline gate","Evaluate introduced findings against a recorded scan baseline"],repos:["Repositories","Coverage and risk by repository"],apptest:["Live app testing","Running APIs tested as real users — offline or online"],live:["Live scan","Run the RAT Flea DevSec engine against a real repository"],compliance:["Compliance","Continuous control evidence mapped from findings"],policies:["Policy as code","One policy drives PR checks, pipeline gates and admission"],policyLifecycle:["Policy lifecycle","Immutable versions, independent approvals, inheritance and controlled rollback"],releases:["Releases & approvals","Security, quality, DAST and pen-test gates with approvals for every stage, QA before production"],memory:["Triage memory","Decisions learned from your team's triage, applied to new findings once approved"],exceptions:["Exception register","Time-boxed, scoped exceptions with independent approval"],audit:["Audit log","Immutable record of security decisions"],users:["Users & access","Built-in local accounts: invite, roles, disable/enable and the MFA policy"],tokens:["Access tokens","Your personal tokens for the CLI, scripts and AI assistants — they act as you, with your permissions"],integrations:["Integrations","Source control, CI, clouds, clusters, runtime sensors, ticketing, SIEM and developer tools"],why:["Why RAT Flea DevSec","Where RAT Flea DevSec is different"]};
 
 /* Navigation uses the existing NAV registry, including Enterprise's injected routes.
    Disclosure and search affect presentation only, never authorization. */
@@ -931,6 +936,80 @@ function gauge(v) {
 }
 const sevBar = o => { const t = Object.values(o).reduce((a, b) => a + b, 0) || 1; return `<div class="bar">${["critical", "high", "medium", "low"].map(s => `<i style="width:${(o[s] || 0) / t * 100}%;background:${SEVC[s]}"></i>`).join("")}</div>`; };
 const mrsCell = v => `<div class="mrs"><span class="mono" style="width:30px">${v}</span><div class="bar"><i style="width:${v}%;background:${v >= 80 ? "var(--crit)" : v >= 60 ? "var(--high)" : v >= 35 ? "var(--med)" : "var(--low)"}"></i></div></div>`;
+
+/* ───────── threat model (grounded, STRIDE) ───────── */
+const STRIDE_META = {S: ["Spoofing", "var(--blue)"], T: ["Tampering", "var(--violet)"], R: ["Repudiation", "var(--teal,#0ea5a4)"],
+  I: ["Information disclosure", "var(--high)"], D: ["Denial of service", "var(--med)"], E: ["Elevation of privilege", "var(--crit)"]};
+const TM_COMP_NAME = {application: "Application / service", data_store: "Data store", cloud_infra: "Cloud / infrastructure",
+  ai_component: "AI / LLM component", dependencies: "Third-party dependencies", ci_cd: "CI/CD pipeline",
+  external_actor: "External actors / Internet", developer: "Developers"};
+const TM_CWE_STRIDE = {79: "T", 89: "T", 91: "T", 643: "T", 74: "T", 347: "T", 94: "E", 95: "E", 78: "E", 77: "E", 917: "E", 502: "E", 1336: "E",
+  400: "D", 770: "D", 789: "D", 1333: "D", 776: "D", 287: "S", 306: "S", 352: "S", 384: "S", 613: "S",
+  862: "E", 863: "E", 285: "E", 269: "E", 250: "E", 732: "E", 284: "E", 798: "I", 259: "I", 200: "I", 201: "I", 209: "I", 532: "I",
+  312: "I", 319: "I", 522: "I", 359: "I", 918: "I", 295: "I", 326: "I", 327: "I", 916: "I", 778: "R", 117: "R", 223: "R"};
+const TM_LLM_STRIDE = {LLM01: "T", LLM02: "I", LLM05: "E", LLM06: "I", LLM07: "I", LLM08: "E", LLM10: "D"};
+function tmCompOf(f) { if (f.owasp_llm) return "ai_component"; return {sca: "dependencies", iac: "cloud_infra", cloud: "cloud_infra", container: "cloud_infra", secrets: "application", sast: "application", dast: "application", runtime: "application"}[f.engine] || "application"; }
+function tmStrideOf(f) { const m = String(f.cwe || "").match(/(\d+)/); if (m && TM_CWE_STRIDE[+m[1]]) return TM_CWE_STRIDE[+m[1]]; if (f.owasp_llm) { const k = String(f.owasp_llm).split(/[:\s]/)[0].toUpperCase(); if (TM_LLM_STRIDE[k]) return TM_LLM_STRIDE[k]; } return {secrets: "I", iac: "E", sca: "T", cloud: "E", container: "E", runtime: "E"}[f.engine] || "T"; }
+const TM_STRUCT = {"external_actor>application": [["S", "Unauthenticated or spoofed requests reach the application"], ["T", "Untrusted input tampers with application logic"], ["D", "The application is exhausted by request floods"]],
+  "application>data_store": [["I", "Sensitive data is disclosed from the data store"], ["T", "Stored data is tampered with"]],
+  "application>ai_component": [["T", "Prompt injection manipulates the model"], ["I", "Sensitive data leaves to the model provider"], ["E", "Excessive model agency triggers privileged actions"]],
+  "application>dependencies": [["T", "A vulnerable dependency executes in the application"]],
+  "developer>ci_cd": [["S", "A change is attributed to the wrong author"]],
+  "ci_cd>cloud_infra": [["E", "The pipeline deploys with excessive privilege"], ["T", "An unverified artifact is deployed"]],
+  "ci_cd>dependencies": [["T", "A malicious dependency is pulled during the build"]]};
+const SEVRANK = {critical: 0, high: 1, medium: 2, low: 3, info: 4};
+function snapshotThreatModel(repo) {
+  const fs = S.findings.filter(f => f.repo === repo && f.status !== "resolved" && !["meta", "license", "eol"].includes(f.engine));
+  const byComp = {}; fs.forEach(f => (byComp[tmCompOf(f)] = byComp[tmCompOf(f)] || []).push(f));
+  const comps = [], has = {}, add = (id, ev) => { has[id] = 1; comps.push({id, name: TM_COMP_NAME[id], evidence: ev, findings: (byComp[id] || []).map(f => f.id).slice(0, 200)}); };
+  const hasApp = fs.length > 0;
+  if (hasApp) add("application", {findings: (byComp.application || []).length});
+  if (byComp.data_store) add("data_store", {});
+  if (byComp.cloud_infra) add("cloud_infra", {findings: byComp.cloud_infra.length});
+  if (byComp.ai_component) add("ai_component", {findings: byComp.ai_component.length});
+  if (byComp.dependencies) add("dependencies", {packages: [...new Set(byComp.dependencies.map(f => f.package).filter(Boolean))].slice(0, 15)});
+  if (byComp.ci_cd) add("ci_cd", {});
+  if (hasApp) { add("external_actor", {}); add("developer", {}); }
+  const flows = [], flow = (a, b, label, boundary) => { if (has[a] && has[b]) flows.push({from: a, to: b, label, crosses_boundary: boundary}); };
+  flow("external_actor", "application", "requests / API calls", "Internet edge"); flow("application", "data_store", "reads / writes data", "Data trust zone");
+  flow("application", "ai_component", "prompts / completions", "Model-provider boundary"); flow("application", "dependencies", "calls library code", "Supply-chain boundary");
+  flow("developer", "ci_cd", "pushes code", "CI/CD boundary"); flow("ci_cd", "cloud_infra", "deploys artifacts", "CI/CD boundary"); flow("ci_cd", "dependencies", "resolves dependencies", "Supply-chain boundary");
+  const threats = []; let n = 0;
+  const groups = {}; fs.forEach(f => { const m = String(f.cwe || "").match(/(\d+)/), key = [tmCompOf(f), tmStrideOf(f), m ? m[1] : ""].join("|"); (groups[key] = groups[key] || []).push(f); });
+  Object.entries(groups).sort((a, b) => Math.min(...a[1].map(x => SEVRANK[x.severity] ?? 5)) - Math.min(...b[1].map(x => SEVRANK[x.severity] ?? 5))).forEach(([key, g]) => {
+    let [comp, stride, cwe] = key.split("|"); if (!has[comp]) comp = has.application ? "application" : (comps[0] || {}).id; if (!comp) return;
+    const worst = g.slice().sort((a, b) => (SEVRANK[a.severity] ?? 5) - (SEVRANK[b.severity] ?? 5))[0];
+    threats.push({id: "TM-" + String(++n).padStart(3, "0"), stride, category: STRIDE_META[stride][0], component: comp, kind: "evidence", severity: worst.severity || "medium",
+      title: STRIDE_META[stride][0] + " via " + (worst.title || (cwe ? "CWE-" + cwe : worst.engine)), description: g.length + " finding(s) in " + TM_COMP_NAME[comp] + " map to " + STRIDE_META[stride][0].toLowerCase() + ".",
+      evidence: {findings: g.map(f => f.id).slice(0, 25), files: [...new Set(g.map(f => f.file).filter(Boolean))].slice(0, 5), cwe: cwe ? "CWE-" + cwe : null}, mitigation: worst.remediation || ""});
+  });
+  flows.filter(fl => fl.crosses_boundary).forEach(fl => (TM_STRUCT[fl.from + ">" + fl.to] || []).forEach(([stride, title]) => {
+    if (threats.some(t => t.kind === "evidence" && t.component === fl.to && t.stride === stride)) return;
+    threats.push({id: "TM-" + String(++n).padStart(3, "0"), stride, category: STRIDE_META[stride][0], component: fl.to, kind: "structural", severity: "info", title,
+      description: "Potential " + STRIDE_META[stride][0].toLowerCase() + " across the " + fl.crosses_boundary + " (" + TM_COMP_NAME[fl.from] + " → " + TM_COMP_NAME[fl.to] + ").",
+      evidence: {flow: fl.from + "->" + fl.to, boundary: fl.crosses_boundary}, mitigation: ""});
+  }));
+  const by_stride = {}; Object.values(STRIDE_META).forEach(([nm]) => by_stride[nm] = 0); threats.forEach(t => by_stride[t.category]++);
+  return {repo, generated_at: new Date().toISOString(), grounded: true, components: comps, data_flows: flows, trust_boundaries: [...new Set(flows.map(f => f.crosses_boundary))].sort(),
+    threats, summary: {components: comps.length, threats: threats.length, evidence_threats: threats.filter(t => t.kind === "evidence").length, structural_threats: threats.filter(t => t.kind === "structural").length, by_stride}};
+}
+/* a compact left-to-right data-flow diagram of the grounded components */
+function tmDiagram(model) {
+  const cols = {external_actor: 0, developer: 0, application: 1, ci_cd: 1, data_store: 2, ai_component: 2, dependencies: 2, cloud_infra: 2};
+  const present = model.components.filter(c => cols[c.id] != null);
+  const byCol = [[], [], []]; present.forEach(c => byCol[cols[c.id]].push(c));
+  const W = 760, colX = [70, 330, 620], boxW = 150, boxH = 42, gapY = 20, pos = {};
+  const H = Math.max(160, Math.max(...byCol.map(c => c.length)) * (boxH + gapY) + 60);
+  byCol.forEach((list, ci) => list.forEach((c, i) => { const colH = list.length * (boxH + gapY) - gapY; pos[c.id] = {x: colX[ci] - boxW / 2, y: (H - colH) / 2 + i * (boxH + gapY), cx: colX[ci]}; }));
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:${H}px"><defs><marker id="tmar" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0l7 3-7 3z" fill="var(--tx3,#8a93a6)"/></marker></defs>`;
+  model.data_flows.forEach(f => { const a = pos[f.from], b = pos[f.to]; if (!a || !b) return; const x1 = a.cx < b.cx ? a.x + boxW : a.x, x2 = a.cx < b.cx ? b.x : b.x + boxW, y1 = a.y + boxH / 2, y2 = b.y + boxH / 2, mx = (x1 + x2) / 2;
+    svg += `<path d="M${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="var(--line2,#334)" stroke-width="1.5" marker-end="url(#tmar)"/>`; });
+  const kindClr = {external_entity: "var(--blue)", process: "var(--violet)", store: "var(--high)", infrastructure: "var(--med)", library: "var(--tx3,#8a93a6)"};
+  present.forEach(c => { const pp = pos[c.id], isExt = c.id === "external_actor" || c.id === "developer"; const clr = isExt ? "var(--blue)" : c.id === "cloud_infra" ? "var(--med)" : c.id === "dependencies" ? "var(--tx3,#8a93a6)" : c.id === "data_store" ? "var(--high)" : c.id === "ai_component" ? "var(--teal,#0ea5a4)" : "var(--violet)";
+    const nf = (c.findings || []).length; svg += `<g><rect x="${pp.x}" y="${pp.y}" width="${boxW}" height="${boxH}" rx="8" fill="var(--panel2,#141a24)" stroke="${clr}" stroke-width="1.5"/>
+      <text x="${pp.cx}" y="${pp.y + (nf ? 18 : 26)}" text-anchor="middle" style="fill:var(--tx);font-size:12px;font-weight:600">${esc(c.name)}</text>${nf ? `<text x="${pp.cx}" y="${pp.y + 33}" text-anchor="middle" style="fill:var(--tx2);font-size:10.5px">${nf} finding(s)</text>` : ""}</g>`; });
+  return svg + "</svg>";
+}
 
 /* ───────── views ───────── */
 const VIEWS = {};
@@ -1813,6 +1892,53 @@ VIEWS.defence = async () => {
 };
 
 /* ───────── repository posture (OSPS Baseline) ───────── */
+VIEWS.threatmodel = async () => {
+  const all = await api("/api/findings?status=all&limit=1000");
+  const repos = [...new Set((all.items || []).map(f => f.repo))].sort();
+  if (!repos.length) { $("#view").innerHTML = '<div class="card">No repositories scanned yet. A threat model is built from a repository scan.</div>'; return; }
+  const sel = (location.hash.split("?")[1] ? new URLSearchParams(location.hash.split("?")[1]).get("repo") : null) || repos[0];
+  const render = async repo => {
+    $("#view").innerHTML = `<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <b>Repository</b> <select id="tmRepo">${repos.map(r => `<option ${r === repo ? "selected" : ""}>${esc(r)}</option>`).join("")}</select>
+      <span class="muted small">STRIDE threat model, grounded in this repository's scan. Advisory — it changes no finding, gate or deployment.</span>
+      <span class="sp"></span><label class="small muted" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="tmAi"> add AI-suggested threats</label>
+      <button class="btn" id="tmGo">Build</button></div><div id="tmOut"><div class="muted">Building…</div></div>`;
+    $("#tmRepo").onchange = e => { location.hash = "#threatmodel?repo=" + encodeURIComponent(e.target.value); };
+    const build = async () => {
+      $("#tmOut").innerHTML = '<div class="muted">Building…</div>';
+      let m; try { m = await api("/api/v1/threat-model?repo=" + encodeURIComponent(repo) + ($("#tmAi").checked ? "&ai=true" : "")); }
+      catch (e) { $("#tmOut").innerHTML = `<div class="card">Error: ${esc(e.message)}</div>`; return; }
+      const s = m.summary, order = Object.keys(STRIDE_META);
+      const heat = order.map(k => { const [nm, clr] = STRIDE_META[k], v = s.by_stride[nm] || 0, mx = Math.max(1, ...Object.values(s.by_stride));
+        return `<div class="tmcell" title="${nm}"><div class="tmbar" style="background:${clr};opacity:${v ? (0.25 + 0.75 * v / mx).toFixed(2) : 0.08}"><b>${v}</b></div><span>${k}</span></div>`; }).join("");
+      const enr = m.enrichment && m.enrichment.provider && m.enrichment.provider !== "none"
+        ? `<span class="chip ok">AI added ${m.enrichment.added || 0}${m.enrichment.dropped_ungrounded ? ` · dropped ${m.enrichment.dropped_ungrounded} ungrounded` : ""}</span>` : (m.enrichment && $("#tmAi").checked ? '<span class="chip">AI not configured</span>' : "");
+      const sevChip = v => `<span class="chip ${v === "critical" ? "bad" : v === "high" ? "warn" : v === "info" ? "" : ""}">${v}</span>`;
+      const basis = {evidence: '<span class="chip ok">evidence</span>', structural: '<span class="chip">structural</span>', model: '<span class="chip warn">AI</span>'};
+      const rows = m.threats.slice().sort((a, b) => (SEVRANK[a.severity] ?? 5) - (SEVRANK[b.severity] ?? 5) || (a.kind !== "evidence") - (b.kind !== "evidence")).map(t => {
+        const ev = t.evidence || {}, evtxt = ev.findings && ev.findings.length ? `${ev.findings.slice(0, 6).join(", ")}${ev.files && ev.files.length ? " · " + ev.files.join(", ") : ""}` : ev.flow ? `flow ${esc(ev.flow)}` : "";
+        return `<tr><td class="mono small">${t.id}</td><td><span class="chip" style="background:${STRIDE_META[t.stride][1]};color:#fff">${t.category}</span></td>
+          <td class="small">${esc(TM_COMP_NAME[t.component] || t.component)}</td><td>${sevChip(t.severity)}</td><td>${basis[t.kind] || ""}</td>
+          <td class="small"><b>${esc(t.title)}</b><div class="muted small">${esc(t.description)}</div>${evtxt ? `<div class="mono small" style="color:var(--tx3)">${esc(evtxt)}</div>` : ""}${t.mitigation ? `<div class="small" style="color:var(--tx2)">↳ ${esc(t.mitigation)}</div>` : ""}</td></tr>`; }).join("");
+      $("#tmOut").innerHTML = `<div class="grid g4" style="margin-top:14px">
+          ${tile(String(s.components), "Components", "grounded in the scan", "var(--blue)", "▦")}
+          ${tile(String(s.threats), "Threats", `${s.evidence_threats} evidence · ${s.structural_threats} structural`, "var(--violet)", "⚠")}
+          ${tile(String((s.by_stride["Elevation of privilege"] || 0) + (s.by_stride["Tampering"] || 0)), "Tampering + EoP", "highest-impact categories", "var(--crit)", "↑")}
+          ${tile(String(m.trust_boundaries.length), "Trust boundaries", esc(m.trust_boundaries.join(", ") || "—"), "var(--med)", "⛉")}</div>
+        <div class="grid g21" style="margin-top:14px">
+          <div class="card"><h3>Data-flow diagram</h3>${tmDiagram(m)}<div class="muted small" style="margin-top:6px">Only components the scan found evidence for are shown.</div></div>
+          <div class="card"><h3>STRIDE heat-map ${enr}</h3><div class="tmheat">${heat}</div>
+            <div class="muted small" style="margin-top:10px">${legendTM()}</div></div></div>
+        <div class="card" style="margin-top:14px;padding:0"><div style="padding:16px 16px 0"><h3>Threats <span class="muted small">· sorted by severity; every threat cites real evidence</span></h3></div>
+          <table><tr><th>ID</th><th>STRIDE</th><th>Component</th><th>Severity</th><th>Basis</th><th>Threat &amp; evidence</th></tr>${rows}</table></div>`;
+    };
+    $("#tmGo").onclick = () => build();
+    await build();
+  };
+  await render(sel);
+};
+function legendTM() { return Object.entries(STRIDE_META).map(([k, [nm, c]]) => `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:10px;height:10px;border-radius:2px;background:${c};display:inline-block"></i>${k} · ${nm}</span>`).join(""); }
+
 VIEWS.posture = async () => {
   const d = await api("/api/v1/posture");
   if (!d.repos.length) { $("#view").innerHTML = '<div class="card">No posture assessment yet. It is produced by the next repository scan.</div>'; return; }

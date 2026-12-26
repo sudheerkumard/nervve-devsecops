@@ -49,6 +49,13 @@ This guide is the operational starting point for every navigation section in RAT
 2. Use **Risk paths** or **Full evidence**, select a component or repository, and use **Trace** / **Open finding** to inspect relationships.
 3. Prioritize component upgrades that resolve multiple affected repositories. Only relationships supported by recorded evidence appear; an empty graph may mean inputs are missing. See [risk graph](RISK-GRAPH.md).
 
+<!-- route:threatmodel -->
+#### Threat model
+
+1. Scan a repository, then open **Threat model** and choose the repository.
+2. Review the STRIDE heat-map, the data-flow diagram and the threat list. Components, flows and threats are built from the scan; every threat cites real evidence (a finding id or a boundary-crossing flow), and structural threats cover each trust boundary even where no finding exists yet.
+3. Tick **add AI-suggested threats** to enrich the model with the configured assistant (`MYELIN_AI_PROVIDER`); suggestions that do not name a real component are dropped. The threat model is advisory and changes no finding, gate or deployment.
+
 <!-- route:intel -->
 #### Vulnerability intelligence
 
