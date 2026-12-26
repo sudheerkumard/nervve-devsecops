@@ -108,6 +108,9 @@ Around the engines: a web console, a grounded STRIDE threat model, release gates
 - **Better SBOMs.** Lockfile checksums and supplier names where known.
 - **Grounded threat model.** `myelin threat-model` builds a STRIDE threat model from the scan itself — components, data flows and threats that each cite real evidence — with a console view (heat-map + diagram) and an MCP tool. Optional model enrichment runs on a local open-source model (Ollama / vLLM / LM Studio), and ungrounded suggestions are dropped. See [Threat model](docs/THREAT-MODEL.md).
 - **Change-management automation.** A change-freeze calendar, pre-approved standard changes (skip the CAB for low-risk, matching releases), reversible database migrations as a gate, an executable deployer (`myelin apply` / `rollback`) and canary rollout with metric-based auto-abort. See [Release gates](docs/RELEASE-GATES.md).
+- **Cloud security graph.** One typed graph over the estate — internet, accounts, workloads, identities, data stores, repositories and the weaknesses on them — with toxic-combination detection, blast radius and internet-to-data exposure, in a console page.
+- **Entry-point-aware reachability.** For a function-reachable dependency finding, a first-party call-path from an application entry point to the vulnerable call site — raising confidence and showing exposure.
+- **SOC 2 / ISO 27001 readiness.** A control-by-control readiness self-assessment (met / partial / gap / platform / attestation) with the evidence held. See [SOC 2 / ISO 27001 readiness](docs/COMPLIANCE-READINESS.md).
 
 See [Regulation packs, agents and the test planner](docs/REGULATION-AND-AGENTS.md) and [Editions](docs/EDITIONS.md).
 

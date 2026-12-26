@@ -38,7 +38,7 @@ def test_apply_sets_reachable_and_evidence(tmp_path):
     fs = [_sca("pyyaml", "pypi", {"structured": ["yaml.load"], "advisory": []}, evidence="pyyaml 5.3"),
           _sca("requests", "pypi", {"structured": ["requests.sessions.Session.send_raw"], "advisory": []})]
     counts = R.apply(str(tmp_path), fs)
-    assert counts == {"function": 1, "function_not_called": 1}
+    assert {k: v for k, v in counts.items() if k != "entrypoint"} == {"function": 1, "function_not_called": 1}
     assert fs[0]["reachable"] is True and "calls yaml.load at svc.py:4" in fs[0]["evidence"]
     assert fs[1]["reachable"] is False
 

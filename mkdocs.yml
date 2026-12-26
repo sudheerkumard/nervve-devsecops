@@ -114,6 +114,7 @@ nav:
           - CD pipelines & deployment gate: CD-PIPELINE-SECURITY.md
           - Release gates and approvals: RELEASE-GATES.md
           - Threat model: THREAT-MODEL.md
+          - SOC 2 / ISO 27001 readiness: COMPLIANCE-READINESS.md
           - Personal access tokens: ACCESS-TOKENS.md
           - Supply-chain defence: SUPPLY-CHAIN-DEFENCE.md
           - SBOM analysis: SBOM-ANALYSIS.md

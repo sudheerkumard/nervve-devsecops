@@ -250,4 +250,9 @@ def apply(path: str, findings: list[dict], src: dict | None = None) -> dict:
             f["reachable"] = False
         elif lvl == "not_imported":
             f["reachable"] = False
+    try:                                  # entry-point reachability: is a function-reachable call site reached from an entry point?
+        from . import reach_graph
+        counts["entrypoint"] = reach_graph.enrich(src, sca)
+    except Exception:  # noqa: BLE001 - enrichment is best-effort; never fail the scan
+        pass
     return counts

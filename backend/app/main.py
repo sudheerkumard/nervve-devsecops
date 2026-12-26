@@ -2199,6 +2199,18 @@ def _controls_for(f):
     return out
 
 
+@app.get("/api/v1/compliance/readiness")
+def compliance_readiness(framework: str = Query("", pattern="^(soc2|iso|)$"), c: Ctx = Depends(ctx("findings:read"))):
+    """SOC 2 / ISO 27001 readiness: per control, whether it is met, partial, a gap, provided by the platform, or needs
+    your own attestation — with the evidence held. A readiness self-assessment, not a certification."""
+    from myelin_engine import compliance_readiness as CR
+    engines = {f.get("engine") for f in c.store.findings()}
+    pack = CR.evidence_pack(c.store.findings(), engines)
+    if framework:
+        pack["frameworks"] = {framework: pack["frameworks"][framework]}
+    return pack
+
+
 @app.get("/api/compliance", dependencies=[Depends(feature("compliance"))])
 def compliance(c: Ctx = Depends(ctx("findings:read"))):
     o = _open(c)
@@ -4584,6 +4596,28 @@ class CloudInventoryIn(BaseModel):
 def cloud_rules(c: Ctx = Depends(ctx("findings:read"))):
     from myelin_engine import cloud as ce
     return ce.catalogue()
+
+
+def _security_graph(c):
+    from myelin_engine.cloud import security_graph as SG
+    inv = CLOUD.inventory_docs(c.p.tenant_id)
+    repos = [r["name"] for r in c.store.repos() if r.get("name")]
+    return SG, SG.build(inv, c.store.findings(), repos)
+
+
+@app.get("/api/v1/cnapp/security-graph")
+def cnapp_security_graph(c: Ctx = Depends(ctx("findings:read"))):
+    """One typed graph over the estate — internet, accounts, workloads, identities, data stores, repositories and the
+    weaknesses on them — with the toxic combinations where exposure, a weakness and impact meet. Read-only analysis."""
+    _, g = _security_graph(c)
+    return g
+
+
+@app.get("/api/v1/cnapp/blast-radius")
+def cnapp_blast_radius(node: str = Query(min_length=1, max_length=400), c: Ctx = Depends(ctx("findings:read"))):
+    """Everything a workload or identity can reach if compromised: the data stores, accounts and identities downstream."""
+    SG, g = _security_graph(c)
+    return SG.blast_radius(g, node)
 
 
 @app.post("/api/v1/cloud/inventory")

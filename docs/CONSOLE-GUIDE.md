@@ -49,6 +49,13 @@ This guide is the operational starting point for every navigation section in RAT
 2. Use **Risk paths** or **Full evidence**, select a component or repository, and use **Trace** / **Open finding** to inspect relationships.
 3. Prioritize component upgrades that resolve multiple affected repositories. Only relationships supported by recorded evidence appear; an empty graph may mean inputs are missing. See [risk graph](RISK-GRAPH.md).
 
+<!-- route:secgraph -->
+#### Security graph
+
+1. Connect a cloud account or cluster on **Cloud overview**, then open **Security graph**.
+2. The graph ties the estate together — internet, accounts, workloads, identities, data stores, repositories and the weaknesses on them. The page highlights the **toxic combinations**: where internet exposure, an exploitable weakness and a privileged identity or reachable data store meet on one workload.
+3. Review **data reachable from the internet** first, then work the toxic-combination list from critical down. Each path can be broken at its cheapest link — close the exposure, fix the weakness, or reduce the identity's rights. `GET /api/v1/cnapp/security-graph` and `GET /api/v1/cnapp/blast-radius?node=` return the same, read-only.
+
 <!-- route:threatmodel -->
 #### Threat model
 
