@@ -152,6 +152,29 @@ A stage's approvals have a mode: `people` (default: named roles approve in RAT F
 request's CAB decision in your ITSM is the approval) or `both`. The CAB modes need the Enterprise change-control
 integration, which raises the change request with the evidence and receives the CAB decision.
 
+## Change-management automation
+
+Four controls automate the change process end to end. All are configured per stage or per organisation and keep the
+full audit trail; none weakens the security evidence.
+
+- **Change-freeze / blackout calendar.** Organisation-wide windows block promotions while in effect — a fixed date
+  range (year-end) or a weekly recurrence (weekends). A hotfix bypasses the freeze and a break-glass release waives
+  it, so incident response is never stopped. Set it with `myelin freeze --set windows.json` (`GET`/`PUT
+  /api/v1/releases/freeze`).
+- **Pre-approved standard changes.** A catalogue of templates (matched by repository and stage, with an open-finding
+  ceiling). A promotion that matches one, and whose every automated check is green, is approved **without the CAB** —
+  the ITIL standard change — removing the CAB bottleneck for routine, low-risk releases while keeping the same evidence
+  bar. Set it with `myelin standard-change --set catalogue.json`.
+- **Reversible database changes.** When a stage requires it, every schema change in a build must carry a registered,
+  tested rollback (down) migration, or the gate blocks. Register them with `myelin db-register` and revert with
+  `myelin db-rollback` (down-migrations in reverse apply order; contract before expand).
+- **Executable deploy and rollback.** `myelin apply` runs the real deploy command declared per environment in
+  `.myelin/deploy.yaml` (Helm, Azure slot swap, kubectl, or any command), verifies health, and auto-rolls-back to the
+  platform's last-good version on failure; `myelin rollback` restores it on demand. See `ci-templates/cd/deploy.example.yaml`.
+- **Progressive delivery.** A stage's `rollout` block defines canary steps (traffic weight + pause) and metric
+  analysis; `myelin canary` shifts traffic step by step, checks each step's metrics (Prometheus) against thresholds,
+  and auto-aborts and rolls back on a bad metric — failing closed if a metric cannot be read.
+
 ## Deployment outcomes and DORA metrics
 
 After the post-deploy checks, report the outcome:

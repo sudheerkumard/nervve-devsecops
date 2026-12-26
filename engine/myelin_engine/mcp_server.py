@@ -40,8 +40,11 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}, "policy": {"type": "string"}}, "required": ["path"]}},
     {"name": "threat_model", "description": "Build a STRIDE threat model for a local folder, grounded in its scan: the "
      "components, data flows and trust boundaries found in the code, and the threats — each citing real evidence (a "
-     "finding id or a flow). Deterministic and offline; advisory only.",
-     "inputSchema": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}},
+     "finding id or a flow). Deterministic and offline by default; set ai=true to add model-suggested threats using a "
+     "local open-source model (set MYELIN_AI_PROVIDER=local with MYELIN_AI_ENDPOINT, e.g. Ollama, vLLM or LM Studio — "
+     "Llama, Mistral, Qwen2.5-Coder, DeepSeek-Coder, Gemma, Phi). Ungrounded suggestions are dropped. Advisory only.",
+     "inputSchema": {"type": "object", "properties": {"path": {"type": "string"},
+                                                      "ai": {"type": "boolean", "description": "add model-suggested threats via the configured local model"}}, "required": ["path"]}},
 ]
 
 
@@ -120,7 +123,10 @@ def call(name: str, args: dict) -> dict:
         p = _allowed(args["path"])
         repo = os.path.basename(p.rstrip("/")) or "local"
         res = orchestrator.scan(p, repo=repo, use_external=False)
-        return TM.build(p, [f for f in res["findings"] if f.get("engine") != "meta"], repo=repo)
+        model = TM.build(p, [f for f in res["findings"] if f.get("engine") != "meta"], repo=repo)
+        if args.get("ai"):                        # enrich with the configured model (use a local open-source model to stay offline)
+            model = TM.enrich(model)
+        return model
     raise ValueError(f"unknown tool {name}")
 
 

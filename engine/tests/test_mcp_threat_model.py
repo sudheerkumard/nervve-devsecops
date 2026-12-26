@@ -28,3 +28,12 @@ def test_threat_model_rejects_a_path_outside_the_roots(monkeypatch):
     import pytest
     with pytest.raises(ValueError):
         mcp_server.call("threat_model", {"path": "/etc"})
+
+
+def test_threat_model_ai_option_is_safe_without_a_provider(monkeypatch):
+    monkeypatch.setenv("MYELIN_MCP_ROOTS", ROOT)
+    monkeypatch.setenv("MYELIN_OFFLINE", "1")
+    monkeypatch.delenv("MYELIN_AI_PROVIDER", raising=False)
+    out = mcp_server.call("threat_model", {"path": APP, "ai": True})      # no local model configured
+    assert out["grounded"] and out["threats"]
+    assert out["enrichment"]["provider"] == "none" and out["enrichment"].get("added", 0) == 0

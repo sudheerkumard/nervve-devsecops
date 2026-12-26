@@ -96,7 +96,7 @@ The interface follows the RAT Flea Cyber product family style from [ratfleacyber
 | **Runtime (CWPP)** | Falco and Tetragon detections grouped per workload and mapped to MITRE ATT&CK |
 | **Attack paths** | Internet exposure + exploitable weakness + privileged identity or data store, linked back to the repository |
 
-Around the engines: a web console, VEX and CSAF triage, AutoFix pull requests, policy as code (YAML or OPA/Rego), compliance mapping (OWASP, PCI DSS, ISO 27001, NIST SSDF, SOC 2, EU CRA), ticketing, a pre-commit hook, an MCP server for AI coding assistants, and an offline AI assistant.
+Around the engines: a web console, a grounded STRIDE threat model, release gates with full change-management automation (change-freeze calendar, pre-approved standard changes, canary rollout with metric auto-abort, executable deploy/rollback), VEX and CSAF triage, AutoFix pull requests, policy as code (YAML or OPA/Rego), compliance mapping (OWASP, PCI DSS, ISO 27001, NIST SSDF, SOC 2, EU CRA), ticketing, a pre-commit hook, an MCP server for AI coding assistants, and an offline AI assistant that runs on a local open-source model.
 
 ## What is new in 1.10
 
@@ -106,6 +106,8 @@ Around the engines: a web console, VEX and CSAF triage, AutoFix pull requests, p
 - **Agent governance.** `myelin mcp-guard scan | pin | verify` checks MCP tool descriptions for hidden instructions and reports tools that change after approval.
 - **Developers.** Pull request comments with a suggested change and reachability badge, per-team fix rates, a VS Code extension, and a live-API test planner for a person to run.
 - **Better SBOMs.** Lockfile checksums and supplier names where known.
+- **Grounded threat model.** `myelin threat-model` builds a STRIDE threat model from the scan itself — components, data flows and threats that each cite real evidence — with a console view (heat-map + diagram) and an MCP tool. Optional model enrichment runs on a local open-source model (Ollama / vLLM / LM Studio), and ungrounded suggestions are dropped. See [Threat model](docs/THREAT-MODEL.md).
+- **Change-management automation.** A change-freeze calendar, pre-approved standard changes (skip the CAB for low-risk, matching releases), reversible database migrations as a gate, an executable deployer (`myelin apply` / `rollback`) and canary rollout with metric-based auto-abort. See [Release gates](docs/RELEASE-GATES.md).
 
 See [Regulation packs, agents and the test planner](docs/REGULATION-AND-AGENTS.md) and [Editions](docs/EDITIONS.md).
 
