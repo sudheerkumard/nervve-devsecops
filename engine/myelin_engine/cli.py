@@ -154,6 +154,51 @@ def _scan_progress(a):
     return cb, clear
 
 
+def cmd_threat_model(a):
+    """Build a STRIDE threat model grounded in the repository scan (components, data flows and threats all cite real
+    evidence). Optional --ai adds model-suggested threats, dropping any that do not cite a real component."""
+    from . import coverage, threat_model
+    repo = a.repo or os.path.basename(os.path.abspath(a.path))
+    if a.from_report:
+        try:
+            data = json.load(open(a.from_report, encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            print(f"cannot read scan report {a.from_report}: {e}", file=sys.stderr)
+            return 2
+        findings = data.get("findings", data) if isinstance(data, dict) else data
+        inv = coverage.inventory(a.path) if os.path.isdir(a.path) else {}
+    else:
+        if not os.path.isdir(a.path):
+            print(f"Repository folder not found: {a.path}", file=sys.stderr)
+            return 2
+        engines = a.engines.split(",") if a.engines else None
+        res = orchestrator.scan(a.path, repo=repo, engines=engines, use_external=not a.builtin_only)
+        findings, inv = res["findings"], res.get("coverage", {}).get("inventory") or coverage.inventory(a.path)
+    model = threat_model.build(a.path if os.path.isdir(a.path) else None, findings, inventory=inv, repo=repo)
+    if a.ai:
+        model = threat_model.enrich(model)
+        enr = model.get("enrichment", {})
+        if enr.get("provider") == "none":
+            print("  (--ai: MYELIN_AI_PROVIDER is not set; showing the built-in model only)", file=sys.stderr)
+        elif enr.get("added") is not None:
+            print(f"  model added {enr['added']} threat(s); dropped {enr.get('dropped_ungrounded', 0)} ungrounded", file=sys.stderr)
+    if a.json:
+        json.dump(model, open(a.json, "w", encoding="utf-8"), indent=2)
+        print(f"  Threat model (JSON) written to {a.json}")
+    if a.md:
+        open(a.md, "w", encoding="utf-8").write(threat_model.render_markdown(model))
+        print(f"  Threat model (Markdown) written to {a.md}")
+    s = model["summary"]
+    print(f"Threat model for {repo}: {s['components']} components, {s['threats']} threats "
+          f"({s['evidence_threats']} evidence-based, {s['structural_threats']} structural)")
+    for cat, n in s["by_stride"].items():
+        if n:
+            print(f"  {cat}: {n}")
+    if not (a.json or a.md):
+        print("\n" + threat_model.render_markdown(model))
+    return 0
+
+
 def cmd_scan(a):
     from . import coverage
     quiet = getattr(a, "quiet", False)
@@ -716,6 +761,16 @@ def main():
     tl.add_argument("action", choices=["enable", "disable", "status", "show"])
     sb = sub.add_parser("sbom", help="SBOM helpers: map a component name to an ecosystem, or show what has been learned")
     sb.add_argument("action", choices=["map", "learned"]); sb.add_argument("name", nargs="?"); sb.add_argument("ecosystem", nargs="?")
+
+    tm = sub.add_parser("threat-model", help="build a STRIDE threat model grounded in the repository scan (components, flows and threats cite real evidence)")
+    tm.add_argument("path", nargs="?", default=".")
+    tm.add_argument("--repo", default="")
+    tm.add_argument("--from-report", metavar="FILE", help="use the findings in this scan JSON instead of scanning now")
+    tm.add_argument("--engines", default="", help="comma-separated engines to run when scanning (default: all)")
+    tm.add_argument("--builtin-only", action="store_true")
+    tm.add_argument("--ai", action="store_true", help="also ask the configured model (MYELIN_AI_PROVIDER) for extra threats, grounded to real components")
+    tm.add_argument("--json", metavar="FILE", help="write the threat model as JSON")
+    tm.add_argument("--md", metavar="FILE", help="write the threat model as Markdown")
     a = p.parse_args()
     if a.cmd == "mcp":
         from . import mcp_server
@@ -727,7 +782,7 @@ def main():
         print(f"copy {a.dest} to the offline site and set MYELIN_OSV_EXPORT_DIR={a.dest} with MYELIN_OFFLINE=1")
         sys.exit(0)
     sys.exit({"precommit": cmd_precommit, "scan": cmd_scan, "quickstart": cmd_quickstart, "mcp-guard": cmd_mcp_guard, "dast": cmd_dast, "vex": cmd_vex, "gate": cmd_gate, "attest": cmd_attest, "import": cmd_import,
-              "cloud": cmd_cloud, "runtime": cmd_runtime, "telemetry": cmd_telemetry, "sbom": cmd_sbom, **release_cli.COMMANDS}[a.cmd](a))
+              "cloud": cmd_cloud, "runtime": cmd_runtime, "telemetry": cmd_telemetry, "sbom": cmd_sbom, "threat-model": cmd_threat_model, **release_cli.COMMANDS}[a.cmd](a))
 
 
 if __name__ == "__main__":

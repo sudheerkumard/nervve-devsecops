@@ -806,6 +806,21 @@ def ai_status(c: Ctx = Depends(ctx("findings:read"))):
     return ai.status()
 
 
+@app.get("/api/v1/threat-model")
+def threat_model_build(repo: str = Query(min_length=1, max_length=300), ai: bool = False,
+                       c: Ctx = Depends(ctx("findings:read"))):
+    """A STRIDE threat model grounded in the repository's stored findings — components, data flows and threats all
+    cite real evidence. With ai=true the configured model may add threats, dropping any not grounded in a real
+    component. Advisory only: it changes no finding, gate or deployment."""
+    from myelin_engine import threat_model as TM
+    fs = [f for f in c.store.findings() if f.get("repo") == repo and f.get("status") != "resolved"]
+    model = TM.build(None, fs, inventory={}, repo=repo)
+    if ai:
+        model = TM.enrich(model)
+    c.store.audit_event("threat_model.build", c.p.actor, {"repo": repo, "threats": model["summary"]["threats"], "ai": bool(ai)})
+    return model
+
+
 @app.post("/api/v1/ai/triage/{fid}", dependencies=[Depends(feature("ai_remediation"))])
 def ai_triage(fid: str, c: Ctx = Depends(ctx("findings:read"))):
     """Evidence-based triage suggestion (likely real / likely false positive / needs review). Changes nothing."""
